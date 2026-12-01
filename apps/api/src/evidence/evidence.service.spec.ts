@@ -136,6 +136,28 @@ describe('EvidenceService.attachDocument', () => {
     expect(result.document.key).toBeUndefined();
   });
 
+  it('starts in-process verification when Redis rejects the queue job', async () => {
+    const eventEmitter = { emit: vi.fn().mockReturnValue(true) };
+    service = new EvidenceService(model, queue as any, eventEmitter as any);
+    queue.add.mockRejectedValue(new Error('ECONNREFUSED'));
+
+    const result = await service.attachDocument(
+      'evidence-1',
+      'student-1',
+      documentMeta,
+    );
+
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'evidence.verification.fallback',
+      expect.objectContaining({
+        evidenceId: 'evidence-1',
+        studentId: 'student-1',
+        documentKey: documentMeta.key,
+      }),
+    );
+    expect(result.status).toBe(EvidenceStatus.PROCESSING);
+  });
+
   it('falls back to manual review when the queue never accepts the job', async () => {
     vi.useFakeTimers();
     // Bull waits indefinitely for Redis instead of rejecting.

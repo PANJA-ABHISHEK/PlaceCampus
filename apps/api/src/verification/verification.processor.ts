@@ -21,6 +21,7 @@ export interface VerifyEvidenceJob {
 @Processor('verification')
 export class VerificationProcessor {
   private readonly logger = new Logger(VerificationProcessor.name);
+  private readonly inFlightEvidence = new Set<string>();
 
   constructor(
     @InjectModel(VerificationRecord.name)
@@ -35,7 +36,20 @@ export class VerificationProcessor {
 
   @Process('verify-evidence')
   async handleVerification(job: Job<VerifyEvidenceJob>) {
-    const { evidenceId, studentId, documentKey } = job.data;
+    return this.processVerification(job.data);
+  }
+
+  /** Run the normal verification worker without Redis when its queue is down. */
+  async handleFallback(data: VerifyEvidenceJob) {
+    return this.processVerification(data);
+  }
+
+  private async processVerification({ evidenceId, studentId, documentKey }: VerifyEvidenceJob) {
+    if (this.inFlightEvidence.has(evidenceId)) {
+      this.logger.warn(`Verification for ${evidenceId} is already running; ignoring duplicate job.`);
+      return;
+    }
+    this.inFlightEvidence.add(evidenceId);
     const startTime = Date.now();
     this.logger.log(`Processing verification job for evidence ${evidenceId}`);
 
@@ -181,6 +195,8 @@ export class VerificationProcessor {
         processingDurationMs: Date.now() - startTime,
         errorInformation: error.message,
       }).save();
+    } finally {
+      this.inFlightEvidence.delete(evidenceId);
     }
   }
 }
