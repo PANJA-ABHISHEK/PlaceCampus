@@ -173,7 +173,7 @@ pnpm run dev:api
 | Health check | http://localhost:4000/api/v1/health |
 | Swagger API docs | http://localhost:4000/api/docs |
 
-The web app calls the API at `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:4000/api/v1`.
+The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http://localhost:4000/api/v1`; in production, set it to the public Render API URL ending in `/api/v1` (for example, `https://your-api.onrender.com/api/v1`). The frontend does not fall back to localhost in production.
 
 ---
 
@@ -200,7 +200,7 @@ These are the variables the API reads. Everything else in `.env.example` is rese
 |---|---|---|
 | `NODE_ENV` | | `development` or `production` |
 | `PORT` | | API port (default `4000`) |
-| `FRONTEND_URL` | | Allowed CORS origin for the web app (default `http://localhost:3000`) |
+| `FRONTEND_URL` | | Allowed CORS origin for the web app; set to the exact Vercel production origin (for example, `https://your-app.vercel.app`) |
 | `BACKEND_URL` | | The API's public URL |
 | `MONGODB_URI` | ✓ | MongoDB connection string |
 | `MONGODB_DNS_SERVERS` | | Comma-separated DNS servers to use when resolving `mongodb+srv` (useful on networks that block SRV lookups) |
@@ -217,7 +217,7 @@ These are the variables the API reads. Everything else in `.env.example` is rese
 | `RESUME_ANALYZER_HOURLY_LIMIT` | | Analyses each student may run per hour, per API instance (default `10`) |
 | `DEMO_ACCOUNT_PASSWORD` | | Password given to seeded demo accounts |
 | `ENABLE_DEMO_SEED` | | Must be `true` to allow seeding when `NODE_ENV=production` |
-| `NEXT_PUBLIC_API_URL` | | (web) API base URL (default `http://localhost:4000/api/v1`) |
+| `NEXT_PUBLIC_API_URL` | âœ“ in production | (web) Public API base URL, including `/api/v1`; set in Vercel and redeploy after changing it |
 
 Never commit `.env`; it is already listed in `.gitignore`.
 
