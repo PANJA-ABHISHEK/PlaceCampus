@@ -16,9 +16,23 @@ import * as dotenv from 'dotenv';
 import { resolve } from 'node:path';
 import mongoose, { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { UserRole, DriveStatus, ApplicationStatus, GrantStatus, NotificationType } from '@placecampus/shared-types';
+import {
+  UserRole, DriveStatus, ApplicationStatus, GrantStatus, NotificationType,
+  EvidenceType, EvidenceStatus, FacultyAssignmentPurpose, InterviewSlotStatus, ReadinessStatus,
+} from '@placecampus/shared-types';
 import { UserSchema } from '../../users/schemas/user.schema.js';
 import { StudentProfileSchema } from '../../students/schemas/student-profile.schema.js';
+import { FacultyAssignmentSchema } from '../../assignments/schemas/faculty-assignment.schema.js';
+import { EvidenceSchema } from '../../evidence/schemas/evidence.schema.js';
+import { StudentSkillProfileSchema } from '../../skills/schemas/student-skill-profile.schema.js';
+import { SkillSchema } from '../../skills/schemas/skill.schema.js';
+import { ReadinessSnapshotSchema } from '../../readiness/schemas/readiness-snapshot.schema.js';
+import { AssessmentSchema } from '../../assessments/schemas/assessment.schema.js';
+import { AssessmentAttemptSchema } from '../../assessments/schemas/assessment-attempt.schema.js';
+import { MockInterviewSchema } from '../../interviews/schemas/mock-interview.schema.js';
+import { InterviewSlotSchema } from '../../interviews/schemas/interview-slot.schema.js';
+import { InterviewFeedbackSchema } from '../../interviews/schemas/interview-feedback.schema.js';
+import { PreparationPlanSchema } from '../../preparation/schemas/preparation-plan.schema.js';
 import { PlacementDriveSchema } from '../../drives/schemas/placement-drive.schema.js';
 import { ApplicationSchema } from '../../applications/schemas/application.schema.js';
 import { RecruiterAccessGrantSchema } from '../../recruiter-access/schemas/access-grant.schema.js';
@@ -32,7 +46,10 @@ dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 const DATASET = 'recruiter-portal-demo-v1';
 const RECRUITER_EMAIL = 'recruiter.demo@placecampus.local';
 const OFFICER_EMAIL = 'placement.demo@placecampus.local';
+const ADMIN_EMAIL = 'admin.demo@placecampus.local';
+const HEAD_EMAIL = 'head.demo@placecampus.local';
 const STUDENT_COUNT = 200;
+const FACULTY_COUNT = 100;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const write = { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false } as const;
@@ -179,6 +196,17 @@ async function getModels() {
   return {
     users: conn.model('User', UserSchema) as Model<any>,
     profiles: conn.model('StudentProfile', StudentProfileSchema) as Model<any>,
+    assignments: conn.model('FacultyAssignment', FacultyAssignmentSchema) as Model<any>,
+    evidence: conn.model('Evidence', EvidenceSchema) as Model<any>,
+    skillProfiles: conn.model('StudentSkillProfile', StudentSkillProfileSchema) as Model<any>,
+    skills: conn.model('Skill', SkillSchema) as Model<any>,
+    readiness: conn.model('ReadinessSnapshot', ReadinessSnapshotSchema) as Model<any>,
+    assessments: conn.model('Assessment', AssessmentSchema) as Model<any>,
+    attempts: conn.model('AssessmentAttempt', AssessmentAttemptSchema) as Model<any>,
+    mockInterviews: conn.model('MockInterview', MockInterviewSchema) as Model<any>,
+    interviewSlots: conn.model('InterviewSlot', InterviewSlotSchema) as Model<any>,
+    interviewFeedback: conn.model('InterviewFeedbackRecord', InterviewFeedbackSchema) as Model<any>,
+    preparationPlans: conn.model('PreparationPlan', PreparationPlanSchema) as Model<any>,
     drives: conn.model('PlacementDrive', PlacementDriveSchema) as Model<any>,
     applications: conn.model('PlacementApplication', ApplicationSchema) as Model<any>,
     grants: conn.model('RecruiterAccessGrant', RecruiterAccessGrantSchema) as Model<any>,
@@ -241,13 +269,48 @@ async function seed() {
     };
   });
 
-  const reservedEmails = [RECRUITER_EMAIL, OFFICER_EMAIL, ...students.map((s) => s.email)];
+  // A realistic but entirely fictional teaching roster for the faculty portal.
+  const faculty = Array.from({ length: FACULTY_COUNT }, (_, i) => {
+    const serial = String(i + 1).padStart(3, '0');
+    const first = firstNames[(i * 3 + 5) % firstNames.length];
+    const last = lastNames[(i * 11 + 2) % lastNames.length];
+    const department = branches[i % branches.length].name;
+    const designation = ['Assistant Professor', 'Associate Professor', 'Professor', 'Lecturer'][i % 4];
+    return {
+      email: `faculty.${serial}@demo.placecampus.local`,
+      fullName: `${first} ${last}`,
+      department,
+      designation,
+      employeeId: `DEMO-FAC-${serial}`,
+      createdAt: new Date(now - (160 + (i % 700)) * DAY),
+    };
+  });
+
+  const reservedEmails = [RECRUITER_EMAIL, OFFICER_EMAIL, ADMIN_EMAIL, HEAD_EMAIL, ...students.map((s) => s.email), ...faculty.map((f) => f.email)];
   const occupied = await models.users.find({ email: { $in: reservedEmails }, isDemoData: { $ne: true } }).select('email').lean();
   if (occupied.length) throw new Error(`Refusing to overwrite existing non-demo accounts: ${occupied.map((u: any) => u.email).join(', ')}`);
 
   const recruiter = await upsertDemoUser(models, RECRUITER_EMAIL, { fullName: 'Demo Recruiter', passwordHash, role: UserRole.RECRUITER, companyName: 'Demo Technologies' }, new Date(now - 120 * DAY));
   const officer = await upsertDemoUser(models, OFFICER_EMAIL, { fullName: 'Demo Placement Officer', passwordHash, role: UserRole.PLACEMENT_OFFICER }, new Date(now - 200 * DAY));
+  const admin = await upsertDemoUser(models, ADMIN_EMAIL, { fullName: 'Demo Administrator', passwordHash, role: UserRole.ADMIN }, new Date(now - 220 * DAY));
+  const placementHead = await upsertDemoUser(models, HEAD_EMAIL, { fullName: 'Demo Placement Head', passwordHash, role: UserRole.PLACEMENT_HEAD }, new Date(now - 210 * DAY));
   const recruiterId = String(recruiter._id);
+
+  const facultyRecords: { userId: string; data: (typeof faculty)[number] }[] = [];
+  for (const member of faculty) {
+    const user = await upsertDemoUser(models, member.email, {
+      fullName: member.fullName,
+      passwordHash,
+      role: UserRole.FACULTY,
+      department: member.department,
+      designation: member.designation,
+      employeeId: member.employeeId,
+      emailStatus: 'UNVERIFIED',
+      identityStatus: 'UNCONFIRMED',
+      employmentStatus: 'ACTIVE',
+    }, member.createdAt);
+    facultyRecords.push({ userId: String(user._id), data: member });
+  }
 
   const studentRecords: { userId: string; data: (typeof students)[number] }[] = [];
   for (const student of students) {
@@ -261,13 +324,388 @@ async function seed() {
         batch: `${student.graduationYear - 4}-${student.graduationYear}`, graduationYear: student.graduationYear, cgpa: student.cgpa, backlogs: 0,
         currentSemester: student.graduationYear === 2026 ? 7 : student.graduationYear === 2027 ? 5 : 3,
         skills: student.skills, projects: student.projects, internshipExperience: student.internshipExperience,
-        resumeUrl: `https://example.com/demo-resumes/${student.registrationNumber}.pdf`,
         bio: `Fictional demonstration profile — ${student.branch} student.`,
         isDemoData: true, demoDatasetId: DATASET, createdAt: student.registeredAt, updatedAt: new Date(now - intBetween(1, 30) * DAY),
-      } },
+      }, $unset: { resumeUrl: 1 } },
       write,
     );
     studentRecords.push({ userId, data: student });
+  }
+
+  // ---- Student-to-faculty relationships and faculty review work ----
+  const facultyForStudent = new Map<string, string>();
+  for (let i = 0; i < studentRecords.length; i += 1) {
+    const student = studentRecords[i];
+    const facultyMember = facultyRecords[Math.floor(i / 2)];
+    facultyForStudent.set(student.userId, facultyMember.userId);
+    await models.assignments.findOneAndUpdate(
+      { facultyUserId: facultyMember.userId, studentId: student.userId, demoDatasetId: DATASET },
+      { $set: {
+        facultyUserId: facultyMember.userId,
+        studentId: student.userId,
+        purposes: [FacultyAssignmentPurpose.MENTOR, FacultyAssignmentPurpose.EVIDENCE_REVIEWER, FacultyAssignmentPurpose.INTERVIEWER],
+        status: 'ACTIVE',
+        conflictOfInterest: false,
+        validFrom: new Date(now - 120 * DAY),
+        assignedBy: String(officer._id),
+        source: 'SEED',
+        reason: 'Fictional demonstration cohort assignment',
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - 120 * DAY),
+        updatedAt: new Date(now),
+      } },
+      write,
+    );
+  }
+
+  const evidenceByStudent = new Map<string, { pendingId: any; verifiedProjectId: any }>();
+  for (let i = 0; i < studentRecords.length; i += 1) {
+    const student = studentRecords[i];
+    const facultyId = facultyForStudent.get(student.userId)!;
+    const createdAt = student.data.registeredAt;
+    const dueAt = new Date(now + (i % 4 === 0 ? -DAY : 2 * DAY));
+    const pending = await models.evidence.findOneAndUpdate(
+      { studentId: student.userId, title: 'Cloud fundamentals certificate', demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        title: 'Cloud fundamentals certificate',
+        description: 'Completion record for a fictional introductory cloud computing course.',
+        type: EvidenceType.CERTIFICATION,
+        status: EvidenceStatus.NEEDS_REVIEW,
+        issuer: 'Demonstration Institute of Technology',
+        issuedDate: new Date(now - (35 + i % 300) * DAY).toISOString().slice(0, 10),
+        reviewerId: facultyId,
+        reviewAssignedAt: new Date(createdAt.getTime() + 3 * DAY),
+        reviewDueAt: dueAt,
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt,
+        updatedAt: new Date(now - (i % 10) * DAY),
+      } },
+      write,
+    );
+    const project = await models.evidence.findOneAndUpdate(
+      { studentId: student.userId, title: student.data.projects[0], demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        title: student.data.projects[0],
+        description: 'Fictional project portfolio evidence with a short implementation summary and repository review notes.',
+        type: EvidenceType.PROJECT,
+        status: EvidenceStatus.VERIFIED,
+        issuer: 'Demonstration Institute of Technology',
+        issuedDate: new Date(now - (20 + i % 240) * DAY).toISOString().slice(0, 10),
+        reviewerId: facultyId,
+        reviewAssignedAt: new Date(createdAt.getTime() + 2 * DAY),
+        reviewDueAt: new Date(createdAt.getTime() + 5 * DAY),
+        verifiedAt: new Date(now - (5 + i % 45) * DAY).toISOString(),
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(createdAt.getTime() + DAY),
+        updatedAt: new Date(now - (5 + i % 45) * DAY),
+      } },
+      write,
+    );
+    evidenceByStudent.set(student.userId, { pendingId: pending._id, verifiedProjectId: project._id });
+  }
+
+  // ---- Canonical skills, assessments, attempts and verified student skills ----
+  const skillNames = [...new Set(studentRecords.flatMap((student) => student.data.skills))];
+  const skillByName = new Map<string, any>();
+  for (const name of skillNames) {
+    const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const skill = await models.skills.findOneAndUpdate(
+      { normalizedName },
+      { $set: { name, normalizedName, active: true } },
+      write,
+    );
+    skillByName.set(name, skill);
+  }
+
+  const assessmentDefinitions = [
+    {
+      title: 'Programming Fundamentals Checkpoint', skill: 'Java', topic: 'programming fundamentals', questions: [
+        { questionText: 'Which Java type stores a whole number without a decimal part?', options: ['int', 'boolean', 'char[]', 'double'], correctAnswer: 'int', explanation: 'The int primitive stores signed whole numbers.' },
+        { questionText: 'What does the JVM do when a Java application runs?', options: ['Executes compiled bytecode', 'Creates database tables', 'Rewrites source comments', 'Hosts DNS records'], correctAnswer: 'Executes compiled bytecode', explanation: 'The JVM loads and executes Java bytecode.' },
+        { questionText: 'Which keyword prevents a local variable from being reassigned?', options: ['final', 'static', 'native', 'transient'], correctAnswer: 'final', explanation: 'A final local variable can be assigned once.' },
+        { questionText: 'Which collection preserves insertion order and allows duplicate elements?', options: ['ArrayList', 'HashSet', 'TreeSet', 'HashMap'], correctAnswer: 'ArrayList', explanation: 'ArrayList preserves element order and permits duplicates.' },
+      ],
+    },
+    {
+      title: 'SQL Querying Checkpoint', skill: 'SQL', topic: 'relational data and SQL', questions: [
+        { questionText: 'Which clause filters rows before grouping?', options: ['WHERE', 'HAVING', 'ORDER BY', 'LIMIT'], correctAnswer: 'WHERE', explanation: 'WHERE filters input rows before grouping and aggregation.' },
+        { questionText: 'Which join keeps every row from the left table?', options: ['LEFT JOIN', 'INNER JOIN', 'CROSS JOIN', 'SELF JOIN'], correctAnswer: 'LEFT JOIN', explanation: 'LEFT JOIN preserves all left-side rows and matches right-side rows when available.' },
+        { questionText: 'Which aggregate counts non-null values in a column?', options: ['COUNT(column)', 'SUM(column)', 'AVG(column)', 'MAX(column)'], correctAnswer: 'COUNT(column)', explanation: 'COUNT(column) ignores null values in that column.' },
+        { questionText: 'Which constraint prevents duplicate values in a column?', options: ['UNIQUE', 'DEFAULT', 'CHECK', 'FOREIGN KEY'], correctAnswer: 'UNIQUE', explanation: 'A UNIQUE constraint prevents duplicate values.' },
+      ],
+    },
+    {
+      title: 'Data Structures Checkpoint', skill: 'Data Structures', topic: 'data structures and complexity', questions: [
+        { questionText: 'What is the time complexity of binary search on a sorted array?', options: ['O(log n)', 'O(n)', 'O(n log n)', 'O(1)'], correctAnswer: 'O(log n)', explanation: 'Binary search halves the remaining search interval each step.' },
+        { questionText: 'Which structure follows last-in, first-out order?', options: ['Stack', 'Queue', 'Heap', 'Graph'], correctAnswer: 'Stack', explanation: 'A stack removes the most recently added item first.' },
+        { questionText: 'Which traversal visits a binary search tree in sorted order?', options: ['In-order', 'Pre-order', 'Post-order', 'Level-order'], correctAnswer: 'In-order', explanation: 'Left, node, right traversal visits a BST in key order.' },
+        { questionText: 'Which structure is commonly used for breadth-first search?', options: ['Queue', 'Stack', 'Hash set only', 'Binary heap only'], correctAnswer: 'Queue', explanation: 'A queue processes BFS frontier nodes in first-in, first-out order.' },
+      ],
+    },
+    {
+      title: 'Web Development Checkpoint', skill: 'JavaScript', topic: 'web development fundamentals', questions: [
+        { questionText: 'Which declaration creates a block-scoped binding that cannot be reassigned?', options: ['const', 'var', 'function', 'with'], correctAnswer: 'const', explanation: 'const creates a block-scoped binding that cannot be reassigned.' },
+        { questionText: 'What does Array.prototype.map return?', options: ['A new array', 'The original array only', 'A boolean', 'A promise in all cases'], correctAnswer: 'A new array', explanation: 'map returns a new array containing the callback results.' },
+        { questionText: 'Which HTTP method is normally used to retrieve a resource?', options: ['GET', 'POST', 'PATCH', 'DELETE'], correctAnswer: 'GET', explanation: 'GET requests representation data without changing the resource.' },
+        { questionText: 'What does JSON.parse do?', options: ['Converts JSON text to a JavaScript value', 'Converts a function to a URL', 'Sorts object keys', 'Sends an HTTP request'], correctAnswer: 'Converts JSON text to a JavaScript value', explanation: 'JSON.parse parses JSON-formatted text.' },
+      ],
+    },
+  ];
+  const assessments: any[] = [];
+  for (let i = 0; i < assessmentDefinitions.length; i += 1) {
+    const definition = assessmentDefinitions[i];
+    assessments.push(await models.assessments.findOneAndUpdate(
+      { title: definition.title, demoDatasetId: DATASET },
+      { $set: {
+        title: definition.title,
+        description: `Short demonstration assessment covering ${definition.topic}.`,
+        type: 'MCQ',
+        targetSkillId: skillByName.get(definition.skill)?._id,
+        durationMinutes: 20,
+        passingScore: 60,
+        difficulty: i + 1,
+        active: true,
+        questions: definition.questions.map((question, questionIndex) => ({
+          id: `${DATASET}-${i + 1}-q${questionIndex + 1}`,
+          questionText: question.questionText,
+          type: 'MCQ',
+          options: question.options,
+          correctAnswer: question.correctAnswer,
+          difficulty: Math.min(3, questionIndex + 1),
+          skillId: skillByName.get(definition.skill)?._id,
+          explanation: question.explanation,
+          active: true,
+        })),
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - 90 * DAY),
+        updatedAt: new Date(now - 7 * DAY),
+      } },
+      write,
+    ));
+  }
+
+  for (let i = 0; i < studentRecords.length; i += 1) {
+    const student = studentRecords[i];
+    const sourceEvidence = evidenceByStudent.get(student.userId)!;
+    const entries = student.data.skills.slice(0, 5).map((name, j) => ({
+      skillId: skillByName.get(name)._id,
+      canonicalName: name,
+      level: 2 + ((i + j) % 4),
+      verificationStatus: 'VERIFIED',
+      sourceEvidenceIds: [sourceEvidence.verifiedProjectId],
+      lastVerifiedAt: new Date(now - (j + 1) * DAY).toISOString(),
+    }));
+    await models.skillProfiles.findOneAndUpdate(
+      { studentId: student.userId, demoDatasetId: DATASET },
+      { $set: { studentId: student.userId, skills: entries, isDemoData: true, demoDatasetId: DATASET, updatedAt: new Date(now - (i % 20) * DAY) } },
+      write,
+    );
+
+    for (let assessmentIndex = 0; assessmentIndex < 2; assessmentIndex += 1) {
+      const assessment = assessments[(i + assessmentIndex) % assessments.length];
+      const percentage = 52 + ((i * 17 + assessmentIndex * 23) % 49);
+      const submittedAt = new Date(now - (10 + ((i + assessmentIndex) % 80)) * DAY);
+      await models.attempts.findOneAndUpdate(
+        { studentId: student.userId, assessmentId: String(assessment._id), demoDatasetId: DATASET },
+        { $set: {
+          studentId: student.userId,
+          assessmentId: assessment._id,
+          status: 'EVALUATED',
+          startedAt: new Date(submittedAt.getTime() - 18 * 60_000).toISOString(),
+          submittedAt: submittedAt.toISOString(),
+          answers: Object.fromEntries((assessment.questions ?? []).map((q: any, index: number) => [q.id, index < Math.round(percentage / 25) ? q.correctAnswer : q.options.find((option: string) => option !== q.correctAnswer) ?? q.options[0]])),
+          score: Math.round((percentage / 100) * 4),
+          percentage,
+          passed: percentage >= 60,
+          durationSeconds: 600 + (i % 600),
+          isDemoData: true,
+          demoDatasetId: DATASET,
+          createdAt: submittedAt,
+          updatedAt: submittedAt,
+        } },
+        write,
+      );
+    }
+  }
+
+  // ---- Interview history, available slots and calculated readiness ----
+  const readinessWeights = { verifiedSkills: 0.32, assessments: 0.24, academics: 0.18, projects: 0.16, interviews: 0.1 };
+  for (let i = 0; i < studentRecords.length; i += 1) {
+    const student = studentRecords[i];
+    const facultyId = facultyForStudent.get(student.userId)!;
+    const completedAt = new Date(now - (8 + (i % 75)) * DAY);
+    const rubric = {
+      technicalKnowledge: 5 + (i % 6),
+      problemSolving: 5 + ((i + 2) % 6),
+      communication: 5 + ((i + 3) % 6),
+      projectDepth: 5 + ((i + 1) % 6),
+      conceptualUnderstanding: 5 + ((i + 4) % 6),
+      confidence: 5 + ((i + 5) % 6),
+    };
+    const completed = await models.mockInterviews.findOneAndUpdate(
+      { studentId: student.userId, interviewerId: facultyId, title: 'Faculty mock interview — completed', demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        interviewerId: facultyId,
+        type: i % 2 ? 'Project Discussion' : 'Technical',
+        title: 'Faculty mock interview — completed',
+        scheduledAt: completedAt.toISOString(),
+        durationMinutes: 45,
+        status: 'COMPLETED',
+        startedAt: completedAt.toISOString(),
+        completedAt: new Date(completedAt.getTime() + 45 * 60_000).toISOString(),
+        rubricScores: rubric,
+        feedback: 'Fictional practice interview with a structured faculty review.',
+        notes: 'Demonstration record; feedback is intended for practice only.',
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: completedAt,
+        updatedAt: new Date(completedAt.getTime() + 45 * 60_000),
+      } },
+      write,
+    );
+    const scores = [5 + (i % 5), 5 + ((i + 1) % 5), 5 + ((i + 2) % 5), 5 + ((i + 3) % 5), 5 + ((i + 4) % 5)];
+    const overallInterviewScore = Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length * 10) / 10;
+    await models.interviewFeedback.findOneAndUpdate(
+      { interviewId: completed._id, demoDatasetId: DATASET },
+      { $set: {
+        interviewId: completed._id,
+        facultyId,
+        studentId: student.userId,
+        technicalKnowledge: scores[0],
+        problemSolving: scores[1],
+        communication: scores[2],
+        conceptualUnderstanding: scores[3],
+        confidence: scores[4],
+        overallScore: overallInterviewScore,
+        strengths: 'Explained project decisions clearly and applied core concepts to the practice scenario.',
+        improvements: 'Continue timed problem-solving practice and make trade-offs explicit.',
+        facultyComments: 'Fictional evaluation for the demonstration dataset.',
+        recommendedTopics: ['Data structures', 'Project walkthrough', 'Communication practice'],
+        assessment: overallInterviewScore >= 4 ? 'GOOD' : 'AVERAGE',
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(completedAt.getTime() + 45 * 60_000),
+        updatedAt: new Date(completedAt.getTime() + 45 * 60_000),
+      } },
+      write,
+    );
+
+    const skillEntries = student.data.skills.slice(0, 5).map((name, j) => ({ level: 2 + ((i + j) % 4) }));
+    const verifiedSkillsScore = skillEntries.length
+      ? skillEntries.reduce((sum, skill) => sum + skill.level * 20, 0) / skillEntries.length
+      : 0;
+    const assessmentPercents = [
+      52 + ((i * 17) % 49),
+      52 + ((i * 17 + 23) % 49),
+    ];
+    const assessmentsScore = assessmentPercents.reduce((sum, score) => sum + score, 0) / assessmentPercents.length;
+    const academicsScore = Math.min(student.data.cgpa * 10, 100);
+    const projectsScore = 50; // One verified project evidence item is present for each student.
+    const interviewsScore = Object.values(rubric).reduce((sum, score) => sum + score, 0) / Object.values(rubric).length * 10;
+    const components = { verifiedSkills: verifiedSkillsScore, assessments: assessmentsScore, academics: academicsScore, projects: projectsScore, interviews: interviewsScore };
+    const contributions = Object.fromEntries(Object.entries(components).map(([key, score]) => [key, score * readinessWeights[key as keyof typeof readinessWeights]]));
+    const overallScore = Math.round(Object.values(contributions).reduce((sum, contribution) => sum + contribution, 0) * 10) / 10;
+    const status = overallScore >= 80 ? ReadinessStatus.READY : overallScore >= 60 ? ReadinessStatus.DEVELOPING : ReadinessStatus.NEEDS_PREPARATION;
+    await models.readiness.findOneAndUpdate(
+      { studentId: student.userId, demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        overallScore,
+        status,
+        verifiedSkillsScore,
+        assessmentsScore,
+        academicsScore,
+        projectsScore,
+        interviewsScore,
+        factorWeights: readinessWeights,
+        explanation: {
+          factors: Object.entries(components).map(([key, score]) => ({ key, score, weight: readinessWeights[key as keyof typeof readinessWeights], contribution: contributions[key], coverage: true })),
+          strengths: overallScore >= 75 ? ['Consistent practice across verified skills and assessments'] : ['Strong academic foundation'],
+          areasToImprove: overallScore < 80 ? ['Continue interview practice and close remaining skill gaps'] : [],
+        },
+        coverageCount: 5,
+        calculatedAt: new Date(now - (i % 10) * DAY).toISOString(),
+        version: 1,
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - (i % 10) * DAY),
+        updatedAt: new Date(now - (i % 10) * DAY),
+      } },
+      write,
+    );
+  }
+
+  for (let i = 0; i < facultyRecords.length; i += 1) {
+    const facultyMember = facultyRecords[i];
+    const student = studentRecords[i * 2];
+    const startsAt = businessSlot(now + (2 + (i % 16)) * DAY);
+    const booked = i % 2 === 0;
+    const scheduled = booked ? await models.mockInterviews.findOneAndUpdate(
+      { studentId: student.userId, interviewerId: facultyMember.userId, title: 'Faculty mock interview — scheduled', demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        interviewerId: facultyMember.userId,
+        type: 'Technical',
+        title: 'Faculty mock interview — scheduled',
+        scheduledAt: startsAt.toISOString(),
+        durationMinutes: 45,
+        status: 'SCHEDULED',
+        roomId: `demo-room-${student.data.registrationNumber.toLowerCase()}`,
+        instructions: 'Bring one project example and be ready to explain your reasoning.',
+        questions: [{ text: 'Walk through a technical decision you made in a project.', category: 'Projects', asked: false }],
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - DAY),
+        updatedAt: new Date(now - DAY),
+      } },
+      write,
+    ) : null;
+    const slot = await models.interviewSlots.findOneAndUpdate(
+      { interviewerId: facultyMember.userId, startsAt, demoDatasetId: DATASET },
+      { $set: {
+        interviewerId: facultyMember.userId,
+        type: 'Technical',
+        startsAt,
+        durationMinutes: 45,
+        meetingUrl: `https://example.invalid/demo/${String(i + 1).padStart(3, '0')}`,
+        notes: 'Fictional practice slot for the isolated demonstration dataset.',
+        status: booked ? InterviewSlotStatus.BOOKED : InterviewSlotStatus.OPEN,
+        ...(booked ? { bookedBy: student.userId, interviewId: scheduled._id } : { bookedBy: undefined, interviewId: undefined }),
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - DAY),
+        updatedAt: new Date(now - DAY),
+      } },
+      write,
+    );
+    if (scheduled) await models.mockInterviews.updateOne({ _id: scheduled._id }, { $set: { slotId: slot._id } }).exec();
+
+    // Each faculty member also has an open slot for real booking flows to exercise.
+    const openStartsAt = businessSlot(now + (18 + (i % 12)) * DAY);
+    await models.interviewSlots.findOneAndUpdate(
+      { interviewerId: facultyMember.userId, startsAt: openStartsAt, demoDatasetId: DATASET },
+      { $set: {
+        interviewerId: facultyMember.userId,
+        type: i % 3 === 0 ? 'DSA' : 'Project Discussion',
+        startsAt: openStartsAt,
+        durationMinutes: 30,
+        meetingUrl: `https://example.invalid/demo/open/${String(i + 1).padStart(3, '0')}`,
+        notes: 'Open fictional practice slot. Booking creates a live in-app room.',
+        status: InterviewSlotStatus.OPEN,
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - DAY),
+        updatedAt: new Date(now - DAY),
+      } },
+      write,
+    );
   }
 
   // ---- Drives and recruiter access grants ----
@@ -319,14 +757,68 @@ async function seed() {
     );
   }
 
+  // ---- Student preparation plans for an active, broadly eligible drive ----
+  const prepDrive = drives.find((drive) => drive.def.company === 'Copperleaf Analytics') ?? drives.find((drive) => drive.def.lifecycle === 'ACTIVE')!;
+  for (let i = 0; i < studentRecords.length; i += 1) {
+    const student = studentRecords[i];
+    const skillsForPlan = student.data.skills.slice(0, 3);
+    const items = skillsForPlan.map((skillName, j) => {
+      const currentLevel = 1 + ((i + j) % 4);
+      const requiredLevel = Math.min(5, currentLevel + 1);
+      const completed = (i + j) % 5 === 0;
+      return {
+        itemId: `${DATASET}-student-${String(i + 1).padStart(3, '0')}-task-${j + 1}`,
+        skillId: skillName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        skillName,
+        currentLevel,
+        requiredLevel,
+        gapAmount: requiredLevel - currentLevel,
+        priority: j === 0 ? 'HIGH' : j === 1 ? 'MEDIUM' : 'LOW',
+        isOptional: j === 2,
+        explanation: `Build one practical ${skillName} example relevant to the ${prepDrive.def.role} role.`,
+        status: completed ? 'COMPLETED' : j === 0 && i % 3 === 0 ? 'IN_PROGRESS' : 'TODO',
+        recommendedActions: [`Complete a guided ${skillName} exercise`, `Add a short project note showing how you used ${skillName}`],
+        ...(j === 0 ? { assessmentCheckpoint: { assessmentId: String(assessments[i % assessments.length]._id), title: assessments[i % assessments.length].title } } : {}),
+        dueDate: new Date(now + (14 + j * 7) * DAY),
+        ...(completed ? { completedAt: new Date(now - (2 + i % 20) * DAY) } : {}),
+      };
+    });
+    const completionPercentage = Math.round((items.filter((item) => item.status === 'COMPLETED').length / items.length) * 100);
+    await models.preparationPlans.findOneAndUpdate(
+      { studentId: student.userId, driveId: String(prepDrive.doc._id), demoDatasetId: DATASET },
+      { $set: {
+        studentId: student.userId,
+        driveId: String(prepDrive.doc._id),
+        source: 'DRIVE_MATCH',
+        status: 'ACTIVE',
+        items,
+        completionPercentage,
+        targetDate: new Date(now + 35 * DAY),
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - (5 + i % 45) * DAY),
+        updatedAt: new Date(now - (i % 7) * DAY),
+      } },
+      write,
+    );
+  }
+
   // Remove demo rows produced by older versions of this generator (never touches untagged records).
-  const keptUserIds = [recruiter._id, officer._id, ...studentRecords.map((s) => new mongoose.Types.ObjectId(s.userId))];
+  const keptUserIds = [recruiter._id, officer._id, admin._id, placementHead._id, ...studentRecords.map((s) => new mongoose.Types.ObjectId(s.userId)), ...facultyRecords.map((f) => new mongoose.Types.ObjectId(f.userId))];
   const staleUsers = await models.users.find({ demoDatasetId: DATASET, isDemoData: true, _id: { $nin: keptUserIds } }).select('_id').lean();
   if (staleUsers.length) {
     const staleIds = staleUsers.map((u: any) => String(u._id));
     await models.profiles.deleteMany({ demoDatasetId: DATASET, userId: { $in: staleIds } });
     await models.applications.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
     await models.interviews.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.assignments.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { facultyUserId: { $in: staleIds } }] });
+    await models.evidence.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { reviewerId: { $in: staleIds } }] });
+    await models.skillProfiles.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.readiness.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.attempts.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.mockInterviews.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { interviewerId: { $in: staleIds } }] });
+    await models.interviewSlots.deleteMany({ demoDatasetId: DATASET, interviewerId: { $in: staleIds } });
+    await models.preparationPlans.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
     await models.users.deleteMany({ demoDatasetId: DATASET, isDemoData: true, _id: { $in: staleUsers.map((u: any) => u._id) } });
   }
   const keptDriveIds = drives.map((d) => d.doc._id);
@@ -450,7 +942,34 @@ async function seed() {
     .sort((a, b) => b[by]! - a[by]!)
     .slice(0, n);
   const label = (p: AppPlan) => `${p.drive.def.company} · ${p.drive.def.role}`;
-  const notificationRows: { key: string; type: string; title: string; message: string; url: string; driveId: string; at: number }[] = [];
+  const notificationRows: { key: string; type: string; title: string; message: string; url: string; driveId: string; at: number; entityType?: string; entityId?: string }[] = [];
+  studentRecords.forEach((student, i) => {
+    const assessment = assessments[i % assessments.length];
+    notificationRows.push({
+      key: `student-assessment:${i}`,
+      type: NotificationType.ASSESSMENT_EVALUATED,
+      title: 'Assessment result ready',
+      message: `Your ${assessment.title} result is available in your assessment history.`,
+      url: '/student/assessments',
+      driveId: String(assessment._id),
+      entityType: 'Assessment',
+      entityId: String(assessment._id),
+      at: now - (i % 60) * DAY,
+    });
+  });
+  facultyRecords.forEach((member, i) => {
+    notificationRows.push({
+      key: `faculty-mentor:${i}`,
+      type: NotificationType.MENTOR_ASSIGNED,
+      title: 'Student cohort assigned',
+      message: `You are the faculty mentor for ${studentRecords[i * 2].data.fullName} and ${studentRecords[i * 2 + 1].data.fullName}.`,
+      url: '/faculty/students',
+      driveId: member.userId,
+      entityType: 'User',
+      entityId: member.userId,
+      at: now - (i % 35) * DAY,
+    });
+  });
   const newestApps = plans.filter((p) => p.drive.def.lifecycle === 'ACTIVE').sort((a, b) => b.appliedAt - a.appliedAt).slice(0, 4);
   newestApps.forEach((p, i) => notificationRows.push({ key: `application:${i}`, type: NotificationType.APPLICATION_SUBMITTED, title: 'New student application', message: `${p.student.data.fullName} (${p.student.data.branch}) applied to ${label(p)}.`, url: `/recruiter/drives/${p.drive.doc._id}/candidates`, driveId: String(p.drive.doc._id), at: p.appliedAt }));
   latest(S.SHORTLISTED, 3).forEach((p, i) => notificationRows.push({ key: `shortlisted:${i}`, type: NotificationType.APPLICATION_STATUS_CHANGED, title: 'Candidate shortlisted', message: `${p.student.data.fullName} was shortlisted for ${label(p)}.`, url: '/recruiter/shortlists', driveId: String(p.drive.doc._id), at: p.decidedAt! }));
@@ -469,7 +988,7 @@ async function seed() {
     notificationKeys.push(idempotencyKey);
     await models.notifications.findOneAndUpdate(
       { idempotencyKey },
-      { $set: { recipientId: recruiterId, type: row.type, title: row.title, message: row.message, actionUrl: row.url, entityType: 'PlacementDrive', entityId: row.driveId, readAt: i >= 5 ? new Date(row.at + HOUR) : null, idempotencyKey, isDemoData: true, demoDatasetId: DATASET, createdAt: new Date(row.at), updatedAt: new Date(row.at) } },
+      { $set: { recipientId: row.key.startsWith('student-assessment:') ? studentRecords[Number(row.key.split(':')[1])].userId : row.key.startsWith('faculty-mentor:') ? facultyRecords[Number(row.key.split(':')[1])].userId : recruiterId, type: row.type, title: row.title, message: row.message, actionUrl: row.url, entityType: row.entityType ?? 'PlacementDrive', entityId: row.entityId ?? row.driveId, readAt: i >= 5 ? new Date(row.at + HOUR) : null, idempotencyKey, isDemoData: true, demoDatasetId: DATASET, createdAt: new Date(row.at), updatedAt: new Date(row.at) } },
       write,
     );
   }
@@ -478,7 +997,7 @@ async function seed() {
   const statusTotals = plans.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.status]: (acc[p.status] ?? 0) + 1 }), {});
   console.log(JSON.stringify({
     dataset: DATASET, database: mongoose.connection.name, recruiter: RECRUITER_EMAIL, password: '(value of DEMO_ACCOUNT_PASSWORD)',
-    students: studentRecords.length, uniqueApplicants: new Set(plans.map((p) => p.student.userId)).size, drives: drives.length,
+    students: studentRecords.length, faculty: facultyRecords.length, adminAccounts: 2, uniqueApplicants: new Set(plans.map((p) => p.student.userId)).size, drives: drives.length,
     applications: plans.length, applicationsByStatus: statusTotals, interviews: interviewCount, upcomingInterviews: upcoming.length, notifications: ordered.length,
   }, null, 2));
 }
@@ -488,9 +1007,25 @@ async function reset() {
   const models = await getModels();
   const q = { demoDatasetId: DATASET, isDemoData: true };
   const counts = await Promise.all([
-    models.notifications.deleteMany(q), models.interviews.deleteMany(q), models.applications.deleteMany(q), models.grants.deleteMany(q), models.drives.deleteMany(q), models.profiles.deleteMany(q), models.users.deleteMany(q),
+    models.notifications.deleteMany(q),
+    models.interviewFeedback.deleteMany(q),
+    models.interviewSlots.deleteMany(q),
+    models.mockInterviews.deleteMany(q),
+    models.preparationPlans.deleteMany(q),
+    models.attempts.deleteMany(q),
+    models.readiness.deleteMany(q),
+    models.skillProfiles.deleteMany(q),
+    models.evidence.deleteMany(q),
+    models.assignments.deleteMany(q),
+    models.assessments.deleteMany(q),
+    models.interviews.deleteMany(q),
+    models.applications.deleteMany(q),
+    models.grants.deleteMany(q),
+    models.drives.deleteMany(q),
+    models.profiles.deleteMany(q),
+    models.users.deleteMany(q),
   ]);
-  console.log(`Removed only ${DATASET} tagged records: notifications=${counts[0].deletedCount}, interviews=${counts[1].deletedCount}, applications=${counts[2].deletedCount}, grants=${counts[3].deletedCount}, drives=${counts[4].deletedCount}, profiles=${counts[5].deletedCount}, users=${counts[6].deletedCount}.`);
+  console.log(`Removed only ${DATASET} tagged records: notifications=${counts[0].deletedCount}, interview feedback=${counts[1].deletedCount}, slots=${counts[2].deletedCount}, mock interviews=${counts[3].deletedCount}, plans=${counts[4].deletedCount}, assessment attempts=${counts[5].deletedCount}, readiness snapshots=${counts[6].deletedCount}, skill profiles=${counts[7].deletedCount}, evidence=${counts[8].deletedCount}, assignments=${counts[9].deletedCount}, assessments=${counts[10].deletedCount}, recruiter interviews=${counts[11].deletedCount}, applications=${counts[12].deletedCount}, grants=${counts[13].deletedCount}, drives=${counts[14].deletedCount}, profiles=${counts[15].deletedCount}, users=${counts[16].deletedCount}.`);
 }
 
 const action = process.argv.includes('--reset') ? reset : seed;

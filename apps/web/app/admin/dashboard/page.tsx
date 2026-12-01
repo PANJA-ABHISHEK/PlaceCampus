@@ -27,11 +27,11 @@ const numberFormat = new Intl.NumberFormat("en-IN");
 
 export default function AdminDashboardPage() {
   const queryClient = useQueryClient();
-  const overview = useQuery({ queryKey: ["analytics", "overview", "admin-dashboard"], queryFn: () => apiClient.get<AnalyticsOverview>("/analytics/overview") });
-  const readiness = useQuery({ queryKey: ["analytics", "readiness", "admin-dashboard"], queryFn: () => apiClient.get<AnalyticsReadiness>("/analytics/readiness") });
+  const overview = useQuery({ queryKey: ["analytics", "overview", "admin-dashboard"], queryFn: () => apiClient.get<AnalyticsOverview>("/analytics/overview"), refetchInterval: 30_000 });
+  const readiness = useQuery({ queryKey: ["analytics", "readiness", "admin-dashboard"], queryFn: () => apiClient.get<AnalyticsReadiness>("/analytics/readiness"), refetchInterval: 30_000 });
   const assignments = useAssignmentOverview({ sort: "reviews" });
   const imports = useImportJobs();
-  const audit = useQuery({ queryKey: ["admin", "audit", "recent"], queryFn: () => apiClient.get<AuditEntry[]>("/admin/audit/recent", { params: { limit: "8" } }) });
+  const audit = useQuery({ queryKey: ["admin", "audit", "recent"], queryFn: () => apiClient.get<AuditEntry[]>("/admin/audit/recent", { params: { limit: "8" } }), refetchInterval: 30_000 });
   const health = useQuery({ queryKey: ["system", "health"], queryFn: () => apiClient.get<{ status: string; service: string; timestamp: string }>("/health"), refetchInterval: 60_000, retry: 1 });
   const [refreshedAt, setRefreshedAt] = React.useState<Date | null>(null);
 
