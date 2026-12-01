@@ -29,6 +29,7 @@ import {
 } from '../assignments/assignments.service.js';
 import { FacultyAssignment, FacultyAssignmentDocument } from '../assignments/schemas/faculty-assignment.schema.js';
 import { AuditService } from '../audit/audit.service.js';
+import { VerificationService } from '../verification/verification.service.js';
 
 /** Escalation reason codes (Master Plan §12.8). */
 export const ESCALATION_REASONS = ['CONFLICT_OF_INTEREST', 'NEEDS_SUBJECT_EXPERT', 'SUSPECTED_FRAUD', 'POLICY_QUESTION'] as const;
@@ -61,6 +62,7 @@ export class FacultyService {
     private eventEmitter: EventEmitter2,
     private assignments: AssignmentsService,
     private audit: AuditService,
+    private verificationService: VerificationService,
   ) {}
 
   private isAdmin(viewer: ReviewViewer) {
@@ -170,11 +172,24 @@ export class FacultyService {
     if (!evidence) throw new NotFoundException('Evidence not found');
     this.assertReviewer(evidence, viewer);
 
-    const record = await this.recordModel
+    let record = await this.recordModel
       .findOne({ evidenceId })
       .sort({ attemptNumber: -1 })
       .lean()
       .exec();
+
+    let verificationStarted = false;
+    if (
+      !record &&
+      evidence.document?.key &&
+      evidence.status !== EvidenceStatus.PROCESSING
+    ) {
+      verificationStarted = await this.verificationService.startMissingVerification(
+        evidenceId,
+        evidence.studentId,
+      );
+      if (verificationStarted) evidence.status = EvidenceStatus.PROCESSING;
+    }
 
     const extraction = record?.extractionId
       ? await this.extractionModel.findById(record.extractionId).lean().exec()

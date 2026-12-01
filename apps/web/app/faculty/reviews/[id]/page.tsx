@@ -451,7 +451,9 @@ export default function ReviewDetailPage() {
                     title={evidence.status === EvidenceStatus.PROCESSING ? "Analysis in progress" : "No AI record found"}
                     text={evidence.status === EvidenceStatus.PROCESSING
                       ? "Automated checks are still running. Findings will appear here when they finish."
-                      : "This evidence bypassed or failed AI analysis entirely."}
+                      : !evidence.document
+                        ? "AI analysis needs a supporting document. Ask the student to attach the certificate or evidence file."
+                        : "AI analysis is unavailable for this submission. Review the document and automated checks manually."}
                   />
                 )}
               </div>
@@ -613,6 +615,7 @@ function EmptyBlock({ icon: Icon, title, text }: { icon: React.ElementType; titl
 function AutomatedVerificationCard({ data, processing, onOpen }: { data: ReviewDetailResponse; processing: boolean; onOpen: () => void }) {
   const record = data.verificationRecord;
   const analysis = data.aiAnalysis;
+  const hasDocument = Boolean(data.evidence.document?.id || data.evidence.document?.url);
   const decision = record?.finalDecision;
   const label = processing ? "Processing" : decision ? humanise(decision) : "No result";
   const tone = processing
@@ -663,8 +666,10 @@ function AutomatedVerificationCard({ data, processing, onOpen }: { data: ReviewD
       ) : (
         <div className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
           <FileSearch className="h-9 w-9 text-slate-500" aria-hidden="true" />
-          <p className="text-sm font-bold text-[#10264A]">No automated result yet</p>
-          <p className="text-xs text-slate-500">Automated findings will appear here when available. Faculty review remains the final decision.</p>
+          <p className="text-sm font-bold text-[#10264A]">{hasDocument ? "No automated result yet" : "No supporting document"}</p>
+          <p className="text-xs text-slate-500">{hasDocument
+            ? "Automated findings will appear here when available. Faculty review remains the final decision."
+            : "Attach a certificate or evidence file to run OCR and automated checks. Faculty review remains the final decision."}</p>
         </div>
       )}
     </section>
