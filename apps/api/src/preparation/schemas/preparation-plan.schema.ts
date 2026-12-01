@@ -94,6 +94,12 @@ export class PreparationPlan {
   /** When the whole plan should be finished: the last checkpoint. */
   @Prop()
   targetDate?: Date;
+
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
 }
 
 export const PreparationPlanSchema = SchemaFactory.createForClass(PreparationPlan);

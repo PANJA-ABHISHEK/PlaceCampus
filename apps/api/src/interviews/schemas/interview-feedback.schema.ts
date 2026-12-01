@@ -43,6 +43,12 @@ export class InterviewFeedbackRecord {
   @Prop({ type: [String], default: [] })
   recommendedTopics: string[];
 
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   @Prop({ type: String, required: true, enum: INTERVIEW_ASSESSMENTS })
   assessment: InterviewAssessment;
 

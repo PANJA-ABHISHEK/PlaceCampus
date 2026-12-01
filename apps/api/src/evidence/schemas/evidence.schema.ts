@@ -98,6 +98,13 @@ export class Evidence
     raw({ reasonCode: String, comment: String, by: String, at: Date, previousReviewerId: String }),
   )
   reviewEscalation?: { reasonCode: string; comment?: string; by: string; at: Date; previousReviewerId?: string };
+
+  /** Synthetic records are isolated from real student work and reset by dataset. */
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
 }
 
 export const EvidenceSchema = SchemaFactory.createForClass(Evidence);

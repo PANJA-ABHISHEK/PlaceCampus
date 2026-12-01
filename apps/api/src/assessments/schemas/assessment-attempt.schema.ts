@@ -44,6 +44,12 @@ export class AssessmentAttempt implements Omit<IAssessmentAttempt, 'id'> {
   @Prop()
   durationSeconds?: number;
 
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   createdAt: string;
   updatedAt: string;
 }

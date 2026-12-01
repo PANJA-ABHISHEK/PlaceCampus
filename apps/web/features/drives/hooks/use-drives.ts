@@ -90,6 +90,7 @@ export function usePlacementDrives() {
       const res = await apiClient.get<PlacementDrive[]>("/placement/drives");
       return res;
     },
+    refetchInterval: 30_000,
   });
 }
 

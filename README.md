@@ -144,8 +144,11 @@ pnpm run docker:up      # stop them with: pnpm run docker:down
 # Demo accounts, one per role (isolated demo database only)
 pnpm --filter @placecampus/api run seed:demo
 
-# Seed the recruiter portal dataset (200 students, 8 drives, ~284 applications, ~294 interviews)
+# Seed the isolated dashboard dataset (200 fictional students, 100 fictional faculty, 8 drives, ~284 applications)
 # Sign in at /recruiter/login as recruiter.demo@placecampus.local with DEMO_ACCOUNT_PASSWORD
+# Faculty accounts: faculty.001@demo.placecampus.local through faculty.100@demo.placecampus.local
+# Each seeded student has a profile, mentor, faculty review, verified skills, assessment history, readiness, interview activity and a preparation plan.
+# Keep MONGODB_URI pointed at a database whose name contains "demo"; the seeder refuses other targets.
 pnpm --filter @placecampus/api run seed:recruiter-demo
 
 # Remove only records tagged recruiter-portal-demo-v1
