@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertCircle, ChevronDown, Loader2, Plus, Search, Tags } from "lucide-react";
+import { AlertCircle, Ban, CheckCircle2, ChevronDown, ChevronRight, Loader2, Pencil, Plus, Search, Tags } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { adminCard } from "@/features/admin-imports/components/import-ui";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,7 +19,9 @@ const emptyForm: SkillForm = { name: "", description: "", clusterId: "", synonym
 export default function AdminTaxonomyPage() {
   const [search, setSearch] = React.useState("");
   const [activeFilter, setActiveFilter] = React.useState("ACTIVE");
+  const [clusterFilter, setClusterFilter] = React.useState("");
   const [editing, setEditing] = React.useState<TaxonomySkill | null>(null);
+  const [deactivating, setDeactivating] = React.useState<TaxonomySkill | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const qc = useQueryClient();
   const skills = useQuery({ queryKey: ["admin", "taxonomy"], queryFn: () => apiClient.get<TaxonomySkill[]>("/admin/skills") });
@@ -31,47 +33,68 @@ export default function AdminTaxonomyPage() {
       return v.id ? apiClient.patch(`/admin/skills/${v.id}`, body) : apiClient.post("/admin/skills", body);
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "taxonomy"] }); void qc.invalidateQueries({ queryKey: ["skills", "taxonomy"] }); setDialogOpen(false); setEditing(null); toast.success("Skill saved"); },
-    onError: (error) => toast.error("Couldn’t save this skill", { description: error instanceof ApiError ? error.message : "Please check the fields and retry." }),
+    onError: (error) => toast.error("Couldn't save this skill", { description: error instanceof ApiError ? error.message : "Please check the fields and retry." }),
   });
   const setSkillActive = useMutation({
     mutationFn: (skill: TaxonomySkill) => apiClient.patch(`/admin/skills/${skill.id}`, { active: !skill.active }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "taxonomy"] }); void qc.invalidateQueries({ queryKey: ["skills", "taxonomy"] }); toast.success("Taxonomy status updated"); },
-    onError: (error) => toast.error("Couldn’t update the skill", { description: error instanceof ApiError ? error.message : undefined }),
+    onError: (error) => toast.error("Couldn't update the skill", { description: error instanceof ApiError ? error.message : undefined }),
   });
-  const visible = (skills.data ?? []).filter((skill) => (activeFilter === "ALL" || (activeFilter === "ACTIVE" ? skill.active : !skill.active)) && `${skill.name} ${skill.description ?? ""} ${skill.synonyms.join(" ")} ${skill.clusterName ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = (skills.data ?? []).filter((skill) =>
+    (activeFilter === "ALL" || (activeFilter === "ACTIVE" ? skill.active : !skill.active))
+    && (!clusterFilter || skill.clusterId === clusterFilter)
+    && `${skill.name} ${skill.normalizedName} ${skill.description ?? ""} ${skill.synonyms.join(" ")} ${skill.clusterName ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   const openCreate = () => { setEditing(null); setDialogOpen(true); };
   const openEdit = (skill: TaxonomySkill) => { setEditing(skill); setDialogOpen(true); };
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FF6B1A]">Admin / Skills Taxonomy</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-[#142B4D] sm:text-3xl">Skills Taxonomy</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Manage canonical skills, aliases, and their existing clusters used across student profiles and placement matching.</p></div><button type="button" onClick={openCreate} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-[#FF6B1A] px-4 text-sm font-semibold text-white transition hover:bg-[#EA580C] sm:self-auto"><Plus className="h-4 w-4" />Add Skill</button></header>
-    <section className={cn(adminCard, "overflow-hidden")}>
-      <div className="flex flex-col gap-3 border-b border-[#E8EDF3] p-4 sm:flex-row sm:items-center sm:p-5">
-        <label className="relative min-w-0 flex-1 sm:max-w-[420px]"><span className="sr-only">Search skills</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} className={cn(input, "pl-9")} placeholder="Search skill, alias, or cluster" /></label>
-        <Select value={activeFilter} onChange={setActiveFilter} options={[["ACTIVE", "Active skills"], ["INACTIVE", "Inactive skills"], ["ALL", "All skills"]]} />
-        {skills.data && <span className="text-xs text-slate-500 sm:ml-auto">{visible.length} skill{visible.length === 1 ? "" : "s"}</span>}
+    <header className="flex min-h-[150px] flex-col justify-between gap-5 rounded-2xl border border-[#E3E8EF] border-l-[3px] border-l-[#F36B21] bg-white px-5 py-5 shadow-sm sm:flex-row sm:items-center sm:px-7 sm:py-6">
+      <div className="min-w-0">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.17em]"><span className="text-slate-500">Admin</span><ChevronRight className="h-3.5 w-3.5 text-[#F36B21]" aria-hidden="true" /><span className="text-[#F36B21]">Skills Taxonomy</span></nav>
+        <div className="mt-4 flex min-w-0 items-center gap-4 sm:gap-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#183153] ring-1 ring-orange-100 sm:h-14 sm:w-14"><Tags className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" /></span>
+          <span className="hidden h-12 w-px shrink-0 bg-slate-200 sm:block" aria-hidden="true" />
+          <div className="min-w-0"><h1 className="text-2xl font-bold tracking-tight text-[#183153] sm:text-3xl lg:text-[2rem]">Skills Taxonomy</h1><p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 sm:text-[15px]">Manage canonical skills, aliases, and their existing clusters used across student profiles and placement matching.</p></div>
+        </div>
       </div>
-      {skills.isLoading ? <div className="space-y-3 p-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
+      <button type="button" onClick={openCreate} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#F36B21] px-5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:-translate-y-0.5 hover:bg-[#E85F17] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/35 focus-visible:ring-offset-2 sm:self-center"><Plus className="h-4 w-4" aria-hidden="true" />Add Skill</button>
+    </header>
+    <section className={cn(adminCard, "overflow-hidden")}>
+      <div className="flex flex-col gap-3 border-b border-[#E8EDF3] bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
+        <label className="relative min-w-0 flex-1 sm:min-w-[240px] sm:max-w-[420px]"><span className="sr-only">Search skills, aliases, or canonical keys</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} className={cn(input, "pl-9")} placeholder="Search skill, alias, or canonical key" /></label>
+        <Select value={activeFilter} onChange={setActiveFilter} options={[["ACTIVE", "Active skills"], ["INACTIVE", "Inactive skills"], ["ALL", "All skills"]]} label="Filter by status" />
+        <Select value={clusterFilter} onChange={setClusterFilter} options={[["", "All clusters"], ...(clusters.data ?? []).map((cluster) => [cluster.id, cluster.name] as [string, string])]} label="Filter by cluster" />
+        {skills.data && <span aria-live="polite" className="text-xs font-medium text-slate-500 sm:ml-auto">{visible.length} matching skill{visible.length === 1 ? "" : "s"}</span>}
+      </div>
+      {skills.isLoading ? <div className="overflow-hidden p-4 sm:p-5"><div className="mb-3 hidden grid-cols-5 gap-4 rounded-lg bg-slate-50 px-4 py-3 sm:grid">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-3 w-20" />)}</div><div className="divide-y divide-[#E8EDF3]">{Array.from({ length: 5 }, (_, i) => <div key={i} className="grid gap-3 py-4 sm:grid-cols-5 sm:items-center sm:px-4"><Skeleton className="h-5 w-36" /><Skeleton className="h-6 w-24" /><Skeleton className="h-5 w-32" /><Skeleton className="h-6 w-16" /><Skeleton className="h-8 w-28 sm:ml-auto" /></div>)}</div></div>
         : skills.isError ? <ErrorState onRetry={() => skills.refetch()} />
-          : !visible.length ? <div className="flex flex-col items-center px-6 py-14 text-center"><Tags className="mb-3 h-8 w-8 text-slate-400" /><p className="font-semibold text-[#142B4D]">No skills found</p><p className="mt-1 text-sm text-slate-500">Try another filter or add a canonical skill.</p></div>
-            : <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm">
-              <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Skill</th><th className="px-4 py-3">Cluster</th><th className="px-4 py-3">Aliases</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
-              <tbody className="divide-y divide-[#E8EDF3]">{visible.map((skill) => <tr key={skill.id} className="transition hover:bg-slate-50/60">
-                <td className="max-w-[420px] px-5 py-3"><p className="font-semibold text-[#142B4D]">{skill.name}</p><p className="mt-0.5 text-xs text-slate-500">{skill.description || `Canonical key: ${skill.normalizedName}`}</p></td>
-                <td className="px-4 py-3 text-slate-600">{skill.clusterName ?? "Uncategorized"}</td>
-                <td className="max-w-[260px] px-4 py-3 text-xs text-slate-600">{skill.synonyms.length ? skill.synonyms.join(", ") : "—"}</td>
-                <td className="px-4 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", skill.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{skill.active ? "Active" : "Inactive"}</span></td>
-                <td className="px-5 py-3 text-right"><div className="inline-flex gap-2"><button type="button" onClick={() => openEdit(skill)} className="h-9 rounded-lg border border-[#DCE3EC] px-3 text-xs font-semibold text-[#142B4D] hover:bg-slate-50">Edit</button><button type="button" disabled={setSkillActive.isPending} onClick={() => setSkillActive.mutate(skill)} className={cn("h-9 rounded-lg border px-3 text-xs font-semibold", skill.active ? "border-slate-200 text-slate-600 hover:bg-slate-100" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50")}>{skill.active ? "Deactivate" : "Activate"}</button></div></td>
+          : !visible.length ? <div className="flex flex-col items-center px-6 py-14 text-center"><span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500"><Tags className="h-5 w-5" aria-hidden="true" /></span><p className="font-semibold text-[#183153]">No matching skills</p><p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">Try another search or adjust the status and cluster filters to find skills in the taxonomy.</p></div>
+            : <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-b border-[#E8EDF3] bg-slate-50/80 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500"><tr><th className="px-5 py-3.5">Skill</th><th className="px-4 py-3.5">Cluster</th><th className="px-4 py-3.5">Aliases</th><th className="px-4 py-3.5">Status</th><th className="px-5 py-3.5 text-right">Actions</th></tr></thead>
+              <tbody className="divide-y divide-[#E8EDF3]">{visible.map((skill) => <tr key={skill.id} className="transition-colors hover:bg-slate-50/70">
+                <td className="max-w-[420px] px-5 py-3.5"><p className="font-semibold text-[#183153]">{skill.name}</p><p className="mt-0.5 text-xs text-slate-500">{skill.normalizedName}</p></td>
+                <td className="px-4 py-3.5"><span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{skill.clusterName ?? "Uncategorized"}</span></td>
+                <td className="max-w-[280px] px-4 py-3.5">{skill.synonyms.length ? <div className="flex flex-wrap gap-1.5">{skill.synonyms.map((alias) => <span key={alias} className="inline-flex rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600">{alias}</span>)}</div> : <span className="text-slate-400">-</span>}</td>
+                <td className="px-4 py-3.5"><span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", skill.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{skill.active ? "Active" : "Inactive"}</span></td>
+                <td className="px-5 py-3.5 text-right"><div className="inline-flex items-center justify-end gap-1.5"><button type="button" onClick={() => openEdit(skill)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#DCE3EC] px-2.5 text-xs font-semibold text-[#183153] transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/30"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit</button><button type="button" disabled={setSkillActive.isPending} onClick={() => skill.active ? setDeactivating(skill) : setSkillActive.mutate(skill)} className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/30", skill.active ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50")}>{skill.active ? <><Ban className="h-3.5 w-3.5" aria-hidden="true" />Deactivate</> : <><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Activate</>}</button></div></td>
               </tr>)}</tbody>
             </table></div>}
     </section>
     <p className="text-xs text-slate-500">Deactivated skills remain in historical records and are excluded from the active taxonomy returned to the application.</p>
 
     <SkillDialog key={`${dialogOpen}-${editing?.id ?? "new"}`} open={dialogOpen} skill={editing} clusters={clusters.data ?? []} clustersLoading={clusters.isLoading} pending={saveSkill.isPending} onOpenChange={(open) => { setDialogOpen(open); if (!open) setEditing(null); }} onSave={(payload) => saveSkill.mutate({ id: editing?.id, payload })} />
+    <Dialog open={!!deactivating} onOpenChange={(open) => { if (!open && !setSkillActive.isPending) setDeactivating(null); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle className="text-[#183153]">Deactivate this skill?</DialogTitle><DialogDescription><span className="font-semibold text-slate-700">{deactivating?.name}</span> will no longer appear in the active taxonomy. Historical records will be preserved.</DialogDescription></DialogHeader>
+        <DialogFooter><button type="button" onClick={() => setDeactivating(null)} disabled={setSkillActive.isPending} className="h-10 rounded-xl border border-[#DCE3EC] px-4 text-sm font-semibold text-[#183153] disabled:opacity-50">Cancel</button><button type="button" disabled={!deactivating || setSkillActive.isPending} onClick={() => { if (deactivating) setSkillActive.mutate(deactivating, { onSuccess: () => setDeactivating(null) }); }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50">{setSkillActive.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Deactivate Skill</button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 
-function Select({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: [string, string][] }) {
-  return <label className="relative"><span className="sr-only">Filter skills</span><select value={value} onChange={(e) => onChange(e.target.value)} className={cn(input, "w-full appearance-none pr-9 sm:min-w-[160px]")}>{options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" /></label>;
+function Select({ value, onChange, options, label }: { value: string; onChange: (value: string) => void; options: [string, string][]; label: string }) {
+  return <label className="relative min-w-0 sm:min-w-[160px]"><span className="sr-only">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className={cn(input, "w-full appearance-none pr-9")}>{options.map(([v, optionLabel]) => <option key={v} value={v}>{optionLabel}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>;
 }
 
 function SkillDialog({ open, skill, clusters, clustersLoading, pending, onOpenChange, onSave }: { open: boolean; skill: TaxonomySkill | null; clusters: Cluster[]; clustersLoading: boolean; pending: boolean; onOpenChange: (open: boolean) => void; onSave: (payload: SkillForm) => void }) {
@@ -88,4 +111,4 @@ function SkillDialog({ open, skill, clusters, clustersLoading, pending, onOpenCh
   </DialogContent></Dialog>;
 }
 
-function ErrorState({ onRetry }: { onRetry: () => void }) { return <div className="flex flex-col items-center gap-3 px-6 py-12 text-center"><AlertCircle className="h-8 w-8 text-red-500" /><p className="font-semibold text-[#142B4D]">Couldn’t load the taxonomy</p><button type="button" onClick={onRetry} className="rounded-lg border border-[#DCE3EC] px-3 py-2 text-sm font-semibold">Try again</button></div>; }
+function ErrorState({ onRetry }: { onRetry: () => void }) { return <div className="flex flex-col items-center gap-3 px-6 py-12 text-center"><AlertCircle className="h-8 w-8 text-red-500" /><p className="font-semibold text-[#142B4D]">Could not load the taxonomy</p><button type="button" onClick={onRetry} className="rounded-lg border border-[#DCE3EC] px-3 py-2 text-sm font-semibold">Try again</button></div>; }
