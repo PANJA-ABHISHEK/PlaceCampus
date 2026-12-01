@@ -59,8 +59,8 @@ export default function ReviewCoordinatorPage() {
   const [typeFilter, setTypeFilter] = React.useState("");
   const [assignItem, setAssignItem] = React.useState<QueueItem | null>(null);
   const qc = useQueryClient();
-  const coordinator = useQuery({ queryKey: ["admin", "reviews", "coordinator"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "coordinator" } }) });
-  const overdue = useQuery({ queryKey: ["admin", "reviews", "overdue"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "overdue" } }) });
+  const coordinator = useQuery({ queryKey: ["admin", "reviews", "coordinator"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "coordinator" } }), refetchInterval: 30_000 });
+  const overdue = useQuery({ queryKey: ["admin", "reviews", "overdue"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "overdue" } }), refetchInterval: 30_000 });
   const activeQuery = filter === "coordinator" ? coordinator : overdue;
   const items = activeQuery.data ?? [];
   const availableDepartments = Array.from(new Set(items.map((item) => item.student?.department).filter((d): d is string => !!d))).sort();

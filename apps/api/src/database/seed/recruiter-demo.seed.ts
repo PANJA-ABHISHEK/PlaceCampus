@@ -409,6 +409,64 @@ async function seed() {
     evidenceByStudent.set(student.userId, { pendingId: pending._id, verifiedProjectId: project._id });
   }
 
+  // ---- Coordinator review queue: realistic, explicitly escalated demo cases ----
+  // Keep these as evidence records so the admin queue, faculty reviewer options,
+  // reassignment action, and student evidence history all use the same source.
+  const coordinatorCases = [
+    { type: EvidenceType.CERTIFICATION, title: 'AWS Cloud Practitioner certificate', issuer: 'Amazon Web Services Training', reasonCode: 'NEEDS_SUBJECT_EXPERT', comment: 'Please confirm the certification level and validate the badge against the issuer record.' },
+    { type: EvidenceType.INTERNSHIP, title: 'Software engineering internship completion', issuer: 'Northstar Digital Labs', reasonCode: 'POLICY_QUESTION', comment: 'The internship dates overlap the academic term; please confirm the evidence policy.' },
+    { type: EvidenceType.PROJECT, title: 'Campus accessibility audit and redesign', issuer: 'Student project portfolio', reasonCode: 'SUSPECTED_FRAUD', comment: 'Submitted repository ownership differs from the name on the attached project report.' },
+    { type: EvidenceType.CERTIFICATION, title: 'Google Data Analytics certificate', issuer: 'Google Career Certificates', reasonCode: 'CONFLICT_OF_INTEREST', comment: 'The assigned reviewer disclosed a personal connection and requested reassignment.' },
+    { type: EvidenceType.HACKATHON, title: 'Inter-college innovation challenge finalist', issuer: 'National Student Innovation Forum', reasonCode: 'NEEDS_SUBJECT_EXPERT', comment: 'Please confirm the finalist category and team contribution before accepting this achievement.' },
+    { type: EvidenceType.ACADEMIC, title: 'Published undergraduate research paper', issuer: 'Journal of Emerging Computing Research', reasonCode: 'POLICY_QUESTION', comment: 'Coordinator guidance is requested on whether this publication qualifies for academic credit.' },
+    { type: EvidenceType.CODING_PROFILE, title: 'Competitive programming profile', issuer: 'CodeChef', reasonCode: 'SUSPECTED_FRAUD', comment: 'The linked account handle does not match the identity shown in the supporting screenshot.' },
+    { type: EvidenceType.CERTIFICATION, title: 'Microsoft Azure Fundamentals credential', issuer: 'Microsoft Learn', reasonCode: 'CONFLICT_OF_INTEREST', comment: 'Reviewer requested a neutral reviewer after recognizing the candidate.' },
+    { type: EvidenceType.INTERNSHIP, title: 'Frontend developer internship evaluation', issuer: 'BrightPath Software', reasonCode: 'POLICY_QUESTION', comment: 'The submitted letter does not specify total working hours; please advise on the minimum requirement.' },
+    { type: EvidenceType.PROJECT, title: 'IoT energy monitoring prototype', issuer: 'Student project portfolio', reasonCode: 'NEEDS_SUBJECT_EXPERT', comment: 'A reviewer with embedded systems experience is requested to assess the implementation evidence.' },
+    { type: EvidenceType.ACHIEVEMENT, title: 'Best student paper award', issuer: 'Regional Engineering Research Symposium', reasonCode: 'SUSPECTED_FRAUD', comment: 'Award certificate and event results list different paper titles; verify before accepting.' },
+    { type: EvidenceType.CERTIFICATION, title: 'NPTEL Programming in Java certificate', issuer: 'NPTEL', reasonCode: 'NEEDS_SUBJECT_EXPERT', comment: 'Please validate the certificate score and course completion details.' },
+    { type: EvidenceType.HACKATHON, title: 'Smart India Hackathon internal finalist', issuer: 'Institutional Innovation Cell', reasonCode: 'POLICY_QUESTION', comment: 'Please confirm how internal selection rounds should be categorized in the evidence rubric.' },
+    { type: EvidenceType.PROJECT, title: 'Predictive maintenance analytics dashboard', issuer: 'Student project portfolio', reasonCode: 'CONFLICT_OF_INTEREST', comment: 'Reviewer mentored the project team and requested independent review.' },
+    { type: EvidenceType.CODING_PROFILE, title: 'LeetCode contest achievement', issuer: 'LeetCode', reasonCode: 'SUSPECTED_FRAUD', comment: 'The evidence screenshot appears to show a different profile handle than the submitted URL.' },
+    { type: EvidenceType.INTERNSHIP, title: 'Mechanical design internship completion', issuer: 'Vertex Manufacturing Solutions', reasonCode: 'NEEDS_SUBJECT_EXPERT', comment: 'A reviewer with mechanical design experience is requested to validate the work summary.' },
+  ] as const;
+  for (let i = 0; i < coordinatorCases.length; i += 1) {
+    const student = studentRecords[i];
+    const reviewerId = facultyForStudent.get(student.userId)!;
+    const item = coordinatorCases[i];
+    const createdAt = new Date(now - (1 + (i % 9)) * DAY - (i % 6) * HOUR);
+    await models.evidence.findOneAndUpdate(
+      { studentId: student.userId, title: item.title, demoDatasetId: DATASET },
+      {
+        $set: {
+          studentId: student.userId,
+          title: item.title,
+          description: `Fictional demonstration evidence submitted by ${student.data.fullName} for coordinator review. Supporting materials are synthetic and are not claims about a real person.`,
+          type: item.type,
+          status: EvidenceStatus.NEEDS_REVIEW,
+          issuer: item.issuer,
+          issuedDate: new Date(now - (25 + i * 11) * DAY).toISOString().slice(0, 10),
+          reviewQueue: 'COORDINATOR',
+          reviewEscalation: {
+            reasonCode: item.reasonCode,
+            comment: item.comment,
+            by: reviewerId,
+            at: new Date(createdAt.getTime() + 4 * HOUR),
+            previousReviewerId: reviewerId,
+          },
+          reviewAssignedAt: new Date(createdAt.getTime() - 4 * HOUR),
+          reviewDueAt: new Date(now + (1 + (i % 3)) * DAY),
+          isDemoData: true,
+          demoDatasetId: DATASET,
+          createdAt,
+          updatedAt: new Date(now - (i % 4) * HOUR),
+        },
+        $unset: { reviewerId: 1, reviewClaimedBy: 1, reviewLockExpiresAt: 1 },
+      },
+      write,
+    );
+  }
+
   // ---- Canonical skills, assessments, attempts and verified student skills ----
   const skillNames = [...new Set(studentRecords.flatMap((student) => student.data.skills))];
   const skillByName = new Map<string, any>();
@@ -999,6 +1057,7 @@ async function seed() {
     dataset: DATASET, database: mongoose.connection.name, recruiter: RECRUITER_EMAIL, password: '(value of DEMO_ACCOUNT_PASSWORD)',
     students: studentRecords.length, faculty: facultyRecords.length, adminAccounts: 2, uniqueApplicants: new Set(plans.map((p) => p.student.userId)).size, drives: drives.length,
     applications: plans.length, applicationsByStatus: statusTotals, interviews: interviewCount, upcomingInterviews: upcoming.length, notifications: ordered.length,
+    coordinatorReviewQueue: coordinatorCases.length,
   }, null, 2));
 }
 
