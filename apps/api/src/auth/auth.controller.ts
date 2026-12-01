@@ -34,7 +34,9 @@ function setRefreshCookie(res: Response, refreshToken: string) {
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    // Vercel and Render use different sites, so the refresh cookie must be
+    // allowed on credentialed cross-site requests in production.
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     path: '/api/v1/auth/refresh',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
