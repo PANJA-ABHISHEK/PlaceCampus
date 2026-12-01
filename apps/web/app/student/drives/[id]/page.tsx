@@ -11,10 +11,6 @@ import {
 import { useStudentReadiness } from "@/features/readiness/hooks/use-readiness";
 import {
   ArrowLeft,
-  MapPin,
-  Briefcase,
-  Calendar,
-  Coins,
   CheckCircle,
   XCircle,
   AlertCircle,
@@ -40,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api-client";
 import { GapItem } from "@/features/drives/components/drive-insights";
+import { PublishedDriveDetails } from "@/features/drives/components/published-drive-details";
 import {
   useCreatePreparationPlan,
   usePreparationPlans,
@@ -149,9 +146,13 @@ export default function StudentDriveDetailPage() {
         <ArrowLeft className="w-4 h-4 mr-1" /> Back to Drives
       </Link>
 
+      {drive.status === DriveStatus.PUBLISHED && (
+        <PublishedDriveDetails drive={drive} audience="student" eligible={eligibility?.eligible} />
+      )}
+
       <div className="bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden">
-        {/* Banner */}
-        <div className="bg-navy-900 px-8 py-10 text-white relative overflow-hidden">
+        {/* Keep a compact header for non-published drives opened from an old link. */}
+        {drive.status !== DriveStatus.PUBLISHED && <div className="bg-navy-900 px-8 py-10 text-white relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 transform translate-x-1/2 -translate-y-1/2"></div>
           <div className="relative z-10">
             <h1 className="text-4xl font-bold mb-2">{drive.companyName}</h1>
@@ -159,7 +160,7 @@ export default function StudentDriveDetailPage() {
               {drive.roleTitle}
             </p>
           </div>
-        </div>
+        </div>}
 
         {/* Content */}
         <div className="p-8">
@@ -614,68 +615,6 @@ export default function StudentDriveDetailPage() {
                 )}
               </div>
 
-              <div className="bg-gray-50 p-6 rounded-2xl border">
-                <h3 className="font-bold text-heading mb-4">Drive Details</h3>
-                <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="w-4 h-4 text-orange-500 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase">
-                        Location
-                      </p>
-                      <p className="text-sm font-medium text-heading">
-                        {drive.location || "--"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Briefcase className="w-4 h-4 text-orange-500 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase">
-                        Work Mode
-                      </p>
-                      <p className="text-sm font-medium text-heading">
-                        {drive.workMode || "--"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Coins className="w-4 h-4 text-orange-500 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase">
-                        Package
-                      </p>
-                      <p className="text-sm font-medium text-heading">
-                        {drive.package || "--"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Calendar className="w-4 h-4 text-orange-500 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-muted-foreground uppercase">
-                        Deadline
-                      </p>
-                      <p className="text-sm font-medium text-heading">
-                        {drive.applicationDeadline
-                          ? new Date(
-                              drive.applicationDeadline,
-                            ).toLocaleDateString()
-                          : "--"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-6 rounded-2xl border border-orange-100 shadow-sm">
-                <h2 className="text-xl font-bold text-heading mb-4">
-                  Role Description
-                </h2>
-                <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap">
-                  {drive.description}
-                </div>
-              </div>
             </div>
           </div>
         </div>
