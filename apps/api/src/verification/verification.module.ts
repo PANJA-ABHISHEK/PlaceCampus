@@ -7,6 +7,7 @@ import {
 import { VerificationController } from './verification.controller.js';
 import { VerificationService } from './verification.service.js';
 import { VerificationProcessor } from './verification.processor.js';
+import { VerificationFallbackListener } from './verification-fallback.listener.js';
 import { DocumentExtractorService } from './providers/document-extractor.service.js';
 import { VerificationEngineService } from './providers/verification-engine.service.js';
 import { EvidenceModule } from '../evidence/evidence.module.js';
@@ -37,6 +38,7 @@ import { StorageModule } from '../storage/storage.module.js';
   providers: [
     VerificationService,
     VerificationProcessor,
+    VerificationFallbackListener,
     DocumentExtractorService,
     AiAnalysisService,
     VerificationEngineService,
