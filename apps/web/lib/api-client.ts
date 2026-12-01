@@ -3,7 +3,11 @@
 // ============================================
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:4000/api/v1" : "");
+
+const API_CONFIGURATION_ERROR =
+  "The API server is not configured for this deployment. Set NEXT_PUBLIC_API_URL in Vercel to your Render API URL ending in /api/v1, then redeploy.";
 
 interface RequestConfig extends RequestInit {
   params?: Record<string, string>;
@@ -37,6 +41,9 @@ class ApiClient {
   }
 
   private buildUrl(path: string, params?: Record<string, string>): string {
+    if (!this.baseUrl) {
+      throw new ApiError(0, API_CONFIGURATION_ERROR);
+    }
     const url = new URL(`${this.baseUrl}${path}`);
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
