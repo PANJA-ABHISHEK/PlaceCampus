@@ -275,6 +275,8 @@ const ACTIVITY_META: Record<ActivityEntry["kind"], { icon: LucideIcon; tone: Ton
   REVIEW_ASSIGNED: { icon: UserCheck, tone: "navy" },
   MENTOR_ASSIGNED: { icon: UserCheck, tone: "green", badge: { label: "Mentor", tone: "success" } },
   DRIVE_PUBLISHED: { icon: Briefcase, tone: "orange", badge: { label: "New drive", tone: "info" } },
+  DRIVE_REQUEST_SUBMITTED: { icon: Briefcase, tone: "orange", badge: { label: "Request", tone: "info" } },
+  DRIVE_REQUEST_UPDATED: { icon: Briefcase, tone: "orange", badge: { label: "Review update", tone: "info" } },
 };
 
 export function RecentActivityCard({ entries, loading, error, onRetry, now }: { entries: ActivityEntry[]; loading: boolean; error: boolean; onRetry: () => void; now: number }) {

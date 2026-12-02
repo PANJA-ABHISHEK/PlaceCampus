@@ -70,7 +70,7 @@ export default function InstitutionReadinessPage() {
   const loading = readinessQuery.isLoading;
 
   return (
-    <div className="-mt-1 space-y-5 sm:-mt-2 lg:-mt-4">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5">
       <PageHero
         eyebrow="Institution readiness"
         title="Institution"

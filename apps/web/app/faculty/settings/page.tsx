@@ -14,6 +14,7 @@ import { useAuth } from "@/features/auth/components/auth-provider";
 import { ApiError, apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { facultyCard } from "@/features/faculty/components/faculty-ui";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 
 type PasswordFields = {
   currentPassword: string;
@@ -92,6 +93,7 @@ export default function FacultySettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1000px] space-y-6">
+      <FacultyPageHeader title="Settings" description="Manage your faculty profile, account preferences, and sign-in security." />
       <section className={cn(facultyCard, "p-5 sm:p-7")} aria-labelledby="faculty-profile-heading">
         <div className="mb-5 flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FF6B1A]">

@@ -50,6 +50,15 @@ const ROLES: { id: LoginRole; label: string; icon: LucideIcon }[] = [
   { id: 'recruiter', label: 'Recruiter', icon: Building2 },
 ];
 
+const DEMO_LOGIN_EMAILS: Record<LoginRole, string> = {
+  student: 'abhishek.sharma@demo.placecampus.local',
+  faculty: 'kavita.rao@demo.placecampus.local',
+  admin: 'siddharth.iyer@demo.placecampus.local',
+  placement: 'ananya.mehta@demo.placecampus.local',
+  head: 'priya.iyer@demo.placecampus.local',
+  recruiter: 'neha.kapoor@demo.placecampus.local',
+};
+
 /**
  * Email and password only. The account's role comes from the API response,
  * never from anything the user picks or the URL.
@@ -65,6 +74,8 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
   const {
     register,
     handleSubmit,
+    setValue,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -130,6 +141,8 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
                     // Recruiters sign in here too; account creation is the link under the button.
                     setSelectedRole(id);
                     setServerError(null);
+                    clearErrors(['email', 'password']);
+                    setValue('email', DEMO_LOGIN_EMAILS[id], { shouldDirty: true });
                   }}
                   className={cn(
                     'relative flex min-h-[4.35rem] flex-col items-center justify-center gap-1 rounded-[1rem] border px-1.5 py-2 text-center transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary)/0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 [@media(max-height:780px)]:min-h-[3.75rem]',
@@ -151,6 +164,9 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
               );
             })}
           </div>
+          <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
+            Choose a role to fill its presentation email, then enter the password from your local environment.
+          </p>
         </fieldset>
 
         <AuthInput

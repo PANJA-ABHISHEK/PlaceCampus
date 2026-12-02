@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectQueue } from '@nestjs/bull';
 import { Model } from 'mongoose';
@@ -8,6 +13,9 @@ import { EvidenceStatus } from '@placecampus/shared-types';
 import { VerificationRecord } from './schemas/verification-record.schema.js';
 import { EvidenceService } from '../evidence/evidence.service.js';
 import { Evidence } from '../evidence/schemas/evidence.schema.js';
+import { EvidenceExtraction } from './schemas/evidence-extraction.schema.js';
+import { AiAnalysis } from './schemas/ai-analysis.schema.js';
+import { AiAnalysisService } from './ai/ai-analysis.service.js';
 import { VERIFICATION_ENQUEUE_TIMEOUT_MS } from '../evidence/evidence.service.js';
 
 const VERIFICATION_JOB = 'verify-evidence';
@@ -19,7 +27,12 @@ export class VerificationService {
     private recordModel: Model<VerificationRecord>,
     @InjectModel(Evidence.name)
     private evidenceModel: Model<Evidence>,
+    @InjectModel(EvidenceExtraction.name)
+    private extractionModel: Model<EvidenceExtraction>,
+    @InjectModel(AiAnalysis.name)
+    private analysisModel: Model<AiAnalysis>,
     private evidenceService: EvidenceService,
+    private aiAnalysisService: AiAnalysisService,
     @InjectQueue('verification') private verificationQueue: Queue,
     private eventEmitter: EventEmitter2,
   ) {}
@@ -125,5 +138,144 @@ export class VerificationService {
     delete (sanitized as any).extractionId;
 
     return sanitized;
+  }
+
+  /** Retry just the advisory AI step when OCR and deterministic verification succeeded. */
+  async retryAiAnalysis(evidenceId: string, studentId: string) {
+    const evidence = await this.evidenceModel
+      .findOne({ _id: evidenceId, studentId })
+      .lean()
+      .exec();
+    if (!evidence) throw new NotFoundException('Evidence not found.');
+    if (!evidence.document?.key) {
+      throw new BadRequestException(
+        'Attach a supporting document before running AI analysis.',
+      );
+    }
+    if (evidence.status === EvidenceStatus.PROCESSING) {
+      throw new ConflictException('Evidence verification is already running.');
+    }
+
+    const record = await this.recordModel
+      .findOne({ evidenceId, studentId })
+      .sort({ attemptNumber: -1 })
+      .lean()
+      .exec();
+    if (!record) {
+      const started = await this.startMissingVerification(
+        evidenceId,
+        studentId,
+      );
+      if (!started) {
+        throw new BadRequestException(
+          'Automated verification could not be restarted. Try again or continue with manual review.',
+        );
+      }
+      return { status: 'PROCESSING' as const };
+    }
+
+    const previousAnalysis = record.aiAnalysisId
+      ? await this.analysisModel.findById(record.aiAnalysisId).lean().exec()
+      : await this.analysisModel
+          .findOne({ evidenceId, studentId })
+          .sort({ version: -1, createdAt: -1 })
+          .lean()
+          .exec();
+    if (previousAnalysis?.status === 'SUCCEEDED') {
+      throw new BadRequestException(
+        'AI analysis already completed for this evidence.',
+      );
+    }
+    if (previousAnalysis?.status === 'DISABLED') {
+      throw new BadRequestException(
+        previousAnalysis.errorDetail ||
+          'AI analysis is disabled for this evidence.',
+      );
+    }
+
+    const extraction = record.extractionId
+      ? await this.extractionModel.findById(record.extractionId).lean().exec()
+      : await this.extractionModel
+          .findOne({ evidenceId, studentId })
+          .sort({ version: -1, createdAt: -1 })
+          .lean()
+          .exec();
+    if (!extraction?.text?.trim()) {
+      throw new BadRequestException(
+        'No readable text was extracted. Replace the supporting document and resubmit it.',
+      );
+    }
+
+    const reviewStatus = evidence.status;
+    const claimed = await this.evidenceModel
+      .findOneAndUpdate(
+        {
+          _id: evidenceId,
+          studentId,
+          status: {
+            $in: [
+              EvidenceStatus.NEEDS_REVIEW,
+              EvidenceStatus.RESUBMISSION_REQUESTED,
+            ],
+          },
+        },
+        { $set: { status: EvidenceStatus.PROCESSING } },
+        { new: true },
+      )
+      .lean()
+      .exec();
+    if (!claimed) {
+      throw new ConflictException(
+        'Evidence status changed. Refresh the review and try again.',
+      );
+    }
+
+    try {
+      const version = (previousAnalysis?.version ?? 0) + 1;
+      const result = await this.aiAnalysisService.analyze(
+        {
+          evidenceId,
+          studentId,
+          version,
+          type: evidence.type,
+          title: evidence.title,
+          issuer: evidence.issuer,
+          issuedDate: evidence.issuedDate,
+        },
+        {
+          text: extraction.text,
+          method: extraction.method as any,
+          status: extraction.status as any,
+          hasText: true,
+          wordCount: extraction.wordCount,
+          charCount: extraction.charCount,
+          ocrConfidence: extraction.ocrConfidence,
+          pageCount: extraction.pageCount,
+          pages: [],
+          fileSha256: extraction.fileSha256 ?? null,
+          textFingerprint: extraction.textFingerprint ?? null,
+          engineVersions: extraction.engineVersions ?? {},
+          durationMs: extraction.durationMs ?? 0,
+        },
+      );
+      await this.recordModel.updateOne(
+        { _id: record._id },
+        {
+          $set: {
+            aiProvider: result.outcome.provider,
+            modelVersion: result.outcome.model ?? 'none',
+            aiStatus: result.outcome.status,
+            aiAnalysisId: result.analysisId,
+            aiResult: result.legacy,
+          },
+        },
+      );
+      return { status: result.outcome.status };
+    } finally {
+      await this.evidenceModel.updateOne(
+        { _id: evidenceId, studentId, status: EvidenceStatus.PROCESSING },
+        { $set: { status: reviewStatus } },
+      );
+    }
   }
 }

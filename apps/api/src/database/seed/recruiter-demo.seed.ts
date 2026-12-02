@@ -17,7 +17,7 @@ import { resolve } from 'node:path';
 import mongoose, { Model } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import {
-  UserRole, DriveStatus, ApplicationStatus, GrantStatus, NotificationType,
+  UserRole, DriveStatus, DriveRequestStatus, PlacementOfferStatus, ApplicationStatus, GrantStatus, NotificationType,
   EvidenceType, EvidenceStatus, FacultyAssignmentPurpose, InterviewSlotStatus, ReadinessStatus,
 } from '@placecampus/shared-types';
 import { UserSchema } from '../../users/schemas/user.schema.js';
@@ -38,18 +38,26 @@ import { ApplicationSchema } from '../../applications/schemas/application.schema
 import { RecruiterAccessGrantSchema } from '../../recruiter-access/schemas/access-grant.schema.js';
 import { RecruiterInterviewSchema } from '../../recruiter/schemas/recruiter-interview.schema.js';
 import { NotificationSchema } from '../../notifications/schemas/notification.schema.js';
+import { DriveRequestSchema } from '../../drive-requests/schemas/drive-request.schema.js';
+import { PlacementInterviewSchema } from '../../placement-operations/schemas/placement-interview.schema.js';
+import { PlacementOfferSchema } from '../../placement-operations/schemas/placement-offer.schema.js';
+import { PlacementCompanySchema } from '../../placement-operations/schemas/company.schema.js';
+import { VerificationRecordSchema } from '../../verification/schemas/verification-record.schema.js';
+import { StorageService } from '../../storage/storage.service.js';
 import { assertSafeDemoSeedTarget } from './seed-safety.js';
 
 dotenv.config({ path: resolve(process.cwd(), '.env') });
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 
 const DATASET = 'recruiter-portal-demo-v1';
-const RECRUITER_EMAIL = 'recruiter.demo@placecampus.local';
-const OFFICER_EMAIL = 'placement.demo@placecampus.local';
-const ADMIN_EMAIL = 'admin.demo@placecampus.local';
-const HEAD_EMAIL = 'head.demo@placecampus.local';
-const STUDENT_COUNT = 200;
-const FACULTY_COUNT = 100;
+const RECRUITER_EMAIL = 'neha.kapoor@demo.placecampus.local';
+const OFFICER_EMAIL = 'ananya.mehta@demo.placecampus.local';
+const ADMIN_EMAIL = 'siddharth.iyer@demo.placecampus.local';
+const HEAD_EMAIL = 'priya.iyer@demo.placecampus.local';
+const PRIMARY_STUDENT_EMAIL = 'abhishek.sharma@demo.placecampus.local';
+const PRIMARY_FACULTY_EMAIL = 'kavita.rao@demo.placecampus.local';
+const STUDENT_COUNT = 36;
+const FACULTY_COUNT = 18;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const write = { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false } as const;
@@ -218,6 +226,11 @@ async function getModels() {
     grants: conn.model('RecruiterAccessGrant', RecruiterAccessGrantSchema) as Model<any>,
     interviews: conn.model('RecruiterInterview', RecruiterInterviewSchema) as Model<any>,
     notifications: conn.model('Notification', NotificationSchema) as Model<any>,
+    driveRequests: conn.model('DriveRequest', DriveRequestSchema) as Model<any>,
+    placementInterviews: conn.model('PlacementInterview', PlacementInterviewSchema) as Model<any>,
+    placementOffers: conn.model('PlacementOffer', PlacementOfferSchema) as Model<any>,
+    companies: conn.model('PlacementCompany', PlacementCompanySchema) as Model<any>,
+    verificationRecords: conn.model('VerificationRecord', VerificationRecordSchema) as Model<any>,
   };
 }
 
@@ -232,14 +245,52 @@ function setFields(fields: Record<string, unknown>) {
   return Object.keys($unset).length ? { $set, $unset } : { $set };
 }
 
+/** Small, readable synthetic PDFs for the presentation student's evidence records. */
+function makeDemoPdf(title: string, lines: string[]) {
+  const escape = (value: string) => value.replace(/[^\x20-\x7e]/g, ' ').replace(/[\\()]/g, '\\$&');
+  const body = [
+    'BT',
+    '/F1 18 Tf',
+    '72 748 Td',
+    `(${escape(title)}) Tj`,
+    '/F1 11 Tf',
+    ...lines.flatMap((line) => ['0 -26 Td', `(${escape(line)}) Tj`]),
+    '0 -40 Td',
+    '/F1 9 Tf',
+    '(Fictional demonstration document. No real student or company contact details.) Tj',
+    'ET',
+  ].join('\n');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${Buffer.byteLength(body, 'binary')} >>\nstream\n${body}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(pdf, 'binary'));
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, 'binary');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, 'binary');
+}
+
 function assertPassword() {
   if (!process.env.DEMO_ACCOUNT_PASSWORD) throw new Error('Set DEMO_ACCOUNT_PASSWORD before seeding.');
 }
 
-/** Upserts a demo-owned account; refuses if the email belongs to a real account. */
+/** Upserts only an account owned by this seed dataset. */
 async function upsertDemoUser(models: Awaited<ReturnType<typeof getModels>>, email: string, fields: Record<string, unknown>, createdAt: Date) {
+  const identity = fields.employeeId
+    ? { employeeId: fields.employeeId }
+    : { email };
   return models.users.findOneAndUpdate(
-    { email, isDemoData: true },
+    { ...identity, isDemoData: true, demoDatasetId: DATASET },
     { $set: { ...fields, email, isActive: true, accountStatus: 'ACTIVE', isDemoData: true, demoDatasetId: DATASET, updatedAt: new Date() }, $setOnInsert: { mustChangePassword: false, createdAt } },
     write,
   );
@@ -249,6 +300,7 @@ async function seed() {
   assertSafeDemoSeedTarget();
   assertPassword();
   const models = await getModels();
+  const storage = new StorageService();
   const now = Date.now();
   const passwordHash = await bcrypt.hash(process.env.DEMO_ACCOUNT_PASSWORD!, 12);
 
@@ -265,14 +317,28 @@ async function seed() {
     const serial = String(i + 1).padStart(3, '0');
     const registrationNumber = `DEMO-${graduationYear}-${code}-${serial}`;
     return {
-      fullName: `${first} ${last}`,
-      email: `${first}.${last}.${serial}@example.com`.toLowerCase(),
+      fullName: i === 0 ? 'Abhishek Sharma' : `${first} ${last}`,
+      email: i === 0 ? PRIMARY_STUDENT_EMAIL : `${first}.${last}.${serial}@demo.placecampus.local`.toLowerCase(),
       branch, graduationYear, cgpa, skills: studentSkills, registrationNumber,
       projects: shuffle([...projectTemplates[branch]]).slice(0, intBetween(2, 3)),
       internshipExperience: rand() < 0.42 ? [pick(internships)] : [],
-      phone: `+91 90000 ${String(10000 + i).slice(-5)}`,
+      phone: `+91 00000 ${String(10000 + i).slice(-5)}`,
       registeredAt: new Date(now - intBetween(95, 240) * DAY - intBetween(0, 23) * HOUR),
     };
+  });
+
+  Object.assign(students[0], {
+    branch: CSE,
+    graduationYear: 2027,
+    cgpa: 8.62,
+    skills: ['Java', 'Data Structures', 'SQL', 'React', 'Node.js', 'Git'],
+    registrationNumber: 'PCIT-2023-CSE-014',
+    projects: [
+      'CampusConnect placement portal (React, Node.js, MongoDB)',
+      'Queue-aware campus help desk with analytics',
+    ],
+    internshipExperience: ['Software engineering intern, fictional Northstar Digital Labs (10 weeks)'],
+    phone: '+91 00000 10001',
   });
 
   // Keep a small, explicit cloud-ready subset in the synthetic cohort so the
@@ -300,23 +366,31 @@ async function seed() {
     const department = branches[i % branches.length].name;
     const designation = ['Assistant Professor', 'Associate Professor', 'Professor', 'Lecturer'][i % 4];
     return {
-      email: `faculty.${serial}@demo.placecampus.local`,
-      fullName: `${first} ${last}`,
+      email: i === 0 ? PRIMARY_FACULTY_EMAIL : `${first}.${last}.faculty.${serial}@demo.placecampus.local`.toLowerCase(),
+      fullName: i === 0 ? 'Dr. Kavita Rao' : `${first} ${last}`,
       department,
-      designation,
+      designation: i === 0 ? 'Associate Professor' : designation,
       employeeId: `DEMO-FAC-${serial}`,
       createdAt: new Date(now - (160 + (i % 700)) * DAY),
     };
   });
 
   const reservedEmails = [RECRUITER_EMAIL, OFFICER_EMAIL, ADMIN_EMAIL, HEAD_EMAIL, ...students.map((s) => s.email), ...faculty.map((f) => f.email)];
-  const occupied = await models.users.find({ email: { $in: reservedEmails }, isDemoData: { $ne: true } }).select('email').lean();
-  if (occupied.length) throw new Error(`Refusing to overwrite existing non-demo accounts: ${occupied.map((u: any) => u.email).join(', ')}`);
+  const occupied = await models.users.find({ email: { $in: reservedEmails }, demoDatasetId: { $ne: DATASET } }).select('email').lean();
+  if (occupied.length) throw new Error(`Refusing to overwrite accounts owned outside this demo dataset: ${occupied.map((u: any) => u.email).join(', ')}`);
+  const reservedEmployeeIds = ['DEMO-HR-001', 'DEMO-PO-001', 'DEMO-ADM-001', 'DEMO-HEAD-001', ...faculty.map((member) => member.employeeId)];
+  const occupiedEmployeeIds = await models.users.find({ employeeId: { $in: reservedEmployeeIds }, demoDatasetId: { $ne: DATASET } }).select('employeeId').lean();
+  if (occupiedEmployeeIds.length) throw new Error(`Refusing to reuse employee IDs owned outside this demo dataset: ${occupiedEmployeeIds.map((user: any) => user.employeeId).join(', ')}`);
+  const existingRegistration = await models.profiles.findOne({ registrationNumber: 'PCIT-2023-CSE-014', demoDatasetId: { $ne: DATASET } }).select('registrationNumber').lean();
+  if (existingRegistration) throw new Error('Refusing to reuse existing registration number PCIT-2023-CSE-014.');
+  const driveCompanyNames = driveDefinitions.map((definition) => definition.company);
+  const occupiedCompanies = await models.companies.find({ name: { $in: driveCompanyNames }, demoDatasetId: { $ne: DATASET } }).select('name').lean();
+  if (occupiedCompanies.length) throw new Error(`Refusing to overwrite companies owned outside this demo dataset: ${occupiedCompanies.map((company: any) => company.name).join(', ')}`);
 
-  const recruiter = await upsertDemoUser(models, RECRUITER_EMAIL, { fullName: 'Demo Recruiter', passwordHash, role: UserRole.RECRUITER, companyName: 'Demo Technologies' }, new Date(now - 120 * DAY));
-  const officer = await upsertDemoUser(models, OFFICER_EMAIL, { fullName: 'Demo Placement Officer', passwordHash, role: UserRole.PLACEMENT_OFFICER }, new Date(now - 200 * DAY));
-  const admin = await upsertDemoUser(models, ADMIN_EMAIL, { fullName: 'Demo Administrator', passwordHash, role: UserRole.ADMIN }, new Date(now - 220 * DAY));
-  const placementHead = await upsertDemoUser(models, HEAD_EMAIL, { fullName: 'Demo Placement Head', passwordHash, role: UserRole.PLACEMENT_HEAD }, new Date(now - 210 * DAY));
+  const recruiter = await upsertDemoUser(models, RECRUITER_EMAIL, { fullName: 'Neha Kapoor', passwordHash, role: UserRole.RECRUITER, companyName: 'Northstar Digital Labs', designation: 'University Relations Partner', employeeId: 'DEMO-HR-001', department: 'Talent Acquisition' }, new Date(now - 120 * DAY));
+  const officer = await upsertDemoUser(models, OFFICER_EMAIL, { fullName: 'Ananya Mehta', passwordHash, role: UserRole.PLACEMENT_OFFICER, designation: 'Placement Officer', employeeId: 'DEMO-PO-001', department: 'Career Development Centre' }, new Date(now - 200 * DAY));
+  const admin = await upsertDemoUser(models, ADMIN_EMAIL, { fullName: 'Siddharth Iyer', passwordHash, role: UserRole.ADMIN, designation: 'Platform Administrator', employeeId: 'DEMO-ADM-001', department: 'Information Systems' }, new Date(now - 220 * DAY));
+  const placementHead = await upsertDemoUser(models, HEAD_EMAIL, { fullName: 'Priya Iyer', passwordHash, role: UserRole.PLACEMENT_HEAD, designation: 'Head of Career Development', employeeId: 'DEMO-HEAD-001', department: 'Career Development Centre' }, new Date(now - 210 * DAY));
   const recruiterId = String(recruiter._id);
 
   const facultyRecords: { userId: string; data: (typeof faculty)[number] }[] = [];
@@ -335,17 +409,40 @@ async function seed() {
     facultyRecords.push({ userId: String(user._id), data: member });
   }
 
+  const contactNames = ['Neha Kapoor', 'Ishaan Menon', 'Aditi Sethi', 'Rohan Bhat', 'Mira Kulkarni', 'Vikram Nair', 'Tanya Rao', 'Kabir Malhotra', 'Sana Iyer'];
+  for (let i = 0; i < driveDefinitions.length; i += 1) {
+    const definition = driveDefinitions[i];
+    const domain = definition.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    await models.companies.findOneAndUpdate(
+      { name: definition.company, demoDatasetId: DATASET },
+      { $set: {
+        name: definition.company,
+        industry: definition.industry,
+        location: definition.location,
+        website: `https://${domain}.example`,
+        contactName: i === 0 ? 'Neha Kapoor' : contactNames[i],
+        contactEmail: `campus-recruitment@${domain}.example`,
+        description: `${definition.about} Fictional employer created for the PlaceCampus presentation dataset.`,
+        status: 'ACTIVE',
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        updatedAt: new Date(now),
+      }, $setOnInsert: { createdAt: new Date(now - 120 * DAY) } },
+      write,
+    );
+  }
+
   const studentRecords: { userId: string; data: (typeof students)[number] }[] = [];
   for (const student of students) {
     const user = await upsertDemoUser(models, student.email, { fullName: student.fullName, passwordHash, role: UserRole.STUDENT }, student.registeredAt);
     const userId = String(user._id);
     await models.profiles.findOneAndUpdate(
-      { userId },
+      { registrationNumber: student.registrationNumber, demoDatasetId: DATASET },
       { $set: {
         userId, registrationNumber: student.registrationNumber, phone: student.phone,
         university: 'Demonstration Institute of Technology (fictional)', department: student.branch, program: `B.Tech ${student.branch}`,
         batch: `${student.graduationYear - 4}-${student.graduationYear}`, graduationYear: student.graduationYear, cgpa: student.cgpa, backlogs: 0,
-        currentSemester: student.graduationYear === 2026 ? 7 : student.graduationYear === 2027 ? 5 : 3,
+        currentSemester: student.graduationYear === 2027 ? 7 : student.graduationYear === 2028 ? 5 : undefined,
         skills: student.skills, projects: student.projects, internshipExperience: student.internshipExperience,
         bio: `Fictional demonstration profile — ${student.branch} student.`,
         isDemoData: true, demoDatasetId: DATASET, createdAt: student.registeredAt, updatedAt: new Date(now - intBetween(1, 30) * DAY),
@@ -488,6 +585,136 @@ async function seed() {
       },
       write,
     );
+  }
+
+  // The presentation journey uses Abhishek's real evidence rows and valid
+  // stored PDF files, with a useful mix of outcomes for the faculty review flow.
+  const primary = studentRecords[0];
+  const primaryReviewerId = facultyForStudent.get(primary.userId)!;
+  const primaryEvidence = [
+    {
+      title: 'Abhishek Sharma - Resume', type: EvidenceType.OTHER, status: EvidenceStatus.VERIFIED,
+      issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-sharma-resume.pdf',
+      lines: ['Abhishek Sharma | B.Tech Computer Science Engineering', 'CGPA 8.62 / 10 | Graduation: 2027', 'Skills: Java, Data Structures, SQL, React, Node.js', 'Project: CampusConnect placement portal', 'Career interest: Software engineering and backend development'],
+      comments: 'Profile identity and education details match the student record.',
+    },
+    {
+      title: 'B.Tech Semester VI Grade Card', type: EvidenceType.ACADEMIC, status: EvidenceStatus.VERIFIED,
+      issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-semester-six-grade-card.pdf',
+      lines: ['Student: Abhishek Sharma | ID: PCIT-2023-CSE-014', 'Programme: B.Tech Computer Science Engineering', 'Semester VI SGPA: 8.91 | Current CGPA: 8.62', 'Credits earned: 20 | Active backlogs: 0'],
+      comments: 'Academic record reviewed and matched to the student profile.',
+    },
+    {
+      title: 'Python for Data Science and Machine Learning', type: EvidenceType.CERTIFICATION, status: EvidenceStatus.NEEDS_REVIEW,
+      issuer: 'DataSpring Learning', file: 'abhishek-python-ml-certificate.pdf',
+      lines: ['Student: Abhishek Sharma', 'Course: Python for Data Science and Machine Learning', 'Assessment: 8 graded labs and a supervised learning project', 'Issue date: 2026-06-18'],
+      comments: undefined,
+    },
+    {
+      title: 'Software Engineering Internship Completion', type: EvidenceType.INTERNSHIP, status: EvidenceStatus.NEEDS_REVIEW,
+      issuer: 'Northstar Digital Labs', file: 'abhishek-internship-completion.pdf',
+      lines: ['Intern: Abhishek Sharma | Registration: PCIT-2023-CSE-014', 'Role: Software Engineering Intern | Duration: 10 weeks', 'Work: Java services, SQL queries and API integration', 'Supervisor: Campus Relations Office'],
+      comments: undefined,
+    },
+    {
+      title: 'CampusConnect Placement Portal Project Report', type: EvidenceType.PROJECT, status: EvidenceStatus.REJECTED,
+      issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-campusconnect-project-report.pdf',
+      lines: ['Student: Abhishek Sharma', 'Project: CampusConnect placement portal', 'Stack: React, Node.js, NestJS and MongoDB', 'Contribution: Application workflows, role access and analytics'],
+      comments: 'Please attach the department supervisor sign-off page before resubmission.',
+    },
+  ] as const;
+  for (let index = 0; index < primaryEvidence.length; index += 1) {
+    const item = primaryEvidence[index];
+    const existing = await models.evidence.findOne({ studentId: primary.userId, title: item.title, demoDatasetId: DATASET }).lean();
+    const reviewedAt = new Date(now - (12 - index) * DAY).toISOString();
+    const evidence = await models.evidence.findOneAndUpdate(
+      { studentId: primary.userId, title: item.title, demoDatasetId: DATASET },
+      { $set: {
+        studentId: primary.userId,
+        title: item.title,
+        description: `Fictional presentation evidence for ${primary.data.fullName}; this document is generated for the PlaceCampus demonstration.`,
+        type: item.type,
+        status: item.status,
+        issuer: item.issuer,
+        issuedDate: new Date(now - (45 + index * 24) * DAY).toISOString().slice(0, 10),
+        reviewerId: primaryReviewerId,
+        reviewAssignedAt: new Date(now - (10 - index) * DAY),
+        reviewDueAt: new Date(now + 3 * DAY),
+        ...(item.status === EvidenceStatus.VERIFIED ? { verifiedAt: reviewedAt } : {}),
+        ...(item.status === EvidenceStatus.REJECTED ? { rejectionReason: item.comments } : { rejectionReason: undefined }),
+        isDemoData: true,
+        demoDatasetId: DATASET,
+        createdAt: new Date(now - (55 + index * 24) * DAY),
+        updatedAt: new Date(item.status === EvidenceStatus.NEEDS_REVIEW ? now - DAY : now - (12 - index) * DAY),
+      } },
+      write,
+    );
+
+    let document = (existing as any)?.document;
+    let fileExists = false;
+    if (document?.key) {
+      try {
+        await storage.getFileBuffer(document.key);
+        fileExists = true;
+      } catch {
+        fileExists = false;
+      }
+    }
+    if (!fileExists) {
+      if (document?.key) await storage.deleteFile(document.key);
+      const bytes = makeDemoPdf(item.title, item.lines as unknown as string[]);
+      const saved = await storage.saveFile(`evidence/${primary.userId}`, {
+        originalname: item.file,
+        mimetype: 'application/pdf',
+        size: bytes.length,
+        buffer: bytes,
+      });
+      document = { ...saved, url: `/api/v1/evidence/${evidence._id}/document/download` };
+    } else {
+      document.url = `/api/v1/evidence/${evidence._id}/document/download`;
+    }
+    await models.evidence.updateOne({ _id: evidence._id }, { $set: { document } });
+
+    if (item.status === EvidenceStatus.VERIFIED || item.status === EvidenceStatus.REJECTED) {
+      await models.verificationRecords.findOneAndUpdate(
+        { evidenceId: String(evidence._id), attemptNumber: 1, demoDatasetId: DATASET },
+        { $set: {
+          evidenceId: String(evidence._id),
+          studentId: primary.userId,
+          attemptNumber: 1,
+          extractionMethod: 'PDF_TEXT',
+          extractionStatus: 'COMPLETED',
+          extractedTextMetadata: { wordCount: item.lines.join(' ').split(/\s+/).length, hasText: true, charCount: item.lines.join(' ').length, pageCount: 1, ocrConfidence: 0.96 },
+          aiProvider: 'rules',
+          modelVersion: 'presentation-seed-v1',
+          aiStatus: 'DISABLED',
+          ruleResults: { source: 'faculty presentation decision', decision: item.status },
+          finalDecision: item.status,
+          reasons: item.comments ? [item.comments] : [],
+          processingDurationMs: 420,
+          reviewedBy: primaryReviewerId,
+          reviewedAt,
+          reviewerComments: item.comments,
+          isDemoData: true,
+          demoDatasetId: DATASET,
+          createdAt: new Date(reviewedAt),
+          updatedAt: new Date(reviewedAt),
+        } },
+        write,
+      );
+    }
+  }
+  const primaryEvidenceTitles = primaryEvidence.map((item) => item.title);
+  const duplicatePrimaryEvidence = await models.evidence.find({
+    studentId: primary.userId,
+    demoDatasetId: DATASET,
+    title: { $nin: primaryEvidenceTitles },
+  }).select('_id document.key').lean();
+  await Promise.all(duplicatePrimaryEvidence.map((item: any) => item.document?.key ? storage.deleteFile(item.document.key) : Promise.resolve()));
+  const duplicatePrimaryEvidenceIds = duplicatePrimaryEvidence.map((item: any) => String(item._id));
+  if (duplicatePrimaryEvidenceIds.length) {
+    await models.verificationRecords.deleteMany({ demoDatasetId: DATASET, evidenceId: { $in: duplicatePrimaryEvidenceIds } });
+    await models.evidence.deleteMany({ demoDatasetId: DATASET, _id: { $in: duplicatePrimaryEvidenceIds } });
   }
 
   // ---- Canonical skills, assessments, attempts and verified student skills ----
@@ -892,11 +1119,18 @@ async function seed() {
   const staleUsers = await models.users.find({ demoDatasetId: DATASET, isDemoData: true, _id: { $nin: keptUserIds } }).select('_id').lean();
   if (staleUsers.length) {
     const staleIds = staleUsers.map((u: any) => String(u._id));
+    const staleEvidence = await models.evidence.find({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { reviewerId: { $in: staleIds } }] }).select('document.key').lean();
+    const staleEvidenceIds = staleEvidence.map((item: any) => String(item._id));
+    await Promise.all(staleEvidence.map((item: any) => item.document?.key ? storage.deleteFile(item.document.key) : Promise.resolve()));
     await models.profiles.deleteMany({ demoDatasetId: DATASET, userId: { $in: staleIds } });
     await models.applications.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.placementOffers.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.placementInterviews.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.driveRequests.deleteMany({ demoDatasetId: DATASET, recruiterId: { $in: staleIds } });
     await models.interviews.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
     await models.assignments.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { facultyUserId: { $in: staleIds } }] });
     await models.evidence.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { reviewerId: { $in: staleIds } }] });
+    await models.verificationRecords.deleteMany({ demoDatasetId: DATASET, evidenceId: { $in: staleEvidenceIds } });
     await models.skillProfiles.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
     await models.readiness.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
     await models.attempts.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
@@ -908,6 +1142,7 @@ async function seed() {
   const keptDriveIds = drives.map((d) => d.doc._id);
   await models.grants.deleteMany({ demoDatasetId: DATASET, driveId: { $nin: keptDriveIds } });
   await models.drives.deleteMany({ demoDatasetId: DATASET, isDemoData: true, _id: { $nin: keptDriveIds } });
+  await models.companies.deleteMany({ demoDatasetId: DATASET, isDemoData: true, name: { $nin: driveCompanyNames } });
 
   // ---- Applications: eligible students only, unique per (student, drive) ----
   type AppPlan = { drive: (typeof drives)[number]; student: (typeof studentRecords)[number]; status: string; appliedAt: number; decidedAt?: number; stageIndex: number };
@@ -917,6 +1152,9 @@ async function seed() {
     const { def } = drive;
     const eligible = studentRecords.filter(({ data }) => data.cgpa >= def.minCgpa && def.branches.includes(data.branch) && (!def.graduationYear || data.graduationYear === def.graduationYear));
     const applicants = shuffle([...eligible]).slice(0, Math.min(def.target, eligible.length));
+    if (def.company === 'Northstar Digital Labs' && eligible.some((student) => student.userId === studentRecords[0].userId) && !applicants.some((student) => student.userId === studentRecords[0].userId)) {
+      applicants[applicants.length - 1] = studentRecords[0];
+    }
     const counts = allocate(applicants.length, stageMix[def.lifecycle as 'ACTIVE' | 'COMPLETED' | 'EXPIRED']);
     // Weaker skill/CGPA profiles are more likely to be rejected; stronger ones progress further.
     const score = (s: (typeof studentRecords)[number]) => s.data.cgpa + s.data.skills.filter((k) => def.skills.includes(k)).length * 0.6 + rand() * 1.5;
@@ -926,6 +1164,10 @@ async function seed() {
     const assignments: { student: (typeof studentRecords)[number]; status: string }[] = rejected.map((student) => ({ student, status: S.REJECTED }));
     for (const stage of [...progression].reverse()) {
       for (let n = 0; n < (counts[stage] ?? 0); n += 1) assignments.push({ student: progressing.shift()!, status: stage });
+    }
+    if (def.company === 'Northstar Digital Labs') {
+      const primaryAssignment = assignments.find(({ student }) => student.userId === studentRecords[0].userId);
+      if (primaryAssignment) primaryAssignment.status = S.INTERVIEW_SCHEDULED;
     }
     const windowEnd = Math.min(drive.deadline, now - 2 * HOUR);
     const decisionEnd = def.lifecycle === 'COMPLETED' ? Math.min(drive.driveDate + 6 * DAY, now - HOUR) : now - HOUR;
@@ -1020,6 +1262,122 @@ async function seed() {
   }
   await models.interviews.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptInterviewIds } });
 
+  // ---- Placement Head operations: offer outcomes and drive-request review ----
+  const offerPlans = plans.filter((plan) => plan.status === S.OFFER_RELEASED || plan.status === S.SELECTED);
+  const keptPlacementOfferIds: any[] = [];
+  const selectedOutcomes = [PlacementOfferStatus.ACCEPTED, PlacementOfferStatus.JOINED, PlacementOfferStatus.DECLINED, PlacementOfferStatus.NOT_JOINED] as const;
+  for (let i = 0; i < offerPlans.length; i += 1) {
+    const plan = offerPlans[i];
+    const application = appByPlan.get(plan);
+    if (!application) continue;
+    const status = plan.status === S.OFFER_RELEASED ? PlacementOfferStatus.RELEASED : selectedOutcomes[i % selectedOutcomes.length];
+    const releasedAt = new Date(plan.decidedAt ?? plan.appliedAt);
+    const respondedAt = status === PlacementOfferStatus.RELEASED ? undefined : new Date(releasedAt.getTime() + 3 * DAY);
+    const joinedAt = status === PlacementOfferStatus.JOINED ? new Date(releasedAt.getTime() + 28 * DAY) : undefined;
+    const offer = await models.placementOffers.findOneAndUpdate(
+      { demoDatasetId: DATASET, applicationId: application._id },
+      { $set: {
+        applicationId: application._id, driveId: plan.drive.doc._id, studentId: plan.student.userId,
+        companyName: plan.drive.def.company, position: plan.drive.def.role,
+        ctc: Number(String(plan.drive.def.packageLabel).match(/[\d.]+/)?.[0] ?? 8), currency: 'INR',
+        releasedAt, acceptanceDeadline: new Date(releasedAt.getTime() + 7 * DAY),
+        joiningDate: new Date(releasedAt.getTime() + 90 * DAY), respondedAt, joinedAt,
+        status, declineReason: status === PlacementOfferStatus.DECLINED ? 'Accepted a role that better matches my location preference.' : undefined,
+        notes: status === PlacementOfferStatus.NOT_JOINED ? 'Student accepted the offer but later withdrew before the joining date.' : undefined,
+        createdBy: officer._id, isDemoData: true, demoDatasetId: DATASET,
+        createdAt: releasedAt, updatedAt: respondedAt ?? releasedAt,
+      } },
+      write,
+    );
+    keptPlacementOfferIds.push(offer._id);
+  }
+  await models.placementOffers.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptPlacementOfferIds } });
+
+  const placementInterviewPlans = plans.filter((plan) =>
+    [S.INTERVIEW_SCHEDULED, S.OFFER_RELEASED, S.SELECTED].includes(plan.status as any) ||
+    (plan.status === S.REJECTED && plan.stageIndex >= 2),
+  );
+  const keptPlacementInterviewIds: any[] = [];
+  let scheduledPlacementInterviewCount = 0;
+  for (let i = 0; i < placementInterviewPlans.length; i += 1) {
+    const plan = placementInterviewPlans[i];
+    const application = appByPlan.get(plan);
+    if (!application) continue;
+    const isScheduled = plan.status === S.INTERVIEW_SCHEDULED && (plan.student.userId === studentRecords[0].userId || i % 3 !== 2);
+    const startsAt = isScheduled
+      ? businessSlot(now + (2 + i % 12) * DAY)
+      : businessSlot(Math.min(plan.decidedAt ?? now - DAY, now - (2 + i % 40) * DAY));
+    const round = isScheduled ? 'Final Technical Interview' : i % 2 ? 'Technical Round 2' : 'Technical Round 1';
+    const interview = await models.placementInterviews.findOneAndUpdate(
+      { demoDatasetId: DATASET, applicationId: application._id, round },
+      { $set: {
+        driveId: plan.drive.doc._id, applicationId: application._id, studentId: plan.student.userId,
+        startsAt, round, mode: i % 4 === 0 ? 'OFFLINE' : 'ONLINE',
+        ...(i % 4 === 0 ? { venue: 'Placement Centre, Block B, Room 204' } : { meetingUrl: `https://meet.example.com/placecampus-demo/${String(application._id).slice(-8)}` }),
+        interviewerName: i % 2 ? 'Ananya Rao' : 'Rahul Mehta', interviewerEmail: i % 2 ? 'ananya.rao@placecampus.example' : 'rahul.mehta@placecampus.example',
+        instructions: 'Bring a photo ID and be ready to discuss one project in detail.', status: isScheduled ? 'SCHEDULED' : 'COMPLETED',
+        feedback: isScheduled ? undefined : 'Communicated the approach clearly and handled follow-up questions well.',
+        recommendation: isScheduled ? undefined : plan.status === S.REJECTED ? 'HOLD' : 'ADVANCE',
+        createdBy: String(officer._id), isDemoData: true, demoDatasetId: DATASET,
+        createdAt: new Date(startsAt.getTime() - 3 * DAY), updatedAt: new Date(isScheduled ? now - DAY : startsAt.getTime() + HOUR),
+      } },
+      write,
+    );
+    keptPlacementInterviewIds.push(interview._id);
+    if (isScheduled) scheduledPlacementInterviewCount += 1;
+  }
+  await models.placementInterviews.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptPlacementInterviewIds } });
+
+  const linkedDrive = drives.find((drive) => drive.def.lifecycle === 'ACTIVE') ?? drives[0];
+  const requestDefinitions = [
+    { key: 'request-pending', status: DriveRequestStatus.PENDING_REVIEW, companyName: 'Northstar Fintech', industry: 'Financial Technology', jobTitle: 'Graduate Software Engineer', jobType: 'FULL_TIME', vacancies: 6, package: '₹10–13 LPA', minimumPackage: 10, maximumPackage: 13, skills: ['Java', 'Spring Boot', 'SQL'], departments: [CSE, IT], daysAgo: 1 },
+    { key: 'request-clarification', status: DriveRequestStatus.UNDER_CLARIFICATION, companyName: 'Asterion Cloud Systems', industry: 'Cloud Computing', jobTitle: 'Cloud Platform Associate', jobType: 'FULL_TIME', vacancies: 4, package: '₹8–11 LPA', minimumPackage: 8, maximumPackage: 11, skills: ['AWS', 'Docker', 'Linux'], departments: [CSE, IT, ECE], daysAgo: 4 },
+    { key: 'request-approved', status: DriveRequestStatus.APPROVED, companyName: linkedDrive.def.company, industry: linkedDrive.def.industry, jobTitle: linkedDrive.def.role, jobType: 'FULL_TIME', vacancies: 5, package: linkedDrive.def.packageLabel, minimumPackage: Number(String(linkedDrive.def.packageLabel).match(/[\d.]+/)?.[0] ?? 8), maximumPackage: undefined, skills: linkedDrive.def.skills.slice(0, 3), departments: linkedDrive.def.branches, daysAgo: 10 },
+    { key: 'request-rejected', status: DriveRequestStatus.REJECTED, companyName: 'Bluepeak Digital Labs', industry: 'IT Services', jobTitle: 'Junior Web Developer', jobType: 'FULL_TIME', vacancies: 3, package: '₹5–7 LPA', minimumPackage: 5, maximumPackage: 7, skills: ['React', 'Node.js'], departments: [CSE, IT], daysAgo: 18 },
+  ] as const;
+  const keptDriveRequestIds: any[] = [];
+  const demoRequestRecords: any[] = [];
+  for (let i = 0; i < requestDefinitions.length; i += 1) {
+    const def = requestDefinitions[i];
+    const createdAt = new Date(now - def.daysAgo * DAY);
+    const requestCode = `DR-DEMO-${String(i + 1).padStart(3, '0')}`;
+    const messages = def.status === DriveRequestStatus.UNDER_CLARIFICATION ? [
+      { messageId: `${DATASET}:${def.key}:message:1`, authorId: placementHead._id, authorRole: UserRole.PLACEMENT_HEAD, message: 'Please confirm whether the listed package is fixed or includes variable pay.', createdAt: new Date(createdAt.getTime() + DAY) },
+      { messageId: `${DATASET}:${def.key}:message:2`, authorId: recruiter._id, authorRole: UserRole.RECRUITER, message: 'The stated range is total annual CTC; variable pay is capped at 10%.', createdAt: new Date(createdAt.getTime() + DAY + HOUR) },
+    ] : [];
+    const row = await models.driveRequests.findOneAndUpdate(
+      { demoDatasetId: DATASET, requestCode },
+      { $set: {
+        requestCode, recruiterId: recruiter._id, status: def.status,
+        companyName: def.companyName, companyProfile: `${def.companyName} is a fictional employer profile for the PlaceCampus demonstration dataset.`,
+        industry: def.industry, website: `https://www.${def.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.example`,
+        contactName: 'Riya Kapoor', contactEmail: 'riya.kapoor@company.example', contactPhone: '+91 90000 12001', companyLocation: 'Bengaluru, Karnataka',
+        jobTitle: def.jobTitle,
+        jobDescription: `Join the ${def.companyName} campus hiring cohort as a ${def.jobTitle}. Work with an experienced engineering team on production systems, participate in code reviews, and receive a structured onboarding plan. This is fictional demonstration data.`,
+        jobType: def.jobType, jobLocation: 'Bengaluru, Karnataka', workMode: i % 2 ? 'HYBRID' : 'ONSITE', vacancies: def.vacancies,
+        package: def.package, minimumPackage: def.minimumPackage, maximumPackage: 'maximumPackage' in def ? def.maximumPackage : undefined,
+        requiredSkills: [...def.skills], requiredQualifications: 'B.E./B.Tech. in a relevant discipline; graduating in 2026 or 2027.', minimumCGPA: 7,
+        eligibleDepartments: [...def.departments], graduationYear: 2026, maximumBacklogs: 0,
+        experienceRequirements: 'Fresh graduates; internship or project experience is preferred.',
+        applicationOpening: new Date(now + 2 * DAY).toISOString(), applicationDeadline: new Date(now + 18 * DAY).toISOString(),
+        prePlacementTalkDate: new Date(now + 20 * DAY).toISOString(), driveDate: new Date(now + 24 * DAY).toISOString(), resultDate: new Date(now + 32 * DAY).toISOString(),
+        selectionRounds: ['Online assessment', 'Technical interview', 'HR discussion'], assessmentType: 'Coding assessment', interviewMode: 'ONLINE',
+        documents: [], messages,
+        internalComments: def.status === DriveRequestStatus.PENDING_REVIEW ? [{ authorId: placementHead._id, comment: 'Company profile and role details are ready for initial review.', createdAt: new Date(now - HOUR) }] : [],
+        reviewReason: def.status === DriveRequestStatus.REJECTED ? 'Please provide a verified company contact and a more detailed role description before resubmitting.' : undefined,
+        placementDriveId: def.status === DriveRequestStatus.APPROVED ? linkedDrive.doc._id : undefined,
+        isDemoData: true, demoDatasetId: DATASET, createdAt, updatedAt: new Date(now - Math.max(0, def.daysAgo - 1) * DAY),
+      } },
+      write,
+    );
+    keptDriveRequestIds.push(row._id);
+    demoRequestRecords.push(row);
+    if (def.status === DriveRequestStatus.APPROVED) {
+      await models.drives.updateOne({ _id: linkedDrive.doc._id }, { $set: { driveRequestId: row._id } });
+    }
+  }
+  await models.driveRequests.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptDriveRequestIds } });
+
   // ---- Notifications built from the seeded events above ----
   const latest = (status: string, n: number, by: 'appliedAt' | 'decidedAt' = 'decidedAt') => plans
     .filter((p) => p.status === status && p[by] !== undefined && p[by]! <= now)
@@ -1078,21 +1436,61 @@ async function seed() {
   }
   await models.notifications.deleteMany({ demoDatasetId: DATASET, idempotencyKey: { $nin: notificationKeys } });
 
+  const headNotifications = [
+    { key: 'request-pending', title: 'Recruiter request awaiting review', message: 'Northstar Fintech submitted a Graduate Software Engineer drive for six openings.', request: demoRequestRecords[0], at: now - HOUR },
+    { key: 'request-clarification', title: 'Recruiter replied to a clarification', message: 'Asterion Cloud Systems confirmed its compensation details.', request: demoRequestRecords[1], at: now - 3 * HOUR },
+    { key: 'request-approved', title: 'Recruiter request approved', message: `${demoRequestRecords[2].companyName} is ready for drive scheduling.`, request: demoRequestRecords[2], at: now - 2 * DAY },
+    { key: 'request-rejected', title: 'Recruiter request declined', message: 'Bluepeak Digital Labs was asked to provide verified company details.', request: demoRequestRecords[3], at: now - 14 * DAY },
+    ...upcoming.slice(0, 2).map((item, i) => ({ key: `placement-interview:${i}`, title: 'Placement interview scheduled', message: `${item.round} with ${item.plan.student.data.fullName} for ${label(item.plan)} is on the calendar.`, request: null, at: now - (i + 1) * HOUR })),
+  ];
+  for (let i = 0; i < headNotifications.length; i += 1) {
+    const row = headNotifications[i];
+    const idempotencyKey = `${DATASET}:head-notification:${row.key}`;
+    const linkedEntityId = row.request ? String(row.request._id) : String(upcoming[i - 4]?.plan?.drive.doc._id ?? drives[0].doc._id);
+    await models.notifications.findOneAndUpdate(
+      { idempotencyKey },
+      { $set: {
+        recipientId: String(placementHead._id),
+        type: row.key.startsWith('placement-interview:') ? NotificationType.INTERVIEW_SCHEDULED : row.key === 'request-pending' ? NotificationType.DRIVE_REQUEST_SUBMITTED : NotificationType.DRIVE_REQUEST_UPDATED,
+        title: row.title, message: row.message,
+        actionUrl: row.request ? `/placement-head/requests/${row.request._id}` : '/placement-head/outcomes',
+        entityType: row.request ? 'drive_request' : 'placement-interview', entityId: linkedEntityId,
+        idempotencyKey, readAt: i < 2 ? null : new Date(row.at + HOUR),
+        isDemoData: true, demoDatasetId: DATASET, createdAt: new Date(row.at), updatedAt: new Date(row.at),
+      } },
+      write,
+    );
+  }
+
   const statusTotals = plans.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.status]: (acc[p.status] ?? 0) + 1 }), {});
   console.log(JSON.stringify({
-    dataset: DATASET, database: mongoose.connection.name, recruiter: RECRUITER_EMAIL, password: '(value of DEMO_ACCOUNT_PASSWORD)',
-    students: studentRecords.length, faculty: facultyRecords.length, adminAccounts: 2, uniqueApplicants: new Set(plans.map((p) => p.student.userId)).size, drives: drives.length,
-    applications: plans.length, applicationsByStatus: statusTotals, interviews: interviewCount, upcomingInterviews: upcoming.length, notifications: ordered.length,
+    dataset: DATASET,
+    database: mongoose.connection.name,
+    accounts: { students: studentRecords.length, faculty: facultyRecords.length, placementOfficer: 1, placementHead: 1, administrator: 1, recruiter: 1 },
+    primaryScenario: { student: primary.data.fullName, studentEmail: PRIMARY_STUDENT_EMAIL, faculty: facultyRecords[0].data.fullName, facultyEmail: PRIMARY_FACULTY_EMAIL, drive: 'Northstar Digital Labs' },
+    uniqueApplicants: new Set(plans.map((p) => p.student.userId)).size,
+    companies: driveDefinitions.length,
+    drives: drives.length,
+    applications: plans.length, applicationsByStatus: statusTotals, interviews: interviewCount,
+    placementHead: { driveRequests: demoRequestRecords.length, placementInterviews: keptPlacementInterviewIds.length, scheduledInterviews: scheduledPlacementInterviewCount, offers: keptPlacementOfferIds.length, notifications: headNotifications.length },
+    upcomingInterviews: upcoming.length, notifications: ordered.length + headNotifications.length,
     coordinatorReviewQueue: coordinatorCases.length,
+    primaryStudentDocuments: primaryEvidence.length,
   }, null, 2));
 }
 
 async function reset() {
   assertSafeDemoSeedTarget();
   const models = await getModels();
+  const storage = new StorageService();
   const q = { demoDatasetId: DATASET, isDemoData: true };
+  const evidence = await models.evidence.find(q).select('document.key').lean();
+  await Promise.all(evidence.map((item: any) => item.document?.key ? storage.deleteFile(item.document.key) : Promise.resolve()));
   const counts = await Promise.all([
     models.notifications.deleteMany(q),
+    models.driveRequests.deleteMany(q),
+    models.placementOffers.deleteMany(q),
+    models.placementInterviews.deleteMany(q),
     models.interviewFeedback.deleteMany(q),
     models.interviewSlots.deleteMany(q),
     models.mockInterviews.deleteMany(q),
@@ -1100,7 +1498,9 @@ async function reset() {
     models.attempts.deleteMany(q),
     models.readiness.deleteMany(q),
     models.skillProfiles.deleteMany(q),
+    models.verificationRecords.deleteMany(q),
     models.evidence.deleteMany(q),
+    models.companies.deleteMany(q),
     models.assignments.deleteMany(q),
     models.assessments.deleteMany(q),
     models.interviews.deleteMany(q),
@@ -1110,7 +1510,7 @@ async function reset() {
     models.profiles.deleteMany(q),
     models.users.deleteMany(q),
   ]);
-  console.log(`Removed only ${DATASET} tagged records: notifications=${counts[0].deletedCount}, interview feedback=${counts[1].deletedCount}, slots=${counts[2].deletedCount}, mock interviews=${counts[3].deletedCount}, plans=${counts[4].deletedCount}, assessment attempts=${counts[5].deletedCount}, readiness snapshots=${counts[6].deletedCount}, skill profiles=${counts[7].deletedCount}, evidence=${counts[8].deletedCount}, assignments=${counts[9].deletedCount}, assessments=${counts[10].deletedCount}, recruiter interviews=${counts[11].deletedCount}, applications=${counts[12].deletedCount}, grants=${counts[13].deletedCount}, drives=${counts[14].deletedCount}, profiles=${counts[15].deletedCount}, users=${counts[16].deletedCount}.`);
+  console.log(`Removed only ${DATASET} tagged records: notifications=${counts[0].deletedCount}, drive requests=${counts[1].deletedCount}, placement offers=${counts[2].deletedCount}, placement interviews=${counts[3].deletedCount}, interview feedback=${counts[4].deletedCount}, slots=${counts[5].deletedCount}, mock interviews=${counts[6].deletedCount}, plans=${counts[7].deletedCount}, assessment attempts=${counts[8].deletedCount}, readiness snapshots=${counts[9].deletedCount}, skill profiles=${counts[10].deletedCount}, verification records=${counts[11].deletedCount}, evidence=${counts[12].deletedCount}, companies=${counts[13].deletedCount}, faculty assignments=${counts[14].deletedCount}, assessments=${counts[15].deletedCount}, recruiter interviews=${counts[16].deletedCount}, applications=${counts[17].deletedCount}, grants=${counts[18].deletedCount}, drives=${counts[19].deletedCount}, student profiles=${counts[20].deletedCount}, users=${counts[21].deletedCount}.`);
 }
 
 const action = process.argv.includes('--reset') ? reset : seed;

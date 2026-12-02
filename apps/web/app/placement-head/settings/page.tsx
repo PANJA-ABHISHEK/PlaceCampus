@@ -19,7 +19,7 @@ export default function PlacementHeadSettingsPage() {
   ].filter((entry): entry is [string, string] => Boolean(entry[1]));
 
   return (
-    <div className="-mt-1 mx-auto max-w-4xl space-y-5 sm:-mt-2 lg:-mt-4">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5">
       <PageHero eyebrow="Account" title="Account" highlight="Settings" icon={Settings}
         description="View your account details and manage your password." />
 

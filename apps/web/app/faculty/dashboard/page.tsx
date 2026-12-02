@@ -6,16 +6,13 @@ import { format, isToday, isTomorrow } from "date-fns";
 import {
   AlertTriangle,
   ArrowRight,
-  Building2,
   CalendarClock,
   CalendarDays,
   CheckCheck,
   CircleAlert,
   Clock,
   FileCheck2,
-  GraduationCap,
   RotateCcw,
-  UserRound,
   Users,
   Video,
   type LucideIcon,
@@ -32,7 +29,7 @@ import { ReadinessBar, StudentCell, facultyCard } from "@/features/faculty/compo
 import { TYPE_META } from "@/features/evidence/lib/evidence-meta";
 import { canFacultyStartOrEvaluate, canJoin } from "@/features/interviews/lib/interview-meta";
 import { useNow } from "@/features/interviews/hooks/use-now";
-import { HeroWaves, lightHeroClassName } from "@/components/brand/hero-waves";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -41,22 +38,29 @@ const card = facultyCard;
 export default function FacultyDashboardPage() {
   const { data, isLoading, isError, refetch } = useFacultyDashboard();
 
-  if (isLoading) return <DashboardSkeleton />;
+  if (isLoading) return <div className="mx-auto w-full max-w-[1280px] space-y-6"><FacultyPageHeader title="Faculty Dashboard" description="Review student evidence, conduct mock interviews, and guide your assigned students." /><DashboardSkeleton /></div>;
   if (isError || !data) {
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-red-200 bg-red-50/60 px-6 py-12 text-center">
-        <CircleAlert className="h-8 w-8 text-red-600" aria-hidden="true" />
-        <p className="font-semibold text-red-900">Couldn&apos;t load your dashboard</p>
-        <button type="button" onClick={() => refetch()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-red-700 ring-1 ring-red-200">
-          <RotateCcw className="h-4 w-4" aria-hidden="true" /> Retry
-        </button>
+      <div className="mx-auto w-full max-w-[1280px] space-y-6">
+        <FacultyPageHeader title="Faculty Dashboard" description="Review student evidence, conduct mock interviews, and guide your assigned students." />
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-red-200 bg-red-50/60 px-6 py-12 text-center">
+          <CircleAlert className="h-8 w-8 text-red-600" aria-hidden="true" />
+          <p className="font-semibold text-red-900">Couldn&apos;t load your dashboard</p>
+          <button type="button" onClick={() => refetch()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-red-700 ring-1 ring-red-200">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" /> Retry
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-6">
-      <WelcomeBanner faculty={data.faculty} />
+      <FacultyPageHeader
+        title="Faculty Dashboard"
+        description={`Welcome back, ${data.faculty.fullName}. Review student evidence, conduct mock interviews, and guide your assigned students.`}
+        meta={<>{data.faculty.designation && <span>{data.faculty.designation}</span>}{data.faculty.department && <span>{data.faculty.department} Department</span>}</>}
+      />
       <KpiRow stats={data.stats} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <ReviewQueuePanel items={data.reviewQueue} pending={data.stats.pendingReviews} />
@@ -70,66 +74,6 @@ export default function FacultyDashboardPage() {
 /* ------------------------------------------------------------------ */
 /* Welcome banner                                                      */
 /* ------------------------------------------------------------------ */
-
-function WelcomeBanner({ faculty }: { faculty: FacultyDashboard["faculty"] }) {
-  return (
-    <section className={cn(lightHeroClassName, "py-6 sm:py-6")}>
-      <HeroWaves />
-      <div className="relative flex items-center gap-5">
-        <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white text-[#0B1F44] shadow-[0_8px_20px_-12px_rgba(255,107,26,0.6)] ring-1 ring-orange-100 sm:flex">
-          <UserRound className="h-8 w-8" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0B1F44] sm:text-[28px]">
-            Welcome back, <span className="text-[#FF6B1A]">{faculty.fullName}!</span>
-          </h1>
-          <p className="text-[15px] text-[#0B1F44]/75">
-            Review student evidence, conduct mock interviews, and guide your assigned students.
-          </p>
-          {(faculty.designation || faculty.department) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-sm font-medium text-[#0B1F44]">
-              {faculty.designation && (
-                <span className="inline-flex items-center gap-2"><GraduationCap className="h-4 w-4 text-[#64748B]" aria-hidden="true" />{faculty.designation}</span>
-              )}
-              {faculty.designation && faculty.department && <span aria-hidden="true" className="h-4 w-px bg-[#E5E7EB]" />}
-              {faculty.department && (
-                <span className="inline-flex items-center gap-2"><Building2 className="h-4 w-4 text-[#64748B]" aria-hidden="true" />{faculty.department} Department</span>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="pointer-events-none hidden h-[104px] w-[170px] shrink-0 lg:block xl:mr-6" aria-hidden="true">
-          <AcademicIllustration />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function AcademicIllustration() {
-  return (
-    <svg viewBox="0 0 170 104" className="h-full w-full">
-      <ellipse cx="88" cy="98" rx="72" ry="5" fill="#FF6B1A" opacity="0.12" />
-      {/* Books */}
-      <rect x="20" y="74" width="120" height="14" rx="3" fill="#FF6B1A" />
-      <rect x="20" y="74" width="120" height="4" rx="2" fill="#FFFFFF" opacity="0.35" />
-      <rect x="30" y="60" width="104" height="14" rx="3" fill="#0B1F44" />
-      <rect x="34" y="63" width="96" height="2.5" rx="1" fill="#FFFFFF" opacity="0.25" />
-      <rect x="26" y="88" width="112" height="6" rx="2" fill="#E2E8F0" />
-      {/* Laptop */}
-      <g transform="rotate(-14 48 42)">
-        <rect x="22" y="26" width="52" height="34" rx="4" fill="#475569" />
-        <rect x="26" y="30" width="44" height="26" rx="2" fill="#94A3B8" />
-        <circle cx="48" cy="43" r="4" fill="#FFFFFF" opacity="0.9" />
-      </g>
-      {/* Graduation cap */}
-      <path d="M118 12 L156 26 L118 40 L80 26 Z" fill="#0B1F44" />
-      <path d="M96 33 v13 c0 6 44 6 44 0 v-13 l-22 8 z" fill="#1E3A6B" />
-      <line x1="152" y1="27" x2="152" y2="48" stroke="#FF6B1A" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="152" cy="50" r="3.5" fill="#FF6B1A" />
-    </svg>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /* KPI cards                                                           */

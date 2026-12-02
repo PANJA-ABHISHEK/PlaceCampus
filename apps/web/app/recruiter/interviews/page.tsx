@@ -20,19 +20,21 @@ export default function RecruiterInterviewsPage() {
   const drivesQuery = useRecruiterDrives();
   const interviewsQuery = useRecruiterInterviews();
   const schedule = useScheduleRecruiterInterview();
-  const [driveId, setDriveId] = React.useState('');
+  const [selectedDriveId, setSelectedDriveId] = React.useState('');
   const [applicationId, setApplicationId] = React.useState('');
   const [startsAt, setStartsAt] = React.useState('');
   const [round, setRound] = React.useState('Technical');
   const [instructions, setInstructions] = React.useState('');
   const [meetingUrl, setMeetingUrl] = React.useState('');
   const [now, setNow] = React.useState(0);
-  const candidatesQuery = useRecruiterCandidates(driveId, 1, 100);
   const drives = drivesQuery.data ?? [];
   const interviews = interviewsQuery.data ?? [];
+  const driveId = drives.some((grant) => grant.drive.id === selectedDriveId)
+    ? selectedDriveId
+    : drives[0]?.drive.id ?? '';
+  const candidatesQuery = useRecruiterCandidates(driveId, 1, 100);
 
   React.useEffect(() => { const timer = window.setTimeout(() => setNow(Date.now()), 0); return () => window.clearTimeout(timer); }, []);
-  React.useEffect(() => { if (!drives.some((grant) => grant.drive.id === driveId)) setDriveId(drives[0]?.drive.id ?? ''); }, [drives, driveId]);
 
   const upcoming = interviews.filter((item) => item.status === 'SCHEDULED' && new Date(item.startsAt).getTime() >= now);
   const completed = interviews.filter((item) => item.status === 'COMPLETED');
@@ -75,10 +77,10 @@ export default function RecruiterInterviewsPage() {
     {drives.length === 0 ? <EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No assigned drives" description="Interview management is available after a placement officer grants access to a drive." /> : <section className={panel}>
       <div className="mb-4 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Plus className="h-5 w-5" /></span><div><h2 className="font-semibold text-[#142b4d]">Schedule an interview</h2><p className="text-xs text-slate-500">Choose an applicant and an assigned drive.</p></div></div>
       <form onSubmit={submitSchedule} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <label className="text-xs font-semibold text-slate-600">Assigned drive<select value={driveId} onChange={(event) => { setDriveId(event.target.value); setApplicationId(''); }} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]">{drives.map((grant) => <option key={grant.grantId} value={grant.drive.id}>{grant.drive.companyName} · {grant.drive.roleTitle}</option>)}</select></label>
+        <label className="text-xs font-semibold text-slate-600">Assigned drive<select value={driveId} onChange={(event) => { setSelectedDriveId(event.target.value); setApplicationId(''); }} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]">{drives.map((grant) => <option key={grant.grantId} value={grant.drive.id}>{grant.drive.companyName} · {grant.drive.roleTitle}</option>)}</select></label>
         <label className="text-xs font-semibold text-slate-600">Candidate application<select required value={applicationId} onChange={(event) => setApplicationId(event.target.value)} disabled={candidatesQuery.isLoading || !candidatesQuery.data?.candidates.length} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a] disabled:bg-slate-50"><option value="">{candidatesQuery.isLoading ? 'Loading applicants…' : candidatesQuery.data?.candidates.length ? 'Select applicant' : 'No applications available'}</option>{candidatesQuery.data?.candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.studentName || `Application ${candidate.id.slice(-6)}`}</option>)}</select></label>
         <label className="text-xs font-semibold text-slate-600">Interview round<select value={round} onChange={(event) => setRound(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]"><option>Screening</option><option>Technical</option><option>HR</option><option>Final</option><option>Other</option></select></label>
-        <label className="text-xs font-semibold text-slate-600">Date and time<input required type="datetime-local" min={localDateTime(new Date(Date.now() + 5 * 60_000))} value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]" /></label>
+        <label className="text-xs font-semibold text-slate-600">Date and time<input required type="datetime-local" min={now ? localDateTime(new Date(now + 5 * 60_000)) : undefined} value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]" /></label>
         <label className="text-xs font-semibold text-slate-600">Meeting link <span className="font-normal text-slate-400">(optional)</span><input type="url" value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="https://…" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]" /></label>
         <label className="text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">Instructions<textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} maxLength={1000} rows={2} placeholder="Share interview instructions" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-[#142b4d] outline-none focus:border-[#ff6b1a]" /></label>
         <div className="sm:col-span-2 xl:col-span-3"><Button type="submit" disabled={schedule.isPending || !applicationId || !startsAt} className="h-10 rounded-xl bg-[#ff6b1a] px-4 text-white hover:bg-[#e95b0c]">{schedule.isPending ? 'Scheduling…' : 'Schedule interview'}</Button><p className="mt-2 text-xs text-slate-500">The assigned interviewer is you. Notifications go to the recruiter team; candidate email delivery is not configured.</p></div>
@@ -120,7 +122,7 @@ function InterviewItem({ interview, now }: { interview: RecruiterInterview; now:
     </div>
     {interview.feedback && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Recommendation: {interview.feedback.recommendation.replaceAll('_', ' ')} · feedback submitted</p>}
     {interview.status === 'SCHEDULED' && (interview.canManage || interview.canSubmitFeedback) && <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-      {interview.canManage && <><details className="group"><summary className="cursor-pointer list-none rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142b4d]">Reschedule</summary><form onSubmit={rescheduleInterview} className="mt-2 flex flex-wrap gap-2 rounded-xl bg-slate-50 p-3"><input required type="datetime-local" min={localDateTime(new Date(Date.now() + 5 * 60_000))} value={rescheduleAt} onChange={(event) => setRescheduleAt(event.target.value)} className="h-9 rounded-lg border border-slate-200 px-2 text-xs" /><Button size="sm" disabled={reschedule.isPending || !rescheduleAt} className="h-9 rounded-lg bg-[#ff6b1a] text-white">Save time</Button></form></details>
+      {interview.canManage && <><details className="group"><summary className="cursor-pointer list-none rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142b4d]">Reschedule</summary><form onSubmit={rescheduleInterview} className="mt-2 flex flex-wrap gap-2 rounded-xl bg-slate-50 p-3"><input required type="datetime-local" min={now ? localDateTime(new Date(now + 5 * 60_000)) : undefined} value={rescheduleAt} onChange={(event) => setRescheduleAt(event.target.value)} className="h-9 rounded-lg border border-slate-200 px-2 text-xs" /><Button size="sm" disabled={reschedule.isPending || !rescheduleAt} className="h-9 rounded-lg bg-[#ff6b1a] text-white">Save time</Button></form></details>
       <details><summary className="cursor-pointer list-none rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">Cancel</summary><div className="mt-2 flex flex-wrap gap-2 rounded-xl bg-rose-50/70 p-3"><input value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Optional reason" maxLength={500} className="h-9 rounded-lg border border-rose-100 px-2 text-xs" /><Button type="button" size="sm" variant="destructive" disabled={cancel.isPending} onClick={() => void cancelInterview()} className="h-9 rounded-lg">Confirm cancel</Button></div></details></>}
       {past && interview.canSubmitFeedback && <InterviewFeedbackForm interview={interview} feedback={feedback} />}
     </div>}

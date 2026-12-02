@@ -20,6 +20,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { DriveStatus } from "@placecampus/shared-types";
+import { PlacementPageHeader } from '@/features/placement-operations/components/placement-ui';
 
 const statuses = [
   { value: "ALL", label: "All" },
@@ -127,39 +128,8 @@ export default function PlacementDrivesPage() {
   ] as const;
 
   return (
-    <div className="-m-4 min-h-[calc(100vh-68px)] space-y-5 bg-[#F6F7F9] p-4 sm:-m-6 sm:space-y-6 sm:p-6 lg:-m-8 lg:p-8">
-      <header className="pc-enter relative isolate overflow-hidden rounded-[24px] border border-[#F3E4DB] bg-gradient-to-r from-white via-[#FFFAF7] to-[#FFF1E9] px-5 py-5 shadow-[0_8px_24px_rgba(20,46,82,0.055)] sm:px-6 sm:py-6 lg:min-h-[176px] lg:px-7 lg:py-6">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[48%] bg-[radial-gradient(ellipse_at_75%_100%,rgba(255,90,10,0.10),transparent_68%)] xl:block" />
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between lg:min-h-[120px]">
-          <div className="flex min-w-0 items-center gap-4 sm:gap-5 lg:max-w-[68%]">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[#FFF1E9] text-[#FF5A0A] shadow-[0_5px_14px_rgba(255,90,10,0.08)] ring-1 ring-[#FFE1D0] sm:h-[58px] sm:w-[58px] sm:rounded-[19px]">
-              <BriefcaseBusiness className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.1} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#FF5A0A] sm:text-xs">
-                Recruitment Management
-              </p>
-              <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.035em] text-[#142E52] sm:text-[34px] lg:text-[36px]">
-                Placement Drives
-              </h1>
-              <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[#687C96] sm:text-[15px]">
-                Create, publish, and manage campus recruitment opportunities from one place.
-              </p>
-            </div>
-          </div>
-          <Button
-            asChild
-            className="h-11 w-full shrink-0 rounded-xl bg-[#FF5A0A] px-5 font-semibold text-white shadow-[0_5px_14px_rgba(255,90,10,0.18)] transition-all hover:-translate-y-0.5 hover:bg-[#E94E05] hover:shadow-[0_8px_20px_rgba(255,90,10,0.24)] sm:w-auto lg:absolute lg:right-7 lg:top-6"
-          >
-            <Link href="/placement/drives/new">
-              <Plus className="h-4 w-4" /> Create Drive
-            </Link>
-          </Button>
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-7 z-0 hidden h-[142px] w-[270px] opacity-80 xl:block 2xl:right-12 2xl:h-[152px] 2xl:w-[300px]">
-          <RecruitmentHeaderIllustration />
-        </div>
-      </header>
+    <div className="space-y-5 pb-8 sm:space-y-6">
+      <PlacementPageHeader section="Recruitment" context="Recruitment Management" title="Placement Drives" description="Create, publish and manage campus recruitment opportunities from one place." action={<Button asChild className="h-11 rounded-xl bg-[#F15A24] px-5 font-semibold text-white hover:bg-[#D94712]"><Link href="/placement/drives/new"><Plus className="mr-2 h-4 w-4" />Create Drive</Link></Button>} />
 
       <section aria-label="Placement drive statistics" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {kpis.map(({ label, value, icon: Icon, tone }) => (
@@ -315,51 +285,5 @@ export default function PlacementDrivesPage() {
         </div>
       )}
     </div>
-  );
-}
-
-function RecruitmentHeaderIllustration() {
-  return (
-    <svg viewBox="0 0 360 180" className="h-full w-full" fill="none">
-      <ellipse cx="192" cy="169" rx="152" ry="8" fill="#FF5A0A" opacity=".10" />
-
-      {/* Low contrast campus backdrop */}
-      <path d="M153 71 245 35l91 36v83H153V71Z" fill="#142E52" opacity=".055" />
-      <path d="M167 68h77v86h-77zM249 78h75v76h-75z" fill="#FFFFFF" opacity=".66" />
-      <path d="M158 68 206 48l50 20M245 78l40-18 43 18" stroke="#142E52" strokeWidth="3" strokeLinecap="round" opacity=".14" />
-      {[0, 1, 2].map((row) => [0, 1, 2].map((col) => (
-        <rect key={`campus-${row}-${col}`} x={178 + col * 22} y={83 + row * 21} width="9" height="11" rx="2" fill="#142E52" opacity=".10" />
-      )))}
-      {[0, 1, 2].map((row) => [0, 1].map((col) => (
-        <rect key={`wing-${row}-${col}`} x={261 + col * 25} y={92 + row * 19} width="10" height="10" rx="2" fill="#FF5A0A" opacity=".12" />
-      )))}
-
-      {/* Students */}
-      <path d="M34 166c2-34 13-52 35-52s34 18 36 52H34Z" fill="#142E52" />
-      <circle cx="69" cy="91" r="14" fill="#F6C7A8" />
-      <path d="M55 92c0-17 8-24 17-24 12 0 18 9 17 21-5-5-10-8-17-8-6 0-11 4-17 11Z" fill="#142E52" />
-      <path d="M41 121c-12 8-16 24-16 43h17l7-34M96 122c11 10 14 23 14 42H94l-6-33" fill="#FF5A0A" opacity=".88" />
-      <path d="M60 117h18l7 49H53l7-49Z" fill="#FFFFFF" opacity=".93" />
-
-      <path d="M108 166c2-36 14-55 38-55 23 0 36 19 38 55h-76Z" fill="#142E52" opacity=".92" />
-      <circle cx="146" cy="88" r="14" fill="#F6C7A8" />
-      <path d="M132 89c0-16 6-23 16-23 10 0 16 8 15 20-6-5-11-7-17-7-5 0-9 3-14 10Z" fill="#142E52" />
-      <path d="M116 122c-9 8-12 22-13 44h18l7-35M175 122c10 9 13 22 14 44h-18l-8-35" fill="#FF5A0A" opacity=".82" />
-      <path d="M136 114h20l8 52h-36l8-52Z" fill="#FFFFFF" opacity=".94" />
-
-      <path d="M188 166c2-33 13-50 34-50s32 17 34 50h-68Z" fill="#142E52" />
-      <circle cx="222" cy="91" r="13" fill="#F6C7A8" />
-      <path d="M209 91c0-15 6-21 14-21 10 0 15 7 14 19-5-5-9-7-14-7s-9 3-14 9Z" fill="#142E52" />
-      <path d="M195 123c-9 8-12 21-13 43h17l7-34M250 123c9 8 12 21 13 43h-17l-7-34" fill="#FF5A0A" opacity=".78" />
-
-      {/* Recruiter holding a candidate profile */}
-      <path d="M275 166c1-31 11-47 30-47 20 0 30 16 31 47h-61Z" fill="#142E52" opacity=".88" />
-      <circle cx="305" cy="83" r="13" fill="#F6C7A8" />
-      <path d="M292 83c0-14 6-21 14-21 10 0 15 7 14 18-5-4-9-6-14-6s-9 3-14 9Z" fill="#142E52" />
-      <path d="m298 119 7 12 7-12" fill="#FF5A0A" />
-      <rect x="321" y="92" width="25" height="36" rx="4" fill="#FFFFFF" stroke="#142E52" strokeOpacity=".14" />
-      <circle cx="330" cy="103" r="4" fill="#F6C7A8" />
-      <path d="M327 112h12M327 118h10" stroke="#142E52" strokeWidth="2" strokeLinecap="round" opacity=".28" />
-    </svg>
   );
 }

@@ -2,10 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { Send } from 'lucide-react';
 import { usePlacementDrives } from "@/features/drives/hooks/use-drives";
 import { useDriveApplications } from "@/features/applications/hooks/use-applications";
 import { ApplicationStatus, DriveStatus } from "@placecampus/shared-types";
 import { Button } from "@/components/ui/button";
+import { PlacementPageHeader, PlacementStatusBadge, placementCard } from "@/features/placement-operations/components/placement-ui";
 
 export default function PlacementApplicationsPage() {
   const { data: drives, isLoading: isDrivesLoading, isError: isDrivesError, refetch } = usePlacementDrives();
@@ -31,14 +33,7 @@ export default function PlacementApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-end">
-        <div>
-          <h1 className="text-3xl font-bold text-heading">Applications</h1>
-          <p className="text-muted-foreground mt-1">
-            Review and manage student applications for active drives.
-          </p>
-        </div>
-      </div>
+      <PlacementPageHeader section="Recruitment" context="Candidate Applications" title="Applications" description="Review and manage student applications across your placement drives." icon={Send} />
 
       <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="flex gap-4 items-center w-full md:w-auto">
@@ -63,7 +58,7 @@ export default function PlacementApplicationsPage() {
         <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
           <Button
             variant={statusFilter === "ALL" ? "default" : "outline"}
-            className={statusFilter === "ALL" ? "bg-navy-900 text-white" : ""}
+            className={statusFilter === "ALL" ? "bg-[#F15A24] text-white hover:bg-[#D94712]" : "rounded-xl"}
             onClick={() => setStatusFilter("ALL")}
           >
             All
@@ -74,7 +69,7 @@ export default function PlacementApplicationsPage() {
             }
             className={
               statusFilter === ApplicationStatus.APPLIED
-                ? "bg-blue-600 text-white"
+                ? "bg-[#F15A24] text-white hover:bg-[#D94712]"
                 : ""
             }
             onClick={() => setStatusFilter(ApplicationStatus.APPLIED)}
@@ -89,7 +84,7 @@ export default function PlacementApplicationsPage() {
             }
             className={
               statusFilter === ApplicationStatus.UNDER_REVIEW
-                ? "bg-yellow-500 text-white"
+                ? "bg-[#F15A24] text-white hover:bg-[#D94712]"
                 : ""
             }
             onClick={() => setStatusFilter(ApplicationStatus.UNDER_REVIEW)}
@@ -104,7 +99,7 @@ export default function PlacementApplicationsPage() {
             }
             className={
               statusFilter === ApplicationStatus.SHORTLISTED
-                ? "bg-green-600 text-white"
+                ? "bg-[#F15A24] text-white hover:bg-[#D94712]"
                 : ""
             }
             onClick={() => setStatusFilter(ApplicationStatus.SHORTLISTED)}
@@ -132,8 +127,8 @@ export default function PlacementApplicationsPage() {
           No applications found for this filter.
         </div>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-          <table className="w-full text-left border-collapse">
+        <div className={`${placementCard} overflow-hidden`}>
+          <div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
                 <th className="p-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -156,9 +151,9 @@ export default function PlacementApplicationsPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {filteredApps.map((app) => (
-                <tr key={app.id} className="hover:bg-gray-50 transition-colors">
+                <tr key={app.id} className="transition-colors hover:bg-slate-50/70">
                   <td className="p-4">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-xs">
@@ -170,21 +165,7 @@ export default function PlacementApplicationsPage() {
                     </div>
                   </td>
                   <td className="p-4">
-                    <span
-                      className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${
-                        app.status === ApplicationStatus.APPLIED
-                          ? "bg-blue-50 text-blue-700"
-                          : app.status === ApplicationStatus.UNDER_REVIEW
-                            ? "bg-yellow-50 text-yellow-700"
-                            : app.status === ApplicationStatus.SHORTLISTED
-                              ? "bg-green-50 text-green-700"
-                              : app.status === ApplicationStatus.REJECTED
-                                ? "bg-red-50 text-red-700"
-                                : "bg-gray-100 text-gray-700"
-                      }`}
-                    >
-                      {app.status.replace("_", " ")}
-                    </span>
+                    <PlacementStatusBadge status={app.status} />
                   </td>
                   <td className="p-4 text-sm font-medium">
                     {app.matchSnapshot.requiredSkillCoverage}%
@@ -205,7 +186,7 @@ export default function PlacementApplicationsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
     </div>

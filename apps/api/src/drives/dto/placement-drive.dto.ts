@@ -9,6 +9,9 @@ import {
   IsBoolean,
   ValidateNested,
   IsArray,
+  ArrayMaxSize,
+  IsInt,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DriveStatus } from '@placecampus/shared-types';
@@ -38,6 +41,12 @@ export class DriveRequirementDto {
   @Min(0)
   @Max(10)
   minimumCGPA?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  @Max(100)
+  minimumPercentage?: number;
 
   @IsNumber()
   @IsOptional()
@@ -85,6 +94,27 @@ export class CreatePlacementDriveDto {
   @IsOptional()
   package?: string;
 
+  @Type(() => Number) @IsInt() @IsOptional() @Min(1) @Max(100000)
+  vacancies?: number;
+
+  @Type(() => Number) @IsNumber() @IsOptional() @Min(0)
+  minimumPackage?: number;
+
+  @Type(() => Number) @IsNumber() @IsOptional() @Min(0)
+  maximumPackage?: number;
+
+  @IsString() @IsOptional() @MaxLength(100)
+  stipend?: string;
+
+  @IsString() @IsOptional() @MaxLength(3000)
+  requiredQualifications?: string;
+
+  @IsString() @IsOptional() @MaxLength(1000)
+  experienceRequirements?: string;
+
+  @IsString() @IsOptional() @MaxLength(100)
+  employmentType?: string;
+
   @IsString()
   @IsOptional()
   applicationStart?: string;
@@ -96,6 +126,21 @@ export class CreatePlacementDriveDto {
   @IsString()
   @IsOptional()
   driveDate?: string;
+
+  @IsString() @IsOptional()
+  prePlacementTalkDate?: string;
+
+  @IsString() @IsOptional()
+  resultDate?: string;
+
+  @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @IsOptional()
+  selectionRounds?: string[];
+
+  @IsString() @IsOptional() @MaxLength(200)
+  assessmentType?: string;
+
+  @IsString() @IsOptional() @MaxLength(80)
+  interviewMode?: string;
 
   @ValidateNested()
   @Type(() => DriveRequirementDto)

@@ -22,6 +22,7 @@ describe('AnalyticsService', () => {
   let applicationModel: ReturnType<typeof makeModel>;
   let evidenceModel: ReturnType<typeof makeModel>;
   let preparationModel: ReturnType<typeof makeModel>;
+  let offerModel: ReturnType<typeof makeModel>;
 
   beforeEach(() => {
     userModel = makeModel();
@@ -32,6 +33,7 @@ describe('AnalyticsService', () => {
     applicationModel = makeModel();
     evidenceModel = makeModel();
     preparationModel = makeModel();
+    offerModel = makeModel();
     service = new AnalyticsService(
       userModel as any,
       profileModel as any,
@@ -41,6 +43,7 @@ describe('AnalyticsService', () => {
       applicationModel as any,
       evidenceModel as any,
       preparationModel as any,
+      offerModel as any,
     );
   });
 
@@ -116,13 +119,19 @@ describe('AnalyticsService', () => {
     expect(result.verifiedPercentage).toBe(25);
   });
 
-  it('reports current application statuses without inventing offer or placement states', async () => {
+  it('reports the application funnel separately from persisted offer and joining outcomes', async () => {
     applicationModel.aggregate
       .mockReturnValueOnce(query([{ _id: ApplicationStatus.APPLIED, count: 2 }, { _id: ApplicationStatus.SHORTLISTED, count: 1 }]))
       .mockReturnValueOnce(query([]))
       .mockReturnValueOnce(query([]))
       .mockReturnValueOnce(query([]));
     applicationModel.find.mockReturnValue({ select: vi.fn().mockReturnValue({ lean: vi.fn().mockReturnValue(query([])) }) });
+    offerModel.aggregate
+      .mockReturnValueOnce(query([
+        { _id: 'RELEASED', count: 2 }, { _id: 'ACCEPTED', count: 1 },
+        { _id: 'REJECTED', count: 1 }, { _id: 'JOINED', count: 1 },
+      ]))
+      .mockReturnValueOnce(query([{ _id: { department: 'CSE', status: 'JOINED' }, count: 1 }]));
 
     const result = await service.getPlacements({});
 
@@ -130,6 +139,7 @@ describe('AnalyticsService', () => {
       { status: ApplicationStatus.APPLIED, count: 2 },
       { status: ApplicationStatus.SHORTLISTED, count: 1 },
     ]));
-    expect(result).not.toHaveProperty('offers');
+    expect(result.offerOutcomes).toMatchObject({ offersIssued: 5, awaitingResponse: 2, accepted: 1, declined: 1, joined: 1 });
+    expect(result.joiningByDepartment).toEqual([{ department: 'CSE', joined: 1, notJoined: 0 }]);
   });
 });

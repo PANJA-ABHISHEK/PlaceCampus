@@ -11,6 +11,7 @@ import { PlacementDrive, PlacementDriveSchema } from '../drives/schemas/placemen
 import { PlacementApplication, ApplicationSchema } from '../applications/schemas/application.schema.js';
 import { Evidence, EvidenceSchema } from '../evidence/schemas/evidence.schema.js';
 import { PreparationPlan, PreparationPlanSchema } from '../preparation/schemas/preparation-plan.schema.js';
+import { PlacementOffer, PlacementOfferSchema } from '../placement-operations/schemas/placement-offer.schema.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PreparationPlan, PreparationPlanSchema } from '../preparation/schemas/p
       { name: PlacementApplication.name, schema: ApplicationSchema },
       { name: Evidence.name, schema: EvidenceSchema },
       { name: PreparationPlan.name, schema: PreparationPlanSchema },
+      { name: PlacementOffer.name, schema: PlacementOfferSchema },
     ]),
   ],
   controllers: [AnalyticsController],

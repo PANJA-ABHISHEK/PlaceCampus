@@ -7,7 +7,7 @@ const API_BASE_URL =
   (process.env.NODE_ENV === "development" ? "http://localhost:4000/api/v1" : "");
 
 const API_CONFIGURATION_ERROR =
-  "The API server is not configured for this deployment. Set NEXT_PUBLIC_API_URL in Vercel to your Render API URL ending in /api/v1, then redeploy.";
+  "The API server is not configured for this deployment. Set NEXT_PUBLIC_API_URL to your API base URL ending in /api/v1.";
 
 interface RequestConfig extends RequestInit {
   params?: Record<string, string>;
@@ -44,7 +44,13 @@ class ApiClient {
     if (!this.baseUrl) {
       throw new ApiError(0, API_CONFIGURATION_ERROR);
     }
-    const url = new URL(`${this.baseUrl}${path}`);
+    // Browser requests go through the Next.js rewrite proxy so the browser
+    // sees a same-origin URL. Server-side consumers keep the configured API
+    // URL, and `origin` remains the real API origin for Socket.IO.
+    const url =
+      typeof window !== "undefined"
+        ? new URL(`/api/backend${path}`, window.location.origin)
+        : new URL(`${this.baseUrl}${path}`);
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         url.searchParams.append(key, value);

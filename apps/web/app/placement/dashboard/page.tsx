@@ -18,10 +18,13 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { usePlacementDrives } from '@/features/drives/hooks/use-drives';
+import { usePlacementDrives, usePlacementEligibilitySummary } from '@/features/drives/hooks/use-drives';
 import { ApplicationStatus, DriveStatus } from '@placecampus/shared-types';
 import { usePlacementApplicationsSummary } from '@/features/applications/hooks/use-applications';
-import { usePlacementOverview } from '@/features/placement-operations/hooks';
+import { usePlacementInterviews, usePlacementOffers, usePlacementOverview } from '@/features/placement-operations/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { PlacementPageHeader } from '@/features/placement-operations/components/placement-ui';
 
 const dateLabel = (value?: string) => {
   if (!value) return 'Date not set';
@@ -42,122 +45,75 @@ export default function PlacementDashboardPage() {
   const overviewQuery = usePlacementOverview();
   const overview = overviewQuery.data;
   const applicationsQuery = usePlacementApplicationsSummary(allDrives.map((drive) => drive.id));
+  const eligibleSummary = usePlacementEligibilitySummary(allDrives.filter((drive) => drive.status === DriveStatus.PUBLISHED).map((drive) => drive.id));
+  const interviewsQuery = usePlacementInterviews({ status: 'SCHEDULED', limit: '100' });
+  const offersQuery = usePlacementOffers({ limit: '100' });
+  const studentsQuery = useQuery({ queryKey: ['placement', 'students'], queryFn: () => apiClient.get<any[]>('/placement/students'), staleTime: 30_000 });
   const applicationTotalsError = isError || applicationsQuery.isError;
   const applicationCount = applicationsQuery.applications.length;
   const needsReviewCount = applicationsQuery.applications.filter(
     (application) => application.status === ApplicationStatus.APPLIED || application.status === ApplicationStatus.UNDER_REVIEW,
   ).length;
+  const shortlistStatuses = new Set<string>([
+    ApplicationStatus.SHORTLISTED,
+    ApplicationStatus.INTERVIEW_SCHEDULED,
+    ApplicationStatus.OFFER_RELEASED,
+    ApplicationStatus.SELECTED,
+  ]);
   const activeCount = allDrives.filter((drive) => drive.status === DriveStatus.PUBLISHED).length;
   const draftCount = allDrives.filter((drive) => drive.status === DriveStatus.DRAFT).length;
   const recentDrives = [...allDrives]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .slice(0, 5);
   const today = format(new Date(), 'EEEE, MMMM d, yyyy');
+  const cohortYear = overview?.stats?.cohortYear ?? ((studentsQuery.data ?? []).reduce((max, student) => Math.max(max, Number(student.graduationYear) || 0), 0) || null);
+  const cohortStudents = cohortYear ? (studentsQuery.data ?? []).filter((student) => Number(student.graduationYear) === Number(cohortYear)) : [];
+  const joinedStudentIds = new Set((offersQuery.data?.items ?? []).filter((offer: any) => offer.status === 'JOINED').map((offer: any) => String(offer.studentId)));
+  const fallbackPlacementPercentage = cohortStudents.length ? Math.round((cohortStudents.filter((student) => joinedStudentIds.has(String(student.id))).length / cohortStudents.length) * 1000) / 10 : 0;
 
   return (
     <div className="space-y-7 pb-6">
-      <section className="relative isolate overflow-hidden rounded-[26px] border border-[#ffd9c4] bg-gradient-to-br from-[#fffaf6] via-[#fff3e8] to-[#ffe4ce] px-6 py-6 shadow-[0_10px_30px_rgba(255,105,40,0.07)] sm:px-9 sm:py-7 lg:min-h-[190px] lg:px-10 lg:py-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-28 -z-10 h-72 w-72 rounded-full border-[34px] border-white/35 lg:right-[20%] lg:top-[-185px] lg:h-[420px] lg:w-[420px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 right-[18%] -z-10 hidden h-56 w-[45%] rotate-[-12deg] rounded-[50%] bg-gradient-to-r from-transparent via-white/30 to-white/50 lg:block"
-        />
-        <div className="relative z-10 flex h-full flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="max-w-[700px]">
-            <p className="mb-2 text-sm font-semibold text-[#e6531b]">Placement Officer workspace</p>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.04em] text-[#172b4d] sm:text-[32px] lg:text-[36px]">
-              Placement <span className="text-[#ff5a1f]">Operations</span>
-            </h1>
-            <p className="mt-2 max-w-[660px] text-sm leading-6 text-slate-600 sm:text-[15px] sm:leading-6">
-              Manage recruitment drives, eligibility, applications and placement activity.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Campus hiring workspace
-              </span>
-              <span className="hidden h-5 w-px bg-orange-200 sm:block" />
-              <span className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:text-sm">
-                <CalendarDays className="h-4 w-4 text-[#ee6b36]" />
-                {today}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-5 lg:justify-end">
-            <div
-              aria-hidden="true"
-              className="relative hidden h-32 w-40 shrink-0 items-center justify-center sm:flex lg:mr-4"
-            >
-              <div className="absolute left-3 top-7 h-[74px] w-[74px] rotate-[-12deg] rounded-2xl border border-orange-100 bg-white/55 shadow-sm" />
-              <div className="absolute right-3 top-3 flex h-[86px] w-[86px] rotate-[7deg] items-center justify-center rounded-2xl border border-white bg-white/90 text-[#ff5a1f] shadow-[0_12px_24px_rgba(177,84,29,0.14)]">
-                <GraduationCap className="h-10 w-10" strokeWidth={1.7} />
-              </div>
-              <span className="absolute bottom-3 right-5 flex h-10 w-10 items-center justify-center rounded-full border-[5px] border-[#ffe7d6] bg-[#ff6a24] text-white shadow-sm">
-                <BriefcaseBusiness className="h-4 w-4" />
-              </span>
-              <span className="absolute left-0 top-4 h-2 w-2 rounded-full bg-[#ff873f]" />
-              <span className="absolute bottom-5 left-8 h-1.5 w-1.5 rounded-full bg-[#ffc29f]" />
-            </div>
-            <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
-              <Button
-                asChild
-                variant="outline"
-                className="h-11 rounded-xl border-orange-200 bg-white/85 px-4 font-semibold text-[#172b4d] hover:border-orange-300 hover:bg-white"
-              >
-                <Link href="/placement/drives">Manage Drives</Link>
-              </Button>
-              <Button
-                asChild
-                className="h-12 rounded-xl bg-[#ff5a1f] px-5 font-semibold text-white shadow-[0_8px_18px_rgba(255,90,31,0.22)] transition-all hover:-translate-y-0.5 hover:bg-[#ed4e17] hover:shadow-lg"
-              >
-                <Link href="/placement/drives/new">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create Drive
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <PlacementPageHeader section="Overview" context="Placement Operations" title="Placement Operations" description="Manage recruitment drives, eligibility, applications and placement activity." icon={BriefcaseBusiness} action={<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <span className="mr-auto inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 sm:mr-1"><CalendarDays className="h-4 w-4 text-[#E85C18]" />{today}</span>
+          <Button asChild variant="outline" className="h-10 rounded-xl border-slate-200 bg-white px-4 font-semibold text-[#10264A]"><Link href="/placement/drives">Manage Drives</Link></Button>
+          <Button asChild className="h-10 rounded-xl bg-[#F15A24] px-4 font-semibold text-white hover:bg-[#D94712]"><Link href="/placement/drives/new"><Plus className="mr-2 h-4 w-4" />Create Drive</Link></Button>
+        </div>} />
 
       <section aria-label="Placement overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard
           title="Active Drives"
-          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.activeDrives ?? activeCount}
+          value={overviewQuery.isLoading && isLoading ? null : overview?.stats?.activeDrives ?? (isError ? '—' : activeCount)}
           description="Currently published to students"
           icon={BriefcaseBusiness}
           tone="orange"
         />
         <MetricCard
           title="Draft Drives"
-          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.draftDrives ?? draftCount}
+          value={overviewQuery.isLoading && isLoading ? null : overview?.stats?.draftDrives ?? (isError ? '—' : draftCount)}
           description="Saved and ready to publish"
           icon={FileText}
           tone="slate"
         />
         <MetricCard
           title="Applications"
-          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.totalApplications ?? applicationCount}
+          value={overviewQuery.isLoading && applicationsQuery.isLoading ? null : overview?.stats?.totalApplications ?? (applicationsQuery.isError ? '—' : applicationCount)}
           description="Across all placement drives"
           icon={Send}
           tone="blue"
         />
         <MetricCard
           title="Needs Review"
-          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.pendingReview ?? needsReviewCount}
+          value={overviewQuery.isLoading && applicationsQuery.isLoading ? null : overview?.stats?.pendingReview ?? (applicationsQuery.isError ? '—' : needsReviewCount)}
           description="Applied or under review"
           icon={Users}
           tone="green"
         />
-        <MetricCard title="Eligible Students" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.eligibleStudents ?? 0} description="Eligible for one or more published drives" icon={Users} tone="green" />
-        <MetricCard title="Shortlisted" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.shortlistedStudents ?? 0} description="Unique students shortlisted" icon={Check} tone="blue" />
-        <MetricCard title="Interviews Scheduled" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.scheduledInterviews ?? 0} description="Scheduled placement interviews" icon={CalendarDays} tone="orange" />
-        <MetricCard title="Offers Released" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.offersReleased ?? 0} description="Persisted offer records" icon={Send} tone="slate" />
-        <MetricCard title="Students Selected" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.studentsSelected ?? 0} description="Accepted or joined offers" icon={GraduationCap} tone="green" />
-        <MetricCard title="Placement Percentage" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : `${overview?.stats?.placementPercentage ?? 0}%`} description={overview?.stats?.cohortYear ? `Latest cohort (${overview.stats.cohortYear})` : 'No graduating cohort data'} icon={Users} tone="blue" />
+        <MetricCard title="Eligible Students" value={overviewQuery.isLoading && eligibleSummary.isLoading ? null : overview?.stats?.eligibleStudents ?? (eligibleSummary.isError ? '—' : eligibleSummary.count)} description="Eligible for one or more published drives" icon={Users} tone="green" />
+        <MetricCard title="Shortlisted" value={overviewQuery.isLoading && applicationsQuery.isLoading ? null : overview?.stats?.shortlistedStudents ?? (applicationsQuery.isError ? '—' : new Set(applicationsQuery.applications.filter((application) => shortlistStatuses.has(application.status)).map((application) => application.studentId)).size)} description="Unique students shortlisted" icon={Check} tone="blue" />
+        <MetricCard title="Interviews Scheduled" value={overviewQuery.isLoading && interviewsQuery.isLoading ? null : overview?.stats?.scheduledInterviews ?? interviewsQuery.data?.total ?? '—'} description="Scheduled placement interviews" icon={CalendarDays} tone="orange" />
+        <MetricCard title="Offers Released" value={overviewQuery.isLoading && offersQuery.isLoading ? null : overview?.stats?.offersReleased ?? offersQuery.data?.total ?? '—'} description="Persisted offer records" icon={Send} tone="slate" />
+        <MetricCard title="Students Selected" value={overviewQuery.isLoading && offersQuery.isLoading ? null : overview?.stats?.studentsSelected ?? (offersQuery.isError ? '—' : new Set((offersQuery.data?.items ?? []).filter((offer: any) => ['ACCEPTED', 'JOINED'].includes(offer.status)).map((offer: any) => String(offer.studentId))).size)} description="Accepted or joined offers" icon={GraduationCap} tone="green" />
+        <MetricCard title="Placement Percentage" value={overviewQuery.isLoading && studentsQuery.isLoading && offersQuery.isLoading ? null : studentsQuery.isError || offersQuery.isError ? '—' : `${overview?.stats?.placementPercentage ?? fallbackPlacementPercentage}%`} description={cohortYear ? `Latest cohort (${cohortYear})` : 'No graduating cohort data'} icon={Users} tone="blue" />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.85fr)]">

@@ -18,32 +18,66 @@ export class FacultyPortalController {
   constructor(private readonly portal: FacultyPortalService) {}
 
   @Get('dashboard')
-  @ApiOperation({ summary: 'Faculty home: KPIs, review queue, upcoming interviews, assigned students' })
+  @ApiOperation({
+    summary:
+      'Faculty home: KPIs, review queue, upcoming interviews, assigned students',
+  })
   getDashboard(@CurrentUser() user: any) {
     return this.portal.getDashboard({ userId: user.userId, role: user.role });
   }
 
   @Get('students')
-  @ApiOperation({ summary: 'Students assigned to the signed-in faculty member' })
+  @ApiOperation({
+    summary: 'Students assigned to the signed-in faculty member',
+  })
   getStudents(@CurrentUser() user: any) {
     return this.portal.getStudents({ userId: user.userId, role: user.role });
   }
 
+  @Get('assignments')
+  @Roles(UserRole.FACULTY)
+  getAssignments(@CurrentUser() user: any) {
+    return this.portal.getFacultyLearningAssignments(user.userId);
+  }
+
   @Get('students/:studentId')
-  @ApiOperation({ summary: 'Profile, readiness, skills and evidence of one assigned student' })
+  @ApiOperation({
+    summary: 'Profile, readiness, skills and evidence of one assigned student',
+  })
   getStudent(@CurrentUser() user: any, @Param('studentId') studentId: string) {
-    return this.portal.getStudent({ userId: user.userId, role: user.role }, studentId);
+    return this.portal.getStudent(
+      { userId: user.userId, role: user.role },
+      studentId,
+    );
   }
 
   @Post('students/:studentId/preparation-plans/:planId/feedback')
   @Roles(UserRole.FACULTY)
-  addPreparationFeedback(@CurrentUser() user: any, @Param('studentId') studentId: string, @Param('planId') planId: string, @Body() dto: PreparationFeedbackDto) {
-    return this.portal.addPreparationFeedback({ userId: user.userId, role: user.role }, studentId, planId, dto);
+  addPreparationFeedback(
+    @CurrentUser() user: any,
+    @Param('studentId') studentId: string,
+    @Param('planId') planId: string,
+    @Body() dto: PreparationFeedbackDto,
+  ) {
+    return this.portal.addPreparationFeedback(
+      { userId: user.userId, role: user.role },
+      studentId,
+      planId,
+      dto,
+    );
   }
 
   @Post('students/:studentId/assignments')
   @Roles(UserRole.FACULTY)
-  createAssignment(@CurrentUser() user: any, @Param('studentId') studentId: string, @Body() dto: CreateLearningAssignmentDto) {
-    return this.portal.createLearningAssignment({ userId: user.userId, role: user.role }, studentId, dto);
+  createAssignment(
+    @CurrentUser() user: any,
+    @Param('studentId') studentId: string,
+    @Body() dto: CreateLearningAssignmentDto,
+  ) {
+    return this.portal.createLearningAssignment(
+      { userId: user.userId, role: user.role },
+      studentId,
+      dto,
+    );
   }
 }

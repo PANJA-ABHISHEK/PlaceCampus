@@ -17,12 +17,16 @@ import {
   UpdatePlacementDriveDto,
 } from './dto/placement-drive.dto.js';
 import { DriveStatus } from '@placecampus/shared-types';
+import { DriveRequestStatus } from '@placecampus/shared-types';
+import { DriveRequest, DriveRequestDocument } from '../drive-requests/schemas/drive-request.schema.js';
 
 @Injectable()
 export class DrivesService {
   constructor(
     @InjectModel(PlacementDrive.name)
     private readonly placementDriveModel: Model<PlacementDriveDocument>,
+    @InjectModel(DriveRequest.name)
+    private readonly driveRequestModel: Model<DriveRequestDocument>,
     @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
@@ -88,6 +92,13 @@ export class DrivesService {
 
   async publish(id: string): Promise<PlacementDriveDocument> {
     const drive = await this.findOne(id);
+
+    if (drive.driveRequestId) {
+      const request = await this.driveRequestModel.findById(drive.driveRequestId).select('status placementDriveId').lean().exec();
+      if (!request || request.status !== DriveRequestStatus.APPROVED || String(request.placementDriveId) !== String(drive._id)) {
+        throw new ForbiddenException('A recruiter drive must have an approved, linked request before publication');
+      }
+    }
 
     if (drive.status !== DriveStatus.DRAFT) {
       throw new BadRequestException(

@@ -16,6 +16,9 @@ const EVIDENCE_KEYS = {
 export function useMyEvidence() {
   return useQuery({
     queryKey: EVIDENCE_KEYS.me,
+    // Keep the student-facing status in sync until OCR/AI finishes.
+    refetchInterval: (query) =>
+      query.state.data?.some((item) => item.status === "PROCESSING") ? 3000 : false,
     queryFn: async () => {
       const res = await apiClient.get<EvidenceItem[]>("/evidence/me");
       return res;
@@ -114,6 +117,18 @@ export function useUploadEvidenceDocument() {
       queryClient.invalidateQueries({
         queryKey: EVIDENCE_KEYS.detail(variables.id),
       });
+    },
+  });
+}
+
+/** Re-run verification after a student edits a rejected/returned evidence item. */
+export function useResubmitEvidence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.post<EvidenceItem>(`/evidence/${id}/resubmit`, {}),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: EVIDENCE_KEYS.me });
+      queryClient.invalidateQueries({ queryKey: EVIDENCE_KEYS.detail(data.id) });
     },
   });
 }

@@ -6,6 +6,12 @@ export type VerificationRecordDocument = VerificationRecord & Document;
 
 @Schema({ timestamps: true, collection: 'verification_records' })
 export class VerificationRecord extends Document {
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   @Prop({ required: true, index: true })
   evidenceId: string;
 

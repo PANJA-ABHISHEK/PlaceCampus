@@ -15,6 +15,7 @@ import { PlacementDrive } from '../drives/schemas/placement-drive.schema.js';
 import { PlacementApplication } from '../applications/schemas/application.schema.js';
 import { Evidence } from '../evidence/schemas/evidence.schema.js';
 import { PreparationPlan } from '../preparation/schemas/preparation-plan.schema.js';
+import { PlacementOffer } from '../placement-operations/schemas/placement-offer.schema.js';
 import { AnalyticsQueryDto } from './dto/analytics-query.dto.js';
 
 const DEFINITIONS = {
@@ -22,6 +23,7 @@ const DEFINITIONS = {
   publishedDrives: 'Placement drives whose current status is PUBLISHED.',
   evidencePercentage: 'Verified evidence divided by all stored evidence records in the selected scope.',
   applicationStatuses: 'Current PlacementApplication.status values; no offer or placement state is inferred.',
+  placementOutcomes: 'Current PlacementOffer states; a placement is counted only after a joining confirmation.',
   preparationCompletion: 'Mean persisted PreparationPlan.completionPercentage; item status is calculated by the preparation module.',
 };
 
@@ -36,6 +38,7 @@ export class AnalyticsService {
     @InjectModel(PlacementApplication.name) private readonly applicationModel: Model<any>,
     @InjectModel(Evidence.name) private readonly evidenceModel: Model<any>,
     @InjectModel(PreparationPlan.name) private readonly preparationModel: Model<any>,
+    @InjectModel(PlacementOffer.name) private readonly offerModel: Model<any>,
   ) {}
 
   async getOverview(query: AnalyticsQueryDto) {
@@ -173,10 +176,18 @@ export class AnalyticsService {
   async getPlacements(query: AnalyticsQueryDto) {
     this.validateDateRange(query);
     const match = { ...this.dateFields('appliedAt', query), ...(query.driveId ? { driveId: query.driveId } : {}) };
-    const [byStatus, byDrive, activity] = await Promise.all([
+    const offerMatch: Record<string, any> = { ...this.dateFields('releasedAt', query), ...(query.driveId ? { driveId: query.driveId } : {}) };
+    const offerProfileLookup = [
+      { $lookup: { from: 'student_profiles', let: { student: { $toString: '$studentId' } }, pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$userId' }, '$$student'] } } }], as: 'profile' } },
+      { $unwind: { path: '$profile', preserveNullAndEmptyArrays: true } },
+      ...(query.department ? [{ $match: { 'profile.department': query.department } }] : []),
+    ];
+    const [byStatus, byDrive, activity, offerStatuses, joiningDepartments] = await Promise.all([
       this.applicationModel.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]).exec(),
       this.applicationModel.aggregate([{ $match: match }, { $group: { _id: '$driveId', count: { $sum: 1 }, statuses: { $push: '$status' } } }]).exec(),
       this.applicationModel.aggregate([{ $match: match }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$appliedAt' } }, count: { $sum: 1 } } }, { $sort: { _id: 1 } }]).exec(),
+      this.offerModel.aggregate([{ $match: offerMatch }, ...offerProfileLookup, { $group: { _id: '$status', count: { $sum: 1 } } }]).exec(),
+      this.offerModel.aggregate([{ $match: offerMatch }, ...offerProfileLookup, { $match: { status: { $in: ['JOINED', 'NOT_JOINED'] } } }, { $group: { _id: { department: { $ifNull: ['$profile.department', 'Unknown'] }, status: '$status' }, count: { $sum: 1 } } }]).exec(),
     ]);
     const departmentRows = await this.applicationModel.aggregate([
       { $match: match },
@@ -185,17 +196,35 @@ export class AnalyticsService {
       { $group: { _id: { $ifNull: ['$profile.department', 'Unknown'] }, count: { $sum: 1 } } },
     ]).exec();
     const counts = this.toRecord(byStatus);
+    const outcomeCounts = this.toRecord(offerStatuses);
     return {
       filters: query,
       byStatus: Object.entries(counts).map(([status, count]) => ({ status, count })),
       byDrive: byDrive.map((row: any) => ({ driveId: String(row._id), count: row.count, statuses: this.countValues(row.statuses) })),
       byDepartment: departmentRows.map((row: any) => ({ department: row._id, count: row.count })),
       activity: activity.map((row: any) => ({ date: row._id, count: row.count })),
+      offerOutcomes: {
+        offersIssued: Object.values(outcomeCounts).reduce((sum, value) => sum + value, 0),
+        awaitingResponse: outcomeCounts.RELEASED ?? 0,
+        accepted: outcomeCounts.ACCEPTED ?? 0,
+        declined: outcomeCounts.REJECTED ?? 0,
+        joined: outcomeCounts.JOINED ?? 0,
+        notJoined: outcomeCounts.NOT_JOINED ?? 0,
+        byStatus: Object.entries(outcomeCounts).map(([status, count]) => ({ status, count })),
+      },
+      joiningByDepartment: joiningDepartments.reduce((groups: any[], row: any) => {
+        const department = String(row._id.department);
+        let group = groups.find((item) => item.department === department);
+        if (!group) { group = { department, joined: 0, notJoined: 0 }; groups.push(group); }
+        if (row._id.status === 'JOINED') group.joined = row.count;
+        else group.notJoined = row.count;
+        return groups;
+      }, []),
       conversion: {
         appliedToUnderReview: this.ratio(counts[ApplicationStatus.UNDER_REVIEW], counts[ApplicationStatus.APPLIED]),
         underReviewToShortlisted: this.ratio(counts[ApplicationStatus.SHORTLISTED], counts[ApplicationStatus.UNDER_REVIEW]),
       },
-      limitations: ['Only current application status is persisted; historical funnel transitions and offers are not inferred.'],
+      limitations: ['Application funnel conversion uses current application statuses; it does not infer prior transitions.', 'Joining is counted only from PlacementOffer records confirmed as JOINED. Offer viewed/read status is not currently tracked.'],
     };
   }
 

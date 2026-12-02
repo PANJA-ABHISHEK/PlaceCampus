@@ -48,11 +48,9 @@ import {
 } from "@/features/drives/hooks/use-drives";
 import { RecruiterAccessManager } from "@/features/recruiter-access/components/recruiter-access-manager";
 import { RecruiterAccessLogCard, SkillSupplyCard } from "@/features/drives/components/drive-insights";
-import { CompanyMark } from "@/features/drives/components/drive-ui";
 import { PublishedDriveDetails } from "@/features/drives/components/published-drive-details";
 import {
   DriveCardTitle,
-  DriveStatusBadge,
   STATUS_META,
   driveCardClassName,
 } from "@/features/drives/components/drive-admin-ui";
@@ -66,6 +64,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { PlacementPageHeader, PlacementStatusBadge } from '@/features/placement-operations/components/placement-ui';
 
 const TABS = [
   { id: "overview", label: "Overview", icon: Info },
@@ -233,31 +232,13 @@ export default function PlacementDriveDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />Back to Drives
       </Link>
 
-      {/* Header */}
-      <header className={cn(
-        "pc-enter relative overflow-hidden rounded-[20px] border px-5 py-5 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.45)] sm:px-7",
-        isPublished
-          ? "border-blue-900/20 bg-gradient-to-r from-[#1267f5] via-[#1753a7] to-[#1d3558] text-white"
-          : "border-[#FF6500]/15 bg-gradient-to-r from-white via-[#FFF8F3] to-[#FFEBDD]",
-      )}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <CompanyMark name={drive.companyName} size="lg" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h1 className={cn("truncate text-2xl font-extrabold tracking-tight sm:text-[28px]", isPublished ? "text-white" : "text-[#10264A]")}>{drive.companyName}</h1>
-                <DriveStatusBadge status={drive.status} />
-              </div>
-              <p className={cn("mt-1 truncate text-sm font-medium sm:text-base", isPublished ? "text-blue-50" : "text-[#10264A]/75")}>{drive.roleTitle}</p>
-              {isPublished && (
-                <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
-                  {[drive.employmentType || "Published opportunity", drive.location, drive.workMode, `PC-${drive.id.slice(-8).toUpperCase()}`].filter(Boolean).join(" · ")}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PlacementPageHeader
+        section="Recruitment"
+        context="Recruitment Management"
+        title={drive.companyName}
+        description={[drive.roleTitle, drive.employmentType, drive.location, drive.workMode, `PC-${drive.id.slice(-8).toUpperCase()}`].filter(Boolean).join(" · ") || "Placement drive details"}
+        action={<div className="flex flex-wrap items-center gap-2">
+          <PlacementStatusBadge status={drive.status} />
             {isDraft ? (
               <Link href={`/placement/drives/${id}/edit`} className={secondaryButton}>
                 <Pencil className="h-4 w-4" aria-hidden="true" />Edit Drive
@@ -315,9 +296,8 @@ export default function PlacementDriveDetailPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </div>
-      </header>
+          </div>}
+      />
 
       {isPublished && <PublishedDriveDetails drive={drive} audience="placement" showHero={false} />}
 

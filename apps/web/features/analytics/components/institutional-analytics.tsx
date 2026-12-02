@@ -35,6 +35,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
 import { useAnalytics } from "../hooks/use-analytics";
+import { PlacementPageHeader } from '@/features/placement-operations/components/placement-ui';
+import { PageHero } from '@/features/placement-head/components/head-ui';
 
 const numberFormat = new Intl.NumberFormat("en-IN");
 const orange = "#FF6B1A";
@@ -122,26 +124,22 @@ export function InstitutionalAnalytics({ roleLabel }: { roleLabel: string }) {
   const leadingReadiness = readinessDistribution.length
     ? [...readinessDistribution].sort((a, b) => b.count - a.count)[0]
     : undefined;
+  const headerActions = <div className="grid w-full gap-3 sm:grid-cols-2 xl:min-w-[530px] xl:grid-cols-[minmax(150px,1fr)_minmax(150px,1fr)_auto] xl:items-end">
+    <FilterSelect label="Department" value={department} onValueChange={setDepartment} options={departmentOptions} placeholder="All departments" />
+    <FilterSelect label="Graduation year" value={graduationYear} onValueChange={setGraduationYear} options={graduationYearOptions} placeholder="All years" />
+    <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
+      <span className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-[#E7EBF0] bg-[#FAFBFC] px-3 text-[11px] text-[#718096] 2xl:flex"><Clock3 className="h-3.5 w-3.5 text-[#FF6B1A]" />{updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : "Not updated yet"}</span>
+      <button type="button" onClick={() => void refresh()} disabled={isRefreshing} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-[#FF6B1A]/35 bg-white px-4 text-sm font-semibold text-[#E85C14] transition hover:bg-[#FFF5EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B1A]/35 disabled:cursor-wait disabled:opacity-60 xl:flex-none"><RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />Refresh</button>
+    </div>
+    {updatedAt && <span className="text-[11px] text-[#8793A3] sm:col-span-2 2xl:hidden">Last updated {new Date(updatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>}
+  </div>;
+  const pageHeader = roleLabel === "Placement Head"
+    ? <PageHero eyebrow="Insights & reports" title="Institutional" highlight="Analytics" description="Aggregate readiness, demand, evidence, applications, and preparation signals." icon={BarChart3}>{headerActions}</PageHero>
+    : <PlacementPageHeader section="Insights" context="Institutional Performance" title="Institutional Analytics" description="Aggregate readiness, demand, evidence, applications, and preparation signals." action={headerActions} />;
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">
-      <section className="flex flex-col gap-5 rounded-2xl border border-[#E5EAF0] bg-white p-5 shadow-[0_8px_30px_-26px_rgba(20,43,77,0.25)] sm:p-6 xl:flex-row xl:items-end xl:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8B98A9]">Admin <span className="px-1.5 text-[#C4CCD6]">/</span> Institutional Analytics</p>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#F45D16]">{roleLabel} · Institutional performance</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#142B4D]">Institutional Analytics</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#66758A]">Aggregate readiness, demand, evidence, applications, and preparation signals.</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[530px] xl:grid-cols-[minmax(150px,1fr)_minmax(150px,1fr)_auto] xl:items-end">
-          <FilterSelect label="Department" value={department} onValueChange={setDepartment} options={departmentOptions} placeholder="All departments" />
-          <FilterSelect label="Graduation year" value={graduationYear} onValueChange={setGraduationYear} options={graduationYearOptions} placeholder="All years" />
-          <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
-            <span className="hidden h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-[#E7EBF0] bg-[#FAFBFC] px-3 text-[11px] text-[#718096] 2xl:flex"><Clock3 className="h-3.5 w-3.5 text-[#FF6B1A]" />{updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : "Not updated yet"}</span>
-            <button type="button" onClick={() => void refresh()} disabled={isRefreshing} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-[#FF6B1A]/35 bg-white px-4 text-sm font-semibold text-[#E85C14] transition hover:bg-[#FFF5EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B1A]/35 disabled:cursor-wait disabled:opacity-60 xl:flex-none"><RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />Refresh</button>
-          </div>
-          {updatedAt && <span className="text-[11px] text-[#8793A3] sm:col-span-2 2xl:hidden">Last updated {new Date(updatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>}
-        </div>
-      </section>
+      {pageHeader}
 
       {errors.length > 0 && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span>Some analytics could not be refreshed. Available data is still shown.</span><button type="button" onClick={retry} className="font-semibold underline underline-offset-2">Retry analytics</button></div>}
       {hasFilter && <div className="flex flex-wrap items-center gap-2 text-xs text-[#718096]"><span className="font-semibold text-[#53647A]">Current scope</span>{department && <FilterPill label={department} onRemove={() => setDepartment("")} />}{graduationYear && <FilterPill label={`Class of ${graduationYear}`} onRemove={() => setGraduationYear("")} />}<button type="button" onClick={() => { setDepartment(""); setGraduationYear(""); }} className="ml-1 font-semibold text-[#E85C14] hover:underline">Clear filters</button></div>}

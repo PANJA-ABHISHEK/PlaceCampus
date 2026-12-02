@@ -49,7 +49,7 @@ import {
 import { CreateSlotDialog } from "@/features/interviews/components/create-slot-dialog";
 import { ScheduleInterviewDialog } from "@/features/interviews/components/schedule-interview-dialog";
 import { RescheduleInterviewDialog } from "@/features/interviews/components/reschedule-interview-dialog";
-import { HeroWaves, lightHeroClassName } from "@/components/brand/hero-waves";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -233,19 +233,8 @@ export default function FacultyInterviewsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6">
-      <section className={lightHeroClassName}>
-        <HeroWaves />
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="max-w-[36rem] space-y-2">
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-              <span className="text-[hsl(var(--foreground))]">Mock </span>
-              <span className="text-[hsl(var(--primary))]">Interviews</span>
-            </h1>
-            <p className="text-[15px] leading-relaxed text-[hsl(var(--foreground)/0.8)]">
-              Schedule live video interviews with your students, run them in the PlaceCampus room, and evaluate each one.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 self-start md:self-center">
+      <FacultyPageHeader title="Mock Interviews" description="Schedule live video interviews with your students, run them in the PlaceCampus room, and evaluate each one." action={
+        <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setSlotDialogOpen(true)}
@@ -262,9 +251,8 @@ export default function FacultyInterviewsPage() {
               <CalendarPlus className="h-5 w-5" aria-hidden="true" />
               Schedule Interview
             </button>
-          </div>
         </div>
-      </section>
+      } />
 
       {loading ? (
         <div className="space-y-4" aria-busy="true">

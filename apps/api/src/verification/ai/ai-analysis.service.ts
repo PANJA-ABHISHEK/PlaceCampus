@@ -17,7 +17,6 @@ import { resolveAiProvider } from '../../common/ai/ai-provider.config.js';
 import { PROMPT_VERSION } from './prompts/document-analysis.v1.js';
 import { postValidate, type PostValidation } from './post-validation.js';
 
-
 /** Relevance at or above this makes a mapped skill mention count as a claimed skill. */
 export const SKILL_RELEVANCE_THRESHOLD = 0.5;
 
@@ -29,6 +28,8 @@ export interface AiOutcome {
   model?: string;
   /** Set when AI did not run for a known reason (kill switch, no key, no text). */
   skippedReason?: string;
+  errorClass?: string;
+  errorDetail?: string;
 }
 
 /** Compatibility view stored as `verification_records.aiResult` (skill aggregation and older UI read it). */
@@ -65,7 +66,8 @@ export class AiAnalysisService {
 
   constructor(
     config: ConfigService,
-    @InjectModel(AiAnalysis.name) private readonly analysisModel: Model<AiAnalysis>,
+    @InjectModel(AiAnalysis.name)
+    private readonly analysisModel: Model<AiAnalysis>,
     @InjectModel(Skill.name) private readonly skillModel: Model<Skill>,
   ) {
     this.disabledTypes = new Set(
@@ -75,7 +77,8 @@ export class AiAnalysisService {
         .filter(Boolean),
     );
     this.maxTextChars = Number(config.get('AI_MAX_TEXT_CHARS')) || 12_000;
-    this.maxCandidateSkills = Number(config.get('AI_MAX_CANDIDATE_SKILLS')) || 200;
+    this.maxCandidateSkills =
+      Number(config.get('AI_MAX_CANDIDATE_SKILLS')) || 200;
     this.analyzer = AiAnalysisService.createAnalyzer(config, this.logger);
     this.logger.log(
       this.analyzer.provider === 'none'
@@ -85,7 +88,10 @@ export class AiAnalysisService {
   }
 
   /** Selects the adapter from configuration; anything incomplete falls back to `none`. */
-  static createAnalyzer(config: ConfigService, logger?: Logger): DocumentAnalyzer {
+  static createAnalyzer(
+    config: ConfigService,
+    logger?: Logger,
+  ): DocumentAnalyzer {
     const resolved = resolveAiProvider(config, logger);
     if (!resolved.enabled) return new NoneAnalyzer(resolved.reason);
     return new OpenAiCompatibleAnalyzer({
@@ -98,7 +104,10 @@ export class AiAnalysisService {
     });
   }
 
-  async analyze(evidence: EvidenceForAnalysis, extraction: ExtractionResult): Promise<{
+  async analyze(
+    evidence: EvidenceForAnalysis,
+    extraction: ExtractionResult,
+  ): Promise<{
     outcome: AiOutcome;
     analysisId: string;
     legacy: LegacyAiResult | null;
@@ -108,8 +117,10 @@ export class AiAnalysisService {
 
     let skippedReason: string | undefined;
     if (provider === 'none') skippedReason = 'AI analysis is not configured.';
-    else if (this.disabledTypes.has(evidence.type.toUpperCase())) skippedReason = `AI is turned off for ${evidence.type} evidence.`;
-    else if (!extraction.hasText) skippedReason = 'No text was extracted to analyse.';
+    else if (this.disabledTypes.has(evidence.type.toUpperCase()))
+      skippedReason = `AI is turned off for ${evidence.type} evidence.`;
+    else if (!extraction.hasText)
+      skippedReason = 'No text was extracted to analyse.';
 
     if (skippedReason) {
       const doc = await this.save(evidence, {
@@ -118,7 +129,11 @@ export class AiAnalysisService {
         status: 'DISABLED',
         errorDetail: skippedReason,
       });
-      return { outcome: { status: 'DISABLED', provider, model, skippedReason }, analysisId: doc.id, legacy: null };
+      return {
+        outcome: { status: 'DISABLED', provider, model, skippedReason },
+        analysisId: doc.id,
+        legacy: null,
+      };
     }
 
     const text = extraction.text.slice(0, this.maxTextChars);
@@ -136,13 +151,21 @@ export class AiAnalysisService {
       },
       candidateSkills,
       extractedText: text,
-      extraction: { method: extraction.method, ocrConfidence: extraction.ocrConfidence, pageCount: extraction.pageCount },
+      extraction: {
+        method: extraction.method,
+        ocrConfidence: extraction.ocrConfidence,
+        pageCount: extraction.pageCount,
+      },
     });
 
     let result: DocumentAnalysisResult | undefined;
     let postValidation: PostValidation | undefined;
     if (response.status === 'SUCCEEDED' && response.result) {
-      ({ result, postValidation } = postValidate(response.result, new Set(candidateSkills.map((s) => s.id)), text));
+      ({ result, postValidation } = postValidate(
+        response.result,
+        new Set(candidateSkills.map((s) => s.id)),
+        text,
+      ));
     }
 
     const doc = await this.save(evidence, {
@@ -158,13 +181,27 @@ export class AiAnalysisService {
       errorDetail: response.errorDetail,
     });
 
-    const outcome: AiOutcome = { status: response.status, result, postValidation, provider, model: response.model ?? model };
-    const legacy = result ? this.toLegacy(outcome, candidateSkills, doc.id) : null;
+    const outcome: AiOutcome = {
+      status: response.status,
+      result,
+      postValidation,
+      provider,
+      model: response.model ?? model,
+      errorClass: response.errorClass,
+      errorDetail: response.errorDetail,
+    };
+    const legacy = result
+      ? this.toLegacy(outcome, candidateSkills, doc.id)
+      : null;
     return { outcome, analysisId: doc.id, legacy };
   }
 
   latestFor(evidenceId: string) {
-    return this.analysisModel.findOne({ evidenceId }).sort({ version: -1, createdAt: -1 }).lean().exec();
+    return this.analysisModel
+      .findOne({ evidenceId })
+      .sort({ version: -1, createdAt: -1 })
+      .lean()
+      .exec();
   }
 
   /**
@@ -184,7 +221,10 @@ export class AiAnalysisService {
         const t = term.toLowerCase().trim();
         return t.length > 1 && haystack.includes(t);
       });
-    const ordered = [...skills.filter(mentioned), ...skills.filter((s) => !mentioned(s))];
+    const ordered = [
+      ...skills.filter(mentioned),
+      ...skills.filter((s) => !mentioned(s)),
+    ];
     return ordered.slice(0, this.maxCandidateSkills).map((s) => ({
       id: String(s._id),
       name: s.name,
@@ -202,7 +242,10 @@ export class AiAnalysisService {
     const claimedSkills = [
       ...new Set(
         result.skillMentions
-          .filter((m) => m.suggestedSkillId && m.relevance >= SKILL_RELEVANCE_THRESHOLD)
+          .filter(
+            (m) =>
+              m.suggestedSkillId && m.relevance >= SKILL_RELEVANCE_THRESHOLD,
+          )
           .map((m) => names.get(m.suggestedSkillId!)!)
           .filter(Boolean),
       ),
@@ -212,7 +255,8 @@ export class AiAnalysisService {
       issuer: result.extracted.issuerName,
       claimedSkills,
       skillRelevant: claimedSkills.length > 0,
-      readable: result.readability !== 'POOR' && result.documentType !== 'UNREADABLE',
+      readable:
+        result.readability !== 'POOR' && result.documentType !== 'UNREADABLE',
       confidence: result.documentTypeConfidence,
       reasons: [result.summary],
       modelVersion: `${outcome.provider}/${outcome.model ?? 'unknown'}`,
@@ -221,13 +265,20 @@ export class AiAnalysisService {
     };
   }
 
-  private save(evidence: EvidenceForAnalysis, data: Partial<AiAnalysis> & { status: AnalysisStatus; provider: string }) {
+  private save(
+    evidence: EvidenceForAnalysis,
+    data: Partial<AiAnalysis> & { status: AnalysisStatus; provider: string },
+  ) {
     return this.analysisModel.create({
       evidenceId: evidence.evidenceId,
       studentId: evidence.studentId,
       version: evidence.version,
       promptVersion: PROMPT_VERSION,
-      postValidation: { droppedSkillIds: [], unconfirmedFields: [], invalidDates: [] },
+      postValidation: {
+        droppedSkillIds: [],
+        unconfirmedFields: [],
+        invalidDates: [],
+      },
       ...data,
     });
   }

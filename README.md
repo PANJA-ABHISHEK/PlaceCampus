@@ -141,24 +141,16 @@ pnpm run docker:up      # stop them with: pnpm run docker:down
 ### 4. Seed the data
 
 ```bash
-# Demo accounts, one per role (isolated demo database only)
-pnpm --filter @placecampus/api run seed:demo
-
-# Seed the isolated dashboard dataset (200 fictional students, 100 fictional faculty, 8 drives, ~284 applications)
-# Sign in at /recruiter/login as recruiter.demo@placecampus.local with DEMO_ACCOUNT_PASSWORD
-# Faculty accounts: faculty.001@demo.placecampus.local through faculty.100@demo.placecampus.local
-# Each seeded student has a profile, mentor, faculty review, verified skills, assessment history, readiness, interview activity and a preparation plan.
+# Seed the isolated, interconnected presentation dataset (36 fictional students, 18 faculty, companies, drives, applications, interviews, evidence and role accounts)
 # Keep MONGODB_URI pointed at a database whose name contains "demo"; the seeder refuses other targets.
 pnpm --filter @placecampus/api run seed:recruiter-demo
 
 # Remove only records tagged recruiter-portal-demo-v1
 pnpm --filter @placecampus/api run reset:recruiter-demo
 
-# Skill taxonomy (run after the API has been built by the command above)
-pnpm --filter @placecampus/api exec node dist/database/seed/skills.seed.js
 ```
 
-All demo seed scripts require `DEMO_MODE=true`, a non-production `NODE_ENV`, and a MongoDB database name containing `demo` (for example `placecampus_demo`). They do not run automatically. The recruiter seed also requires `DEMO_ACCOUNT_PASSWORD`. Reset deletes only records tagged `recruiter-portal-demo-v1` and never deletes unrelated records. Do not point the seed at a live university database.
+All demo seed scripts require `DEMO_MODE=true`, a non-production `NODE_ENV`, and a MongoDB database name containing `demo` (for example `placecampus_demo`). They do not run automatically. The presentation seed also requires `DEMO_ACCOUNT_PASSWORD`. Re-running it updates records tagged `recruiter-portal-demo-v1`; reset deletes only those tagged records and their stored demo evidence files. Neither command deletes untagged records. Do not point the seed at a live university database.
 
 ### 5. Run the app
 
@@ -176,22 +168,24 @@ pnpm run dev:api
 | Health check | http://localhost:4000/api/v1/health |
 | Swagger API docs | http://localhost:4000/api/docs |
 
-The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http://localhost:4000/api/v1`; in production, set it to the public Render API URL ending in `/api/v1` (for example, `https://your-api.onrender.com/api/v1`). The frontend does not fall back to localhost in production.
+The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http://localhost:4000/api/v1`; deployed environments should set it to their API base URL ending in `/api/v1`. The frontend does not fall back to localhost in production.
 
 ---
 
 ## Demo accounts
 
-All demo accounts share one password: the value of `DEMO_ACCOUNT_PASSWORD` when you ran the seed, or the seed script's development default, `PlaceCampus@Demo123`. **Change it in any shared or deployed environment.**
+All presentation accounts share the value configured in `DEMO_ACCOUNT_PASSWORD`. The login page role shortcuts fill only the account email; type the password from your local environment. The password is not embedded in the web bundle or source code. **Change it in any shared or deployed environment.**
 
 | Role | Email | Sign in at |
 |---|---|---|
-| Student | `student.demo@placecampus.local` | `/login` |
-| Faculty | `faculty.demo@placecampus.local` | `/login` |
-| Placement Officer | `placement.demo@placecampus.local` | `/login` |
-| Placement Head | `head.demo@placecampus.local` | `/login` |
-| Administrator | `admin.demo@placecampus.local` | `/login` |
-| Recruiter | `recruiter.demo@placecampus.local` | `/recruiter/login` |
+| Student | Abhishek Sharma · `abhishek.sharma@demo.placecampus.local` | `/login` |
+| Faculty | Dr. Kavita Rao · `kavita.rao@demo.placecampus.local` | `/login` |
+| Placement Officer | Ananya Mehta · `ananya.mehta@demo.placecampus.local` | `/login` |
+| Placement Head | Priya Iyer · `priya.iyer@demo.placecampus.local` | `/login` |
+| Administrator | Siddharth Iyer · `siddharth.iyer@demo.placecampus.local` | `/login` |
+| Recruiter | Neha Kapoor · `neha.kapoor@demo.placecampus.local` | `/recruiter/login` |
+
+Dr. Kavita Rao is assigned as Abhishek's mentor, evidence reviewer and mock interviewer. Additional students and faculty use name-based addresses under `@demo.placecampus.local`.
 
 ---
 
@@ -203,12 +197,13 @@ These are the variables the API reads. Everything else in `.env.example` is rese
 |---|---|---|
 | `NODE_ENV` | | `development` or `production` |
 | `PORT` | | API port (default `4000`) |
-| `FRONTEND_URL` | | Allowed CORS origin for the web app; set to the exact Vercel production origin (for example, `https://your-app.vercel.app`) |
+| `FRONTEND_URL` | | Primary allowed CORS origin for the web app; set to its exact deployed origin (for example, `https://your-app.vercel.app`) |
+| `FRONTEND_URLS` | | Optional comma-separated additional CORS origins, such as `http://localhost:3000` for a local frontend calling the deployed API |
 | `BACKEND_URL` | | The API's public URL |
 | `MONGODB_URI` | ✓ | MongoDB connection string |
 | `MONGODB_DNS_SERVERS` | | Comma-separated DNS servers to use when resolving `mongodb+srv` (useful on networks that block SRV lookups) |
 | `REDIS_URL` | ✓ | Redis for background queues, such as evidence verification |
-| `CLOUDINARY_URL` | | Cloudinary credentials for authenticated document storage; local `uploads/` is used when unset |
+| `CLOUDINARY_URL` | | Cloudinary credentials for authenticated document and student profile photo storage. Required for profile picture uploads in production; local `uploads/` is used in development when unset. |
 | `JWT_SECRET` | ✓ | Signing secret for access tokens |
 | `JWT_REFRESH_SECRET` | ✓ | Secret for refresh tokens |
 | `JWT_EXPIRES_IN` | | Access-token lifetime (default `15m`) |
@@ -350,7 +345,7 @@ These are known gaps between the current code and the master implementation plan
 - **Account provisioning.** The plan calls for Administrator-created accounts with email invitations and no public sign-up. A legacy `/register` page and `POST /auth/register` still exist, and invitation emails are not implemented.
 - **Email delivery.** Forgot-password returns a generic confirmation, but no email is sent yet.
 - **"Remember me"** on the login form is not wired up yet.
-- **File storage** uses authenticated raw assets in Cloudinary when `CLOUDINARY_URL` is configured, and otherwise writes to a local `uploads/` folder (git-ignored). Older local uploads remain readable.
+  - **File storage** uses authenticated raw assets in Cloudinary when `CLOUDINARY_URL` is configured, and otherwise writes to a local `uploads/` folder (git-ignored). Student profile photos require `CLOUDINARY_URL` in production; uploads are rejected when only ephemeral local storage is available. Older local uploads remain readable.
 - **AI analysis** falls back to a mock response when `AI_API_KEY` is not set.
 - **Recruiter cookies.** Recruiter sessions use the same refresh cookie as campus sessions (tagged by audience). The plan calls for separate recruiter cookies.
 

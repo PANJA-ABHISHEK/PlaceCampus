@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 const METHOD_LABELS: Record<ExtractionMethod | "IMAGE_OCR", string> = {
   PDF_TEXT: "PDF text",
+  DOCX: "Word text",
   OCR: "OCR",
   MIXED: "PDF text + OCR",
   IMAGE_OCR: "OCR",

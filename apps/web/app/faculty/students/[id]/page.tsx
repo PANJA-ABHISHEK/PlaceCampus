@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { ArrowLeft, ArrowUpRight, BadgeCheck, CalendarDays, CircleAlert, FileCheck2, Lock, Mail, TrendingUp, ClipboardPlus } from "lucide-react";
 import { useFacultyStudent, useAddPreparationFeedback, useCreateStudentAssignment } from "@/features/faculty/hooks/use-faculty-portal";
 import { ReadinessBar, StudentAvatar, facultyCard } from "@/features/faculty/components/faculty-ui";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 import { getStatusBadge, TYPE_META } from "@/features/evidence/lib/evidence-meta";
 import { STATUS_META } from "@/features/interviews/lib/interview-meta";
 import { ApiError } from "@/lib/api-client";
@@ -28,6 +29,7 @@ export default function FacultyStudentProfilePage() {
   if (isLoading) {
     return (
       <div className="mx-auto max-w-[1100px] space-y-5" aria-busy="true">
+        <FacultyPageHeader title="Student Profile" description="Review this student's progress, readiness, evidence, and interview activity." />
         <Skeleton className="h-8 w-40 rounded-xl" />
         <Skeleton className="h-[140px] rounded-2xl" />
         <div className="grid gap-5 lg:grid-cols-2"><Skeleton className="h-[220px] rounded-2xl" /><Skeleton className="h-[220px] rounded-2xl" /></div>
@@ -38,11 +40,14 @@ export default function FacultyStudentProfilePage() {
   if (isError || !data) {
     const forbidden = error instanceof ApiError && error.status === 403;
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-6 py-12 text-center">
-        {forbidden ? <Lock className="h-8 w-8 text-[#64748B]" aria-hidden="true" /> : <CircleAlert className="h-8 w-8 text-red-600" aria-hidden="true" />}
-        <p className="font-semibold text-[#0B1F44]">{forbidden ? "This student isn't assigned to you" : "This profile is unavailable"}</p>
-        <p className="text-sm text-[#64748B]">{forbidden ? "You can only view students in your assignment scope." : "Please try again."}</p>
-        <Link href="/faculty/students" className="mt-1 text-sm font-semibold text-[#FF6B1A] hover:underline">Back to My Students</Link>
+      <div className="mx-auto max-w-[1100px] space-y-5">
+        <FacultyPageHeader title="Student Profile" description="Review this student's progress, readiness, evidence, and interview activity." />
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-6 py-12 text-center">
+          {forbidden ? <Lock className="h-8 w-8 text-[#64748B]" aria-hidden="true" /> : <CircleAlert className="h-8 w-8 text-red-600" aria-hidden="true" />}
+          <p className="font-semibold text-[#0B1F44]">{forbidden ? "This student isn't assigned to you" : "This profile is unavailable"}</p>
+          <p className="text-sm text-[#64748B]">{forbidden ? "You can only view students in your assignment scope." : "Please try again."}</p>
+          <Link href="/faculty/students" className="mt-1 text-sm font-semibold text-[#FF6B1A] hover:underline">Back to My Students</Link>
+        </div>
       </div>
     );
   }
@@ -58,6 +63,7 @@ export default function FacultyStudentProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1100px] space-y-6">
+      <FacultyPageHeader title="Student Profile" description="Review this student's progress, readiness, evidence, and interview activity." />
       <Link href="/faculty/students" className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-[#0B1F44]/75 hover:bg-white">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My Students
       </Link>

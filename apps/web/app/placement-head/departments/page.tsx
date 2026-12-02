@@ -77,7 +77,7 @@ export default function DepartmentComparisonPage() {
   const chartData = ranked.map((r) => ({ name: r.department, readiness: Math.round(r.readiness!), students: r.students }));
 
   return (
-    <div className="-mt-1 space-y-5 sm:-mt-2 lg:-mt-4">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5">
       <PageHero eyebrow="Department comparison" title="Department" highlight="Comparison" icon={Building2}
         description="Compare readiness, placement activity and preparation progress across departments.">
         <FilterField label="Graduation year">

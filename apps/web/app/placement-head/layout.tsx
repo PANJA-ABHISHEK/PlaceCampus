@@ -12,6 +12,10 @@ import {
   BarChart,
   Building,
   Award,
+  BriefcaseBusiness,
+  ClipboardCheck,
+  GraduationCap,
+  BadgeCheck,
 
   ChevronDown,
   Settings,
@@ -32,36 +36,71 @@ import { NotificationBell } from "@/features/notifications/components/notificati
 
 const navigation = [
   {
+    group: "Overview",
     name: "Dashboard",
     href: "/placement-head/dashboard",
     icon: LayoutDashboard,
   },
   {
+    group: "Recruiter Management",
+    name: "Recruiter Requests",
+    href: "/placement-head/requests",
+    icon: ClipboardCheck,
+  },
+  {
+    group: "Recruiter Management",
+    name: "Placement Drives",
+    href: "/placement-head/drives",
+    icon: BriefcaseBusiness,
+  },
+  {
+    group: "Student & Eligibility",
+    name: "Student Database & Eligibility",
+    href: "/placement-head/eligibility",
+    icon: GraduationCap,
+  },
+  {
+    group: "Selection & Offers",
+    name: "Offer Acceptance & Joining",
+    href: "/placement-head/offers",
+    icon: BadgeCheck,
+  },
+  {
+    group: "Insights & Reports",
     name: "Institutional Analytics",
     href: "/placement-head/analytics",
     icon: LineChart,
   },
   {
+    group: "Insights & Reports",
     name: "Institution Readiness",
     href: "/placement-head/readiness",
     icon: BarChart,
   },
   {
+    group: "Insights & Reports",
     name: "Department Comparison",
     href: "/placement-head/departments",
     icon: Building,
   },
   {
+    group: "Insights & Reports",
     name: "Placement Outcomes",
     href: "/placement-head/outcomes",
     icon: Award,
   },
   {
+    group: "Settings",
     name: "Settings",
     href: "/placement-head/settings",
     icon: Settings,
   },
 ];
+
+const navigationGroups = [...new Set(navigation.map((item) => item.group))].map((group) => ({
+  name: group,
+  items: navigation.filter((item) => item.group === group),
+}));
 
 export default function PlacementHeadLayout({
   children,
@@ -70,6 +109,7 @@ export default function PlacementHeadLayout({
 }) {
   const { user, authenticated, loading, clearAuth } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
   const pathname = usePathname();
   const router = useRouter();
 
@@ -150,29 +190,20 @@ export default function PlacementHeadLayout({
           </Link>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          {navigation.map((item) => {
-            const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-200",
-                  isActive
-                    ? "bg-[#FFF0E6] font-semibold text-[#E25A00]"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-[#10264A]",
-                )}
-                onClick={() => {
-                  if (isMobileMenuOpen) setIsMobileMenuOpen(false);
-                }}
-              >
-                <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                {item.name}
-              </Link>
-            );
+        <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+          {navigationGroups.map((group) => {
+            const collapsed = Boolean(collapsedGroups[group.name]);
+            return <section key={group.name} aria-label={group.name}>
+              <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsedGroups((current) => ({ ...current, [group.name]: !current[group.name] }))} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400 hover:bg-slate-50 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300">
+                {group.name}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", collapsed && "-rotate-90")} aria-hidden="true" />
+              </button>
+              {!collapsed && <div className="space-y-1">{group.items.map((item) => {
+                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return <Link key={item.name} href={item.href} aria-current={isActive ? "page" : undefined} className={cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-200", isActive ? "bg-[#FFF0E6] font-semibold text-[#E25A00]" : "text-slate-600 hover:bg-slate-50 hover:text-[#10264A]")} onClick={() => { if (isMobileMenuOpen) setIsMobileMenuOpen(false); }}>
+                  <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{item.name}
+                </Link>;
+              })}</div>}
+            </section>;
           })}
         </div>
 

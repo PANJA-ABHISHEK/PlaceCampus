@@ -42,27 +42,28 @@ export function humanise(value: string) {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
-export function PageHero({ eyebrow, title, highlight, description, icon: Icon, children }: {
+export function PageHero({ eyebrow, title, highlight, description, icon: Icon, children, backHref = "/placement-head/dashboard", backLabel = "Dashboard", showBackLink = true }: {
   eyebrow: string; title: string; highlight: string; description: string; icon: LucideIcon; children?: React.ReactNode;
+  backHref?: string; backLabel?: string; showBackLink?: boolean;
 }) {
   return (
-    <section className={cn(lightHeroClassName, "rounded-3xl px-5 py-5 sm:px-7 sm:py-6 lg:px-8")}>
+    <section className={cn(lightHeroClassName, "min-w-0 rounded-[28px] px-5 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-7")}>
       <HeroWaves />
-      <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <Link href="/placement-head/dashboard" className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#E25A00]">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Dashboard
-          </Link>
-          <span className="flex w-fit items-center gap-1.5 rounded-full border border-orange-200/70 bg-orange-50/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#E25A00]">
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {eyebrow}
+      <div className="relative flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+        <div className="min-w-0 flex-1">
+          {showBackLink && <Link href={backHref} className="mb-2 inline-flex max-w-full items-center gap-1 text-xs font-semibold text-slate-500 transition-colors hover:text-[#E25A00]">
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">{backLabel}</span>
+          </Link>}
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-orange-200/70 bg-orange-50/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#E25A00]">
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{eyebrow}</span>
           </span>
-          <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl" style={{ color: NAVY }}>
+          <h1 className="mt-2 max-w-full break-words text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl xl:text-[34px]" style={{ color: NAVY }}>
             {title} <span style={{ color: ORANGE }}>{highlight}</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{description}</p>
         </div>
-        {children && <div className="relative flex flex-wrap items-end gap-2.5">{children}</div>}
+        {children && <div className="relative flex w-full min-w-0 flex-wrap items-end gap-2.5 lg:w-auto lg:max-w-[54%] lg:shrink-0 lg:justify-end">{children}</div>}
       </div>
     </section>
   );

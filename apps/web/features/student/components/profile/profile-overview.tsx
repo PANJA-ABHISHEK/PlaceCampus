@@ -66,6 +66,7 @@ function CompletionRing({ value }: { value: number }) {
 interface ProfileOverviewProps {
   name: string;
   email?: string;
+  photoSrc?: string | null;
   completion: { percentage: number; filled: number; total: number };
   onEdit: () => void;
 }
@@ -73,6 +74,7 @@ interface ProfileOverviewProps {
 export function ProfileOverview({
   name,
   email,
+  photoSrc,
   completion,
   onEdit,
 }: ProfileOverviewProps) {
@@ -98,8 +100,8 @@ export function ProfileOverview({
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(var(--color-primary-100))] to-[hsl(var(--color-primary-200))] text-lg font-bold text-[hsl(var(--primary))] shadow-[0_10px_24px_-12px_hsl(var(--primary)/0.6)] ring-[3px] ring-white transition-transform duration-300 hover:scale-[1.03]">
-              {getInitials(name)}
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[hsl(var(--color-primary-100))] to-[hsl(var(--color-primary-200))] text-lg font-bold text-[hsl(var(--primary))] shadow-[0_10px_24px_-12px_hsl(var(--primary)/0.6)] ring-[3px] ring-white transition-transform duration-300 hover:scale-[1.03]">
+              {photoSrc ? <img src={photoSrc} alt="" className="h-full w-full object-cover" /> : getInitials(name)}
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-3">

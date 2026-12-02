@@ -31,10 +31,11 @@ export default function RecruiterCandidateDetailPage() {
   const moveStage = async (status: string) => {
     try { await updateApplication.mutateAsync({ driveId: id, applicationId, status }); toast.success(`Moved to ${label(status)}`); await refetch(); } catch { toast.error('Could not update this candidate stage'); }
   };
-  const [recruiterNotes, setRecruiterNotes] = React.useState('');
+  const [notesDraft, setNotesDraft] = React.useState<{ applicationId: string; value: string } | null>(null);
   const [savingNote, setSavingNote] = React.useState(false);
-
-  React.useEffect(() => setRecruiterNotes(candidate?.recruiterNotes ?? ''), [candidate?.recruiterNotes]);
+  const recruiterNotes = notesDraft?.applicationId === applicationId
+    ? notesDraft.value
+    : candidate?.recruiterNotes ?? '';
 
   if (isLoading) return <LoadingState text="Loading candidate details..." />;
   if (error || !candidate || candidate.driveId !== id) return <ErrorState title="Access Denied" description="Cannot access candidate profile." onRetry={refetch} />;
@@ -57,7 +58,7 @@ export default function RecruiterCandidateDetailPage() {
           {candidate.internshipExperience?.length ? <Card><CardHeader><CardTitle>Internship experience</CardTitle></CardHeader><CardContent><ul className="list-inside list-disc space-y-2 text-sm text-slate-700">{candidate.internshipExperience.map((item) => <li key={item}>{item}</li>)}</ul></CardContent></Card> : null}
           {candidate.resumeUrl && <Card><CardHeader><CardTitle>Resume</CardTitle><CardDescription>Resume reference shared for this assigned drive.</CardDescription></CardHeader><CardContent><Link href={candidate.resumeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center font-semibold text-orange-700 hover:underline"><ExternalLink className="mr-2 h-4 w-4" />Open resume</Link></CardContent></Card>}
           {stages.length > 0 && <Card><CardHeader><CardTitle>Recruitment stage</CardTitle><CardDescription>Move this demonstration application to its next stage.</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2">{stages.map((stage) => <Button key={stage} variant={stage === 'REJECTED' ? 'outline' : 'default'} disabled={updateApplication.isPending} onClick={() => void moveStage(stage)}>{stage === 'REJECTED' ? 'Reject' : `Move to ${label(stage)}`}</Button>)}</CardContent></Card>}
-          {candidate.canManageApplications && <Card><CardHeader><CardTitle>Recruiter notes</CardTitle><CardDescription>Private notes for this demonstration application.</CardDescription></CardHeader><CardContent className="space-y-3"><textarea value={recruiterNotes} onChange={(event) => setRecruiterNotes(event.target.value)} maxLength={2000} rows={4} aria-label="Recruiter notes" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-orange-500" placeholder="Add candidate notes..." /><Button disabled={savingNote || recruiterNotes.length > 2000} onClick={async () => { setSavingNote(true); try { await apiClient.patch(`/recruiter/drives/${id}/candidates/${applicationId}`, { recruiterNotes }); toast.success('Recruiter note saved'); await refetch(); } catch { toast.error('Could not save recruiter note'); } finally { setSavingNote(false); } }}>{savingNote ? 'Saving...' : 'Save note'}</Button></CardContent></Card>}
+          {candidate.canManageApplications && <Card><CardHeader><CardTitle>Recruiter notes</CardTitle><CardDescription>Private notes for this demonstration application.</CardDescription></CardHeader><CardContent className="space-y-3"><textarea value={recruiterNotes} onChange={(event) => setNotesDraft({ applicationId, value: event.target.value })} maxLength={2000} rows={4} aria-label="Recruiter notes" className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-orange-500" placeholder="Add candidate notes..." /><Button disabled={savingNote || recruiterNotes.length > 2000} onClick={async () => { setSavingNote(true); try { await apiClient.patch(`/recruiter/drives/${id}/candidates/${applicationId}`, { recruiterNotes }); toast.success('Recruiter note saved'); await refetch(); } catch { toast.error('Could not save recruiter note'); } finally { setSavingNote(false); } }}>{savingNote ? 'Saving...' : 'Save note'}</Button></CardContent></Card>}
           <Card>
             <CardHeader className="text-center">
               <div className="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50 text-orange-700 ring-1 ring-orange-100">

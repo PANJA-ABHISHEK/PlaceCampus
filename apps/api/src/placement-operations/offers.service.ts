@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ApplicationStatus, NotificationType, UserRole } from '@placecampus/shared-types';
+import { ApplicationStatus, NotificationType, UserRole, PlacementOfferStatus } from '@placecampus/shared-types';
 import { Model } from 'mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuditService } from '../audit/audit.service.js';
 import { PlacementApplication } from '../applications/schemas/application.schema.js';
 import { PlacementDrive } from '../drives/schemas/placement-drive.schema.js';
 import { User } from '../users/schemas/user.schema.js';
-import { CreatePlacementOfferDto, UpdatePlacementOfferDto } from './dto/offer.dto.js';
+import { CreatePlacementOfferDto, RespondToOfferDto, UpdatePlacementOfferDto } from './dto/offer.dto.js';
 import { PlacementOffer, PlacementOfferDocument } from './schemas/placement-offer.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
@@ -52,7 +52,8 @@ export class PlacementOffersService {
     return { items, total: query.search || query.department ? items.length : total, page, limit, totalPages: Math.max(1, Math.ceil((query.search || query.department ? items.length : total) / limit)) };
   }
 
-  async create(dto: CreatePlacementOfferDto, actorId: string) {
+  async create(dto: CreatePlacementOfferDto, actorId: string, actorRole = UserRole.PLACEMENT_OFFICER) {
+    if (dto.acceptanceDeadline && Date.parse(dto.acceptanceDeadline) < Date.parse(dto.releasedAt)) throw new BadRequestException('Acceptance deadline must be after the offer release date');
     const application = await this.applicationModel.findById(dto.applicationId).exec();
     if (!application) throw new NotFoundException('Application not found');
     if (![ApplicationStatus.INTERVIEW_SCHEDULED, ApplicationStatus.OFFER_RELEASED, ApplicationStatus.SELECTED].includes(application.status)) throw new BadRequestException('Only interviewed applicants can receive an offer');
@@ -61,7 +62,7 @@ export class PlacementOffersService {
     if (!drive) throw new NotFoundException('Placement drive not found');
     let offer: any;
     try {
-      offer = await this.offerModel.create({ ...dto, driveId: application.driveId, studentId: application.studentId, companyName: drive.companyName, position: dto.position.trim(), currency: dto.currency || 'INR', releasedAt: new Date(dto.releasedAt), joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : undefined, status: 'RELEASED', createdBy: actorId });
+      offer = await this.offerModel.create({ ...dto, driveId: application.driveId, studentId: application.studentId, companyName: drive.companyName, position: dto.position.trim(), currency: dto.currency || 'INR', releasedAt: new Date(dto.releasedAt), joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : undefined, acceptanceDeadline: dto.acceptanceDeadline ? new Date(dto.acceptanceDeadline) : undefined, status: 'RELEASED', createdBy: actorId });
     } catch (error: any) {
       if (error?.code === 11000) throw new ConflictException('An offer already exists for this application');
       throw error;
@@ -74,37 +75,58 @@ export class PlacementOffersService {
       await application.save();
       this.events.emit('application.status-changed', { application, previousStatus });
     }
-    await this.audit.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'OFFER_RELEASED', resourceType: 'PlacementOffer', resourceId: String(offer._id), driveId: String(application.driveId), applicationId: String(application._id), studentId: String(application.studentId), metadata: { ctc: offer.ctc, currency: offer.currency } });
+    await this.audit.logAction({ actorId, actorRole, action: 'OFFER_RELEASED', resourceType: 'PlacementOffer', resourceId: String(offer._id), driveId: String(application.driveId), applicationId: String(application._id), studentId: String(application.studentId), metadata: { ctc: offer.ctc, currency: offer.currency } });
     await this.notifications.createFromEvent({ recipientId: String(application.studentId), type: NotificationType.APPLICATION_STATUS_CHANGED, title: 'Placement offer released', message: `A ${offer.position} offer from ${drive.companyName} is available. Review your application for next steps.`, actionUrl: `/student/applications/${application._id}`, entityType: 'placement-offer', entityId: String(offer._id), idempotencyKey: `placement-offer:${offer._id}:released` });
     return this.serialize(offer.toObject());
   }
 
-  async update(id: string, dto: UpdatePlacementOfferDto, actorId: string) {
+  async update(id: string, dto: UpdatePlacementOfferDto, actorId: string, actorRole = UserRole.PLACEMENT_OFFICER) {
     const offer = await this.offerModel.findById(id).exec();
     if (!offer) throw new NotFoundException('Offer not found');
     const previousOfferStatus = offer.status;
     if (dto.status && dto.status !== offer.status) {
-      const allowed: Record<string, string[]> = { RELEASED: ['ACCEPTED', 'REJECTED'], ACCEPTED: ['JOINED', 'REJECTED'] };
+      const allowed: Record<string, string[]> = { ACCEPTED: ['JOINED', 'NOT_JOINED'] };
       if (!allowed[offer.status]?.includes(dto.status)) throw new BadRequestException(`Cannot transition offer from ${offer.status} to ${dto.status}`);
+      if (dto.status === 'NOT_JOINED' && !dto.notes?.trim()) throw new BadRequestException('A reason is required when confirming a non-joining outcome');
       offer.status = dto.status;
+      if (dto.status === 'JOINED') offer.joinedAt = new Date();
     }
     if (dto.joiningDate) offer.joiningDate = new Date(dto.joiningDate);
+    if (dto.acceptanceDeadline) {
+      const deadline = new Date(dto.acceptanceDeadline);
+      if (deadline < offer.releasedAt) throw new BadRequestException('Acceptance deadline must be after the offer release date');
+      offer.acceptanceDeadline = deadline;
+    }
     if (dto.notes !== undefined) offer.notes = dto.notes;
     await offer.save();
     const applicationForNotice: any = await this.applicationModel.findById(offer.applicationId).select('studentId').lean().exec();
-    if (['ACCEPTED', 'JOINED'].includes(offer.status)) {
-      const application = await this.applicationModel.findById(offer.applicationId).exec();
-      if (application && application.status === ApplicationStatus.OFFER_RELEASED) {
-        const previousStatus = application.status;
-        application.status = ApplicationStatus.SELECTED;
-        application.reviewedBy = actorId;
-        application.reviewedAt = new Date();
-        await application.save();
-        this.events.emit('application.status-changed', { application, previousStatus });
-      }
-    }
-    await this.audit.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: offer.status === 'JOINED' ? 'STUDENT_JOINED' : 'OFFER_STATUS_CHANGED', resourceType: 'PlacementOffer', resourceId: String(offer._id), driveId: String(offer.driveId), applicationId: String(offer.applicationId), studentId: String(offer.studentId), metadata: { previousOfferStatus, status: offer.status } });
+    // Offer acceptance and actual joining remain separate from the selection
+    // application status; the joining record is the placement outcome.
+    await this.audit.logAction({ actorId, actorRole, action: offer.status === 'JOINED' ? 'STUDENT_JOINED' : offer.status === 'NOT_JOINED' ? 'STUDENT_DID_NOT_JOIN' : 'OFFER_STATUS_CHANGED', resourceType: 'PlacementOffer', resourceId: String(offer._id), driveId: String(offer.driveId), applicationId: String(offer.applicationId), studentId: String(offer.studentId), metadata: { previousOfferStatus, status: offer.status, joinedAt: offer.joinedAt } });
     if (dto.status && dto.status !== previousOfferStatus) await this.notifications.createFromEvent({ recipientId: String(applicationForNotice?.studentId ?? offer.studentId), type: NotificationType.APPLICATION_STATUS_CHANGED, title: 'Placement offer updated', message: `Your offer status is now ${offer.status.toLocaleLowerCase()}.`, actionUrl: `/student/applications/${offer.applicationId}`, entityType: 'placement-offer', entityId: String(offer._id), idempotencyKey: `placement-offer:${offer._id}:status:${offer.status}` });
+    return this.serialize(offer.toObject());
+  }
+
+  async listForStudent(studentId: string) {
+    const rows = await this.offerModel.find({ studentId }).sort({ releasedAt: -1 }).lean().exec();
+    const drives = await this.driveModel.find({ _id: { $in: rows.map((row: any) => row.driveId) } }).select('roleTitle location driveDate').lean().exec();
+    const byDrive = new Map(drives.map((drive: any) => [String(drive._id), drive]));
+    return rows.map((row: any) => ({ ...this.serialize(row), drive: byDrive.get(String(row.driveId)) ? { id: String(row.driveId), ...byDrive.get(String(row.driveId)) } : null }));
+  }
+
+  async respond(id: string, studentId: string, dto: RespondToOfferDto) {
+    const offer = await this.offerModel.findOne({ _id: id, studentId }).exec();
+    if (!offer) throw new NotFoundException('Offer not found');
+    if (offer.status !== PlacementOfferStatus.RELEASED) throw new BadRequestException('Only a released offer can be accepted or declined');
+    if (offer.acceptanceDeadline && new Date() > offer.acceptanceDeadline) throw new BadRequestException('The offer acceptance deadline has passed');
+    if (dto.status === 'REJECTED' && !dto.declineReason?.trim()) throw new BadRequestException('A decline reason is required');
+    offer.status = dto.status;
+    offer.respondedAt = new Date();
+    offer.declineReason = dto.status === 'REJECTED' ? dto.declineReason!.trim() : undefined;
+    await offer.save();
+    await this.audit.logAction({ actorId: studentId, actorRole: UserRole.STUDENT, action: dto.status === 'ACCEPTED' ? 'OFFER_ACCEPTED_BY_STUDENT' : 'OFFER_DECLINED_BY_STUDENT', resourceType: 'PlacementOffer', resourceId: String(offer._id), driveId: String(offer.driveId), applicationId: String(offer.applicationId), studentId, reason: offer.declineReason, metadata: { respondedAt: offer.respondedAt, acceptanceDeadline: offer.acceptanceDeadline } });
+    const staff = await this.userModel.find({ isActive: true, role: { $in: [UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN] } }).distinct('_id').exec();
+    await this.notifications.createForRecipients(staff.map(String), { type: NotificationType.APPLICATION_STATUS_CHANGED, title: dto.status === 'ACCEPTED' ? 'Offer accepted by student' : 'Offer declined by student', message: `${offer.companyName} offer for ${offer.position} was ${dto.status.toLocaleLowerCase()}${offer.declineReason ? `: ${offer.declineReason}` : ''}.`, actionUrl: '/placement/offers', entityType: 'placement-offer', entityId: String(offer._id), idempotencyKeyPrefix: `placement-offer:${offer._id}:student-response:${dto.status}` });
     return this.serialize(offer.toObject());
   }
 

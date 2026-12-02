@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Model } from 'mongoose';
@@ -11,6 +17,41 @@ import { User, UserDocument } from '../users/schemas/user.schema.js';
 import { UpdateStudentProfileDto } from './dto/update-student-profile.dto.js';
 import { UpdateStudentPreferencesDto } from './dto/update-student-preferences.dto.js';
 import { resolvePreferences } from './student-preferences.js';
+import { StorageService } from '../storage/storage.service.js';
+
+const MAX_PROFILE_PICTURE_BYTES = 5 * 1024 * 1024;
+const PROFILE_PICTURE_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+function validateProfilePicture(file: any) {
+  if (!file?.buffer?.length) {
+    throw new BadRequestException('Choose a JPG, PNG, or WebP image.');
+  }
+  if (file.size > MAX_PROFILE_PICTURE_BYTES) {
+    throw new BadRequestException('Profile pictures must be 5 MB or smaller.');
+  }
+
+  const extension = file.originalname?.slice(file.originalname.lastIndexOf('.')).toLowerCase();
+  const expectedMimeType = PROFILE_PICTURE_TYPES[extension];
+  if (!expectedMimeType || file.mimetype !== expectedMimeType) {
+    throw new BadRequestException('Use a JPG, PNG, or WebP image with a matching file extension.');
+  }
+
+  const bytes: Buffer = file.buffer;
+  const signatureMatches = expectedMimeType === 'image/jpeg'
+    ? bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    : expectedMimeType === 'image/png'
+      ? bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      : bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+
+  if (!signatureMatches) {
+    throw new BadRequestException('The uploaded file contents do not match its image type.');
+  }
+}
 
 @Injectable()
 export class StudentsService {
@@ -19,6 +60,7 @@ export class StudentsService {
     private readonly profileModel: Model<StudentProfileDocument>,
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    private readonly storage: StorageService,
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
@@ -63,6 +105,59 @@ export class StudentsService {
       { new: true, upsert: true },
     );
     return profile;
+  }
+
+  async saveProfilePicture(userId: string, file: any): Promise<StudentProfileDocument> {
+    validateProfilePicture(file);
+    if (!this.storage.isPersistentStorageConfigured) {
+      throw new ServiceUnavailableException(
+        'Profile pictures must be stored in Cloudinary. Configure CLOUDINARY_URL before uploading.',
+      );
+    }
+
+    const existingProfile = await this.getProfileByUserId(userId);
+    const saved = await this.storage.saveFile(`profile-pictures/${userId}`, file);
+    try {
+      const profile = await this.profileModel.findOneAndUpdate(
+        { userId },
+        { $set: { profilePictureKey: saved.key, profilePictureMimeType: saved.mimeType } },
+        { new: true, upsert: true },
+      ).exec();
+      if (!profile) throw new NotFoundException('Student profile not found.');
+      if (existingProfile.profilePictureKey) {
+        await this.storage.deleteFile(existingProfile.profilePictureKey);
+      }
+      return profile;
+    } catch (error) {
+      await this.storage.deleteFile(saved.key);
+      throw error;
+    }
+  }
+
+  async getProfilePicture(userId: string): Promise<{ buffer: Buffer; mimeType: string }> {
+    const profile = await this.getProfileByUserId(userId);
+    if (!profile.profilePictureKey || !profile.profilePictureMimeType) {
+      throw new NotFoundException('No profile picture has been uploaded.');
+    }
+    return {
+      buffer: await this.storage.getFileBuffer(profile.profilePictureKey),
+      mimeType: profile.profilePictureMimeType,
+    };
+  }
+
+  async removeProfilePicture(userId: string): Promise<StudentProfileDocument> {
+    const profile = await this.getProfileByUserId(userId);
+    const previousKey = profile.profilePictureKey;
+    if (!previousKey) return profile;
+
+    const updated = await this.profileModel.findOneAndUpdate(
+      { userId },
+      { $unset: { profilePictureKey: 1, profilePictureMimeType: 1 } },
+      { new: true },
+    ).exec();
+    if (!updated) throw new NotFoundException('Student profile not found.');
+    await this.storage.deleteFile(previousKey);
+    return updated;
   }
 
   /** Account details (read-only, institution-managed) plus the student's own preferences. */

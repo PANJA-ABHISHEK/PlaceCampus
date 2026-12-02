@@ -6,6 +6,7 @@ import { CircleAlert, RotateCcw, Search, Users, X } from "lucide-react";
 import type { FacultyAssignmentPurpose } from "@placecampus/shared-types";
 import { useFacultyStudents } from "@/features/faculty/hooks/use-faculty-portal";
 import { ReadinessBar, StudentCell, facultyCard } from "@/features/faculty/components/faculty-ui";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -27,12 +28,7 @@ export default function FacultyStudentsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F44]">My Assigned Students</h2>
-          <p className="mt-1 text-sm text-[#64748B]">Students you mentor, review or interview. Only your assigned students are listed.</p>
-        </div>
-        <label className="relative block sm:w-72">
+      <FacultyPageHeader title="My Assigned Students" description="Students you mentor, review or interview. Only your assigned students are listed." action={<label className="relative block w-full sm:w-72">
           <span className="sr-only">Search students</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" aria-hidden="true" />
           <input
@@ -42,8 +38,7 @@ export default function FacultyStudentsPage() {
             placeholder="Search name or registration no."
             className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#FF6B1A]/50 focus:ring-2 focus:ring-[#FF6B1A]/15"
           />
-        </label>
-      </div>
+        </label>} />
 
       <section className={cn(facultyCard, "overflow-hidden")}>
         {isLoading ? (

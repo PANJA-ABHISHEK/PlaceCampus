@@ -6,6 +6,7 @@ import * as path from 'path';
 import { createRequire } from 'module';
 import { PDFParse } from 'pdf-parse';
 import Tesseract from 'tesseract.js';
+import { extractDocxText } from '../../resume-analyzer/parsing/docx-text.js';
 
 /**
  * Master Plan §12 step 2: "Extract text: PDF text layer, else render + OCR".
@@ -17,7 +18,7 @@ import Tesseract from 'tesseract.js';
  *   render error) the extraction is PARTIAL and the pipeline continues; the
  *   reviewer still sees the document.
  */
-export type ExtractionMethod = 'PDF_TEXT' | 'OCR' | 'MIXED' | 'NONE';
+export type ExtractionMethod = 'PDF_TEXT' | 'DOCX' | 'OCR' | 'MIXED' | 'NONE';
 export type ExtractionStatus = 'COMPLETED' | 'PARTIAL' | 'FAILED';
 
 export interface PageExtraction {
@@ -146,6 +147,12 @@ export class DocumentExtractorService implements OnModuleDestroy {
     try {
       if (mimeType === 'application/pdf') return await this.extractFromPdf(buffer, fileSha256, startedAt);
       if (mimeType.startsWith('image/')) return await this.extractFromImage(buffer, fileSha256, startedAt);
+      if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+        const { text, pageCount } = extractDocxText(buffer);
+        const page = { page: 1, source: 'TEXT_LAYER' as const, chars: text.length, text };
+        const result = this.finish(startedAt, fileSha256, text ? [page] : [], {});
+        return { ...result, method: 'DOCX' as const, pageCount: pageCount ?? result.pageCount };
+      }
       return this.finish(startedAt, fileSha256, [], {
         status: 'FAILED',
         error: `Unsupported file type for extraction: ${mimeType}`,
