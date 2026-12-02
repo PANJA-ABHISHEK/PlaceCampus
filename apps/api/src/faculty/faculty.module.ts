@@ -32,6 +32,7 @@ import { FacultyPortalService } from './faculty-portal.service.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AssignmentsModule } from '../assignments/assignments.module.js';
 import { AuditModule } from '../audit/audit.module.js';
+import { VerificationModule } from '../verification/verification.module.js';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { AuditModule } from '../audit/audit.module.js';
     // Also provides the User, StudentProfile and FacultyAssignment models.
     AssignmentsModule,
     AuditModule,
+    VerificationModule,
   ],
   controllers: [FacultyPortalController, FacultyController, ReviewCoordinatorController],
   providers: [FacultyService, FacultyPortalService],

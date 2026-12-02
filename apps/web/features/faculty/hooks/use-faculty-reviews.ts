@@ -45,6 +45,8 @@ export function useFacultyReview(id: string) {
     queryFn: () =>
       apiClient.get<ReviewDetailResponse>(`/faculty/reviews/${id}`),
     enabled: !!id,
+    refetchInterval: (query) =>
+      query.state.data?.evidence.status === "PROCESSING" ? 3000 : false,
   });
 }
 

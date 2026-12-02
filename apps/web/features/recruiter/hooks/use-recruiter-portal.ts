@@ -117,6 +117,7 @@ export function useRecruiterDashboardStats() {
   return useQuery({
     queryKey: ['recruiter', 'dashboard', 'stats'],
     queryFn: () => apiClient.get<RecruiterDashboardStats>('/recruiter/dashboard/stats'),
+    refetchInterval: 30_000,
   });
 }
 
@@ -133,6 +134,7 @@ export function useRecruiterDashboardSummary() {
   return useQuery({
     queryKey: ['recruiter', 'dashboard', 'summary'],
     queryFn: () => apiClient.get<RecruiterDashboardDrive[]>('/recruiter/dashboard/summary'),
+    refetchInterval: 30_000,
   });
 }
 
@@ -209,6 +211,7 @@ export function useRecruiterInterviews() {
   return useQuery({
     queryKey: recruiterInterviewKey,
     queryFn: () => apiClient.get<RecruiterInterview[]>('/recruiter/interviews'),
+    refetchInterval: 30_000,
   });
 }
 
@@ -265,6 +268,7 @@ export function useRecruiterDashboardPipeline() {
   return useQuery({
     queryKey: ['recruiter', 'dashboard', 'pipeline'],
     queryFn: () => apiClient.get<RecruiterPipeline>('/recruiter/dashboard/pipeline'),
+    refetchInterval: 30_000,
   });
 }
 
@@ -281,6 +285,7 @@ export function useRecruiterActivities(limit = 6) {
   return useQuery({
     queryKey: ['recruiter', 'dashboard', 'activities', limit],
     queryFn: () => apiClient.get<RecruiterActivity[]>('/recruiter/dashboard/activities', { params: { limit: String(limit) } }),
+    refetchInterval: 30_000,
   });
 }
 

@@ -144,6 +144,12 @@ export class MockInterview {
   @Prop()
   rescheduledAt?: string;
 
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   createdAt: string;
   updatedAt: string;
 }

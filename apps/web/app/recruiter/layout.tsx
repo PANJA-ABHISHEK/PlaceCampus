@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserRole } from "@placecampus/shared-types";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
-import { useRecruiterDashboardStats } from "@/features/recruiter/hooks/use-recruiter-portal";
 
 const navigation = [
   { name: "Dashboard", href: "/recruiter/dashboard", icon: LayoutDashboard },
@@ -51,7 +50,6 @@ export default function RecruiterLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isCollapsed, setIsCollapsed] = React.useState(false);
   const pathname = usePathname();
-  const demoStatus = useRecruiterDashboardStats();
 
   React.useEffect(() => {
     if (!loading && !authenticated) {
@@ -199,7 +197,6 @@ export default function RecruiterLayout({
           </div>
         </header>
         <div className="flex-1 p-4 sm:p-6 lg:p-8">
-          {demoStatus.data?.demoMode && <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">DEMO ENVIRONMENT — Displaying fictional placement and student records for demonstration purposes.</div>}
           {children}
         </div>
       </main>

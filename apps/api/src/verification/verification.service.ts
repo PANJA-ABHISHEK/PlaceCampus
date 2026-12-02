@@ -1,16 +1,100 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { InjectQueue } from '@nestjs/bull';
 import { Model } from 'mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Queue } from 'bull';
+import { EvidenceStatus } from '@placecampus/shared-types';
 import { VerificationRecord } from './schemas/verification-record.schema.js';
 import { EvidenceService } from '../evidence/evidence.service.js';
+import { Evidence } from '../evidence/schemas/evidence.schema.js';
+import { VERIFICATION_ENQUEUE_TIMEOUT_MS } from '../evidence/evidence.service.js';
+
+const VERIFICATION_JOB = 'verify-evidence';
 
 @Injectable()
 export class VerificationService {
   constructor(
     @InjectModel(VerificationRecord.name)
     private recordModel: Model<VerificationRecord>,
+    @InjectModel(Evidence.name)
+    private evidenceModel: Model<Evidence>,
     private evidenceService: EvidenceService,
+    @InjectQueue('verification') private verificationQueue: Queue,
+    private eventEmitter: EventEmitter2,
   ) {}
+
+  /**
+   * Repair evidence that reached the faculty queue before its automated
+   * verification record was saved (for example, while Redis was unavailable).
+   * The status transition is atomic so opening the same review twice does not
+   * enqueue duplicate runs.
+   */
+  async startMissingVerification(evidenceId: string, studentId: string) {
+    const existing = await this.recordModel.exists({ evidenceId, studentId });
+    if (existing) return false;
+
+    const evidence = await this.evidenceModel
+      .findOneAndUpdate(
+        {
+          _id: evidenceId,
+          studentId,
+          status: {
+            $in: [
+              EvidenceStatus.NEEDS_REVIEW,
+              EvidenceStatus.RESUBMISSION_REQUESTED,
+              EvidenceStatus.UNVERIFIED,
+            ],
+          },
+          'document.key': { $exists: true, $ne: '' },
+        },
+        {
+          $set: { status: EvidenceStatus.PROCESSING },
+          $unset: { rejectionReason: 1 },
+        },
+        { new: true },
+      )
+      .lean()
+      .exec();
+
+    const documentKey = evidence?.document?.key;
+    if (!evidence || !documentKey) return false;
+
+    const job = { evidenceId: String(evidence._id), studentId, documentKey };
+    let enqueueTimer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        this.verificationQueue.add(VERIFICATION_JOB, job, {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+          removeOnComplete: true,
+        }),
+        new Promise((_, reject) => {
+          enqueueTimer = setTimeout(
+            () => reject(new Error('Verification queue unavailable')),
+            VERIFICATION_ENQUEUE_TIMEOUT_MS,
+          );
+        }),
+      ]);
+    } catch {
+      const fallbackStarted = this.eventEmitter.emit(
+        'evidence.verification.fallback',
+        job,
+      );
+      if (!fallbackStarted) {
+        await this.evidenceService.updateVerificationResult(
+          evidenceId,
+          studentId,
+          EvidenceStatus.NEEDS_REVIEW,
+          'Automated verification could not be restarted. Manual faculty review is required.',
+        );
+      }
+    } finally {
+      clearTimeout(enqueueTimer);
+    }
+
+    return true;
+  }
 
   async getLatestRecord(evidenceId: string, studentId: string) {
     // 1. Verify ownership first

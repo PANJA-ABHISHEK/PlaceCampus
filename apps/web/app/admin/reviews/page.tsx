@@ -3,7 +3,7 @@
 import * as React from "react";
 import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2, ChevronDown, ClipboardCheck, Clock3, Loader2, RefreshCw, Search, UserRoundCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Clock3, Loader2, RefreshCw, Search, UserRoundCheck } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { useFacultyOptions } from "@/features/admin-assignments/hooks/use-assignments";
@@ -59,8 +59,8 @@ export default function ReviewCoordinatorPage() {
   const [typeFilter, setTypeFilter] = React.useState("");
   const [assignItem, setAssignItem] = React.useState<QueueItem | null>(null);
   const qc = useQueryClient();
-  const coordinator = useQuery({ queryKey: ["admin", "reviews", "coordinator"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "coordinator" } }) });
-  const overdue = useQuery({ queryKey: ["admin", "reviews", "overdue"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "overdue" } }) });
+  const coordinator = useQuery({ queryKey: ["admin", "reviews", "coordinator"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "coordinator" } }), refetchInterval: 30_000 });
+  const overdue = useQuery({ queryKey: ["admin", "reviews", "overdue"], queryFn: () => apiClient.get<QueueItem[]>("/admin/reviews", { params: { filter: "overdue" } }), refetchInterval: 30_000 });
   const activeQuery = filter === "coordinator" ? coordinator : overdue;
   const items = activeQuery.data ?? [];
   const availableDepartments = Array.from(new Set(items.map((item) => item.student?.department).filter((d): d is string => !!d))).sort();
@@ -84,14 +84,22 @@ export default function ReviewCoordinatorPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FF6B1A]">Admin / Review Queue</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#142B4D] sm:text-3xl">Review Queue</h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Review evidence that needs coordinator attention and assign it to an available reviewer.</p>
+      <header className="flex min-h-[168px] flex-col justify-between gap-5 rounded-2xl border border-[#E3E8EF] border-l-[3px] border-l-[#F36B21] bg-white px-5 py-5 shadow-sm sm:flex-row sm:items-center sm:px-7 sm:py-6">
+        <div className="min-w-0">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.17em]">
+            <span className="text-slate-500">Admin</span><ChevronRight className="h-3.5 w-3.5 text-[#F36B21]" aria-hidden="true" /><span className="text-[#F36B21]">Review Queue</span>
+          </nav>
+          <div className="mt-4 flex min-w-0 items-center gap-4 sm:gap-5">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#183153] ring-1 ring-orange-100 sm:h-14 sm:w-14"><ClipboardCheck className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" /></span>
+            <span className="hidden h-12 w-px shrink-0 bg-slate-200 sm:block" aria-hidden="true" />
+            <span className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-[#183153] sm:text-3xl lg:text-[2rem]">Review Queue</h1>
+              <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 sm:text-[15px]">Review evidence that needs coordinator attention and assign it to an available reviewer.</p>
+            </span>
+          </div>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={coordinator.isFetching || overdue.isFetching} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#FF6B1A]/50 bg-white px-3.5 text-sm font-semibold text-[#C54C0B] transition hover:bg-orange-50/50 disabled:opacity-60 sm:self-auto">
-          <RefreshCw className={cn("h-4 w-4", (coordinator.isFetching || overdue.isFetching) && "animate-spin")} aria-hidden="true" /> Refresh
+        <button type="button" onClick={() => void refresh()} disabled={coordinator.isFetching || overdue.isFetching} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-[#F36B21]/60 bg-white px-5 text-sm font-semibold text-[#B8490B] transition-colors hover:border-[#F36B21] hover:bg-orange-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/30 disabled:cursor-not-allowed disabled:opacity-60 sm:self-center">
+          <RefreshCw className={cn("h-4 w-4 text-[#F36B21]", (coordinator.isFetching || overdue.isFetching) && "animate-spin")} aria-hidden="true" /> Refresh
         </button>
       </header>
 

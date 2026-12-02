@@ -43,7 +43,7 @@ import {
   type ReviewDetailResponse,
 } from "@/features/faculty/hooks/use-faculty-reviews";
 import { getStatusConfig, getTypeLabel } from "@/features/evidence/components/evidence-card";
-import { ExtractionPanel } from "@/features/evidence/components/extraction-panel";
+import { ExtractionPanel, extractionMethodLabel } from "@/features/evidence/components/extraction-panel";
 import { AiAnalysisPanel } from "@/features/evidence/components/ai-analysis-panel";
 import { ReviewLock } from "@/features/faculty/components/review-lock";
 import { EscalateReview } from "@/features/faculty/components/escalate-review";
@@ -428,7 +428,13 @@ export default function ReviewDetailPage() {
                   })}
                 </ul>
               ) : (
-                <EmptyBlock icon={FileQuestion} title="No engine findings" text="Automated verification has not produced a record for this evidence." />
+                <EmptyBlock
+                  icon={FileQuestion}
+                  title={evidence.status === EvidenceStatus.PROCESSING ? "Verification in progress" : "No engine findings"}
+                  text={evidence.status === EvidenceStatus.PROCESSING
+                    ? "The document is being scanned and checked. This page will update when the findings are ready."
+                    : "Automated verification has not produced a record for this evidence."}
+                />
               )}
             </section>
 
@@ -440,7 +446,15 @@ export default function ReviewDetailPage() {
                 ) : verificationRecord?.aiResult ? (
                   <LegacyAiResult result={verificationRecord.aiResult} />
                 ) : (
-                  <EmptyBlock icon={FileQuestion} title="No AI record found" text="This evidence bypassed or failed AI analysis entirely." />
+                  <EmptyBlock
+                    icon={FileQuestion}
+                    title={evidence.status === EvidenceStatus.PROCESSING ? "Analysis in progress" : "No AI record found"}
+                    text={evidence.status === EvidenceStatus.PROCESSING
+                      ? "Automated checks are still running. Findings will appear here when they finish."
+                      : !evidence.document
+                        ? "AI analysis needs a supporting document. Ask the student to attach the certificate or evidence file."
+                        : "AI analysis is unavailable for this submission. Review the document and automated checks manually."}
+                  />
                 )}
               </div>
             </section>
@@ -459,7 +473,7 @@ export default function ReviewDetailPage() {
 
         {/* Side column */}
         <aside className="min-w-0 space-y-5 lg:sticky lg:top-24">
-          <AiValidationCard data={data} onOpen={() => setTab("ai")} />
+          <AutomatedVerificationCard data={data} processing={evidence.status === EvidenceStatus.PROCESSING} onOpen={() => setTab("ai")} />
 
           {(evidence.status === EvidenceStatus.UNVERIFIED || evidence.status === EvidenceStatus.PROCESSING) && (
             <div className="rounded-[18px] border border-blue-200 bg-blue-50 p-5 text-blue-950">
@@ -598,54 +612,64 @@ function EmptyBlock({ icon: Icon, title, text }: { icon: React.ElementType; titl
   );
 }
 
-function AiValidationCard({ data, onOpen }: { data: ReviewDetailResponse; onOpen: () => void }) {
-  const analysis = data.aiAnalysis;
+function AutomatedVerificationCard({ data, processing, onOpen }: { data: ReviewDetailResponse; processing: boolean; onOpen: () => void }) {
   const record = data.verificationRecord;
-  // Engine warnings plus the AI's own consistency flags.
-  const warnings = (record?.reasons?.filter(isWarningReason).length ?? 0) + (analysis?.result?.consistencyFlags?.length ?? 0);
-  const confidence: number | undefined =
-    typeof analysis?.result?.documentTypeConfidence === "number"
-      ? analysis.result.documentTypeConfidence
-      : typeof record?.aiResult?.confidence === "number"
-        ? record.aiResult.confidence
-        : undefined;
-  const hasAi = Boolean(analysis || record?.aiResult);
-  const label = !hasAi ? "No AI record" : analysis?.status ? humanise(analysis.status) : "Recorded";
+  const analysis = data.aiAnalysis;
+  const hasDocument = Boolean(data.evidence.document?.id || data.evidence.document?.url);
+  const decision = record?.finalDecision;
+  const label = processing ? "Processing" : decision ? humanise(decision) : "No result";
+  const tone = processing
+    ? "bg-blue-50 text-blue-700"
+    : decision === EvidenceStatus.NEEDS_REVIEW
+      ? "bg-amber-50 text-amber-800"
+      : decision === EvidenceStatus.VERIFIED
+        ? "bg-emerald-50 text-emerald-700"
+        : "bg-slate-100 text-slate-600";
+  const reasons = record?.reasons ?? [];
 
   return (
-    <section aria-labelledby="ai-validation-title" className={cn(card, "p-5")}>
+    <section aria-labelledby="automated-verification-title" className={cn(card, "p-5")}>
       <CardTitle
-        id="ai-validation-title"
+        id="automated-verification-title"
         icon={Sparkles}
-        title="AI Validation"
-        action={<span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", hasAi ? "bg-blue-50 text-blue-700" : "bg-[#FFF1E8] text-[#C24E00]")}>{label}</span>}
+        title="Automated Verification"
+        action={<span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", tone)}>{label}</span>}
       />
-      {hasAi ? (
+      {processing ? (
+        <p className="mt-3 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
+          The document is being scanned and checked. This panel refreshes when the findings are ready.
+        </p>
+      ) : record ? (
         <div className="mt-4 space-y-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Document confidence</p>
-              <p className={cn("text-lg font-bold tabular-nums", confidence == null ? "text-slate-400" : confidence < 0.7 ? "text-rose-600" : "text-emerald-600")}>
-                {confidence == null ? "—" : `${Math.round(confidence * 100)}%`}
-              </p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Warnings &amp; flags</p>
-              <p className={cn("text-lg font-bold tabular-nums", warnings ? "text-orange-600" : "text-emerald-600")}>{warnings}</p>
-            </div>
-          </div>
+          <p className="text-sm text-slate-600">
+            {data.extraction
+              ? `${extractionMethodLabel(data.extraction.method)} · ${data.extraction.wordCount.toLocaleString()} words read`
+              : "Document extraction finished."}
+            {analysis && ` · AI ${humanise(analysis.status)}`}
+          </p>
+          {reasons.length > 0 ? (
+            <ul className="space-y-2">
+              {reasons.slice(0, 2).map((reason, index) => (
+                <li key={index} className="flex items-start gap-2 rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />
+                  <span>{reason}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600">Automated checks completed with no additional findings.</p>
+          )}
           <button type="button" onClick={onOpen} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-sm font-semibold text-[#10264A] transition-colors hover:border-[#FFC9A3] hover:bg-[#FFF6F0]">
-            View full analysis<ChevronRight className="h-4 w-4" aria-hidden="true" />
+            View full findings and analysis<ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ) : (
         <div className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
           <FileSearch className="h-9 w-9 text-slate-500" aria-hidden="true" />
-          <p className="text-sm font-bold text-[#10264A]">No AI Record Found</p>
-          <p className="text-xs text-slate-500">This evidence bypassed or failed AI analysis entirely.</p>
-          {record?.reasons?.length ? (
-            <button type="button" onClick={onOpen} className="mt-1 text-xs font-semibold text-[#FF6500] hover:underline">View engine findings</button>
-          ) : null}
+          <p className="text-sm font-bold text-[#10264A]">{hasDocument ? "No automated result yet" : "No supporting document"}</p>
+          <p className="text-xs text-slate-500">{hasDocument
+            ? "Automated findings will appear here when available. Faculty review remains the final decision."
+            : "Attach a certificate or evidence file to run OCR and automated checks. Faculty review remains the final decision."}</p>
         </div>
       )}
     </section>
