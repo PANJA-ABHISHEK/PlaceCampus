@@ -21,6 +21,7 @@ import {
   X,
   BrainCircuit,
   ScanText,
+  ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserRole } from "@placecampus/shared-types";
@@ -41,6 +42,7 @@ const navigation = [
   { name: "Placement Drives", href: "/student/drives", icon: Briefcase },
   { name: "Applications", href: "/student/applications", icon: Send },
   { name: "Preparation", href: "/student/preparation", icon: BookOpen },
+  { name: "Assignments", href: "/student/assignments", icon: ClipboardCheck },
   { name: "Settings", href: "/student/settings", icon: Settings },
 ];
 

@@ -3,6 +3,7 @@ import type {
   FacultyDashboard,
   FacultyStudentDetail,
   FacultyStudentSummary,
+  StudentLearningAssignment,
 } from "@placecampus/shared-types";
 import { apiClient } from "@/lib/api-client";
 import { FACULTY_KEYS } from "./use-faculty-reviews";
@@ -37,6 +38,24 @@ export function useFacultyStudent(id: string) {
     queryFn: () => apiClient.get<FacultyStudentDetail>(`/faculty/students/${id}`),
     enabled: !!id,
     retry: false,
+  });
+}
+
+export function useAddPreparationFeedback(studentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { planId: string; type: "FEEDBACK" | "RECOMMENDATION"; message: string }) =>
+      apiClient.post(`/faculty/students/${studentId}/preparation-plans/${input.planId}/feedback`, { type: input.type, message: input.message }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PORTAL_KEYS.student(studentId) }),
+  });
+}
+
+export function useCreateStudentAssignment(studentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { title: string; instructions: string; dueDate?: string }) =>
+      apiClient.post<StudentLearningAssignment>(`/faculty/students/${studentId}/assignments`, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PORTAL_KEYS.student(studentId) }),
   });
 }
 

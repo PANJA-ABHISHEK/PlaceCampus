@@ -52,3 +52,21 @@ export class RecruiterAccessLogController {
     });
   }
 }
+
+/** Placement Officer activity, limited to actions made by Placement Officers. */
+@Controller('placement/activity-logs')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.PLACEMENT_OFFICER)
+export class PlacementActivityLogController {
+  constructor(private readonly auditService: AuditService) {}
+
+  @Get()
+  list(@Query() query: { page?: string; limit?: string; action?: string; search?: string }) {
+    return this.auditService.placementActivity({
+      page: Number(query.page) || 1,
+      limit: Number(query.limit) || 25,
+      action: query.action,
+      search: query.search,
+    });
+  }
+}

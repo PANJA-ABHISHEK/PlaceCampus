@@ -134,8 +134,8 @@ export default function AdminDashboardPage() {
             <QuickAction href="/admin/imports" icon={FileSpreadsheet} title="Import Students" detail="Upload institutional records" />
             <QuickAction href="/admin/assignments" icon={UserRoundCheck} title="Assign Faculty" detail="Manage mentor coverage" />
             <QuickAction href="/admin/reviews" icon={ClipboardCheck} title="Review Evidence" detail="Open coordinator queue" />
-            <QuickAction icon={BriefcaseBusiness} title="Manage Placement Drives" detail="No admin drive-management page" disabled />
-            <QuickAction icon={Users} title="Manage Users" detail="No admin user-management page" disabled />
+            <QuickAction href="/admin/analytics" icon={BriefcaseBusiness} title="Review Drive Performance" detail="Published drives and placement outcomes" />
+            <QuickAction href="/admin/users" icon={Users} title="Manage Users" detail="Review roles and account status" />
             <QuickAction href="/admin/logs" icon={ShieldCheck} title="View Audit Logs" detail="Review recorded activity" />
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { Application, ReviewApplicationDto } from "@placecampus/shared-types";
 
@@ -13,7 +13,7 @@ export function useApplyToDrive() {
         `/drives/${driveId}/applications`,
       );
     },
-    onSuccess: (_, driveId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-applications"] });
       // Invalidate the specific drive match/eligibility checks if they cache application status (or fetch separately)
     },
@@ -65,6 +65,25 @@ export function useDriveApplications(driveId: string) {
     },
     enabled: !!driveId,
   });
+}
+
+/** Applications across the placement officer's drives for dashboard totals. */
+export function usePlacementApplicationsSummary(driveIds: string[]) {
+  const queries = useQueries({
+    queries: driveIds.map((driveId) => ({
+      queryKey: ["placement-applications", driveId],
+      queryFn: () => apiClient.get<Application[]>(`/placement/drives/${driveId}/applications`),
+      staleTime: 15_000,
+      refetchInterval: 30_000,
+    })),
+  });
+
+  return {
+    applications: queries.flatMap((query) => query.data ?? []),
+    isLoading: driveIds.length > 0 && queries.some((query) => query.isLoading),
+    isError: queries.some((query) => query.isError),
+    refetch: () => Promise.all(queries.map((query) => query.refetch())),
+  };
 }
 
 export function usePlacementApplication(id: string) {

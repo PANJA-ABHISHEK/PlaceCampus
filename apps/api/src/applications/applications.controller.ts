@@ -14,6 +14,7 @@ import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '@placecampus/shared-types';
 import { ReviewApplicationDto } from './dto/review-application.dto.js';
+import { BulkShortlistApplicationsDto } from './dto/bulk-shortlist.dto.js';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -47,6 +48,12 @@ export class ApplicationsController {
   }
 
   // --- Placement Officer Endpoints ---
+
+  @Post('placement/applications/bulk-shortlist')
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  bulkShortlist(@Body() dto: BulkShortlistApplicationsDto, @Request() req: any) {
+    return this.applicationsService.bulkShortlist(dto.applicationIds, dto.reviewerComment, req.user.id);
+  }
 
   @Get('placement/drives/:driveId/applications')
   @Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)

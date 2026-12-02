@@ -8,7 +8,7 @@ import { AnalyticsService } from './analytics.service.js';
 
 @Controller('analytics')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
+@Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 

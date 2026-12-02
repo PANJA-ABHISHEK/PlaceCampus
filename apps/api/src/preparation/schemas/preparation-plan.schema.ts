@@ -68,6 +68,26 @@ export class PreparationItem {
 
 export const PreparationItemSchema = SchemaFactory.createForClass(PreparationItem);
 
+@Schema({ _id: true })
+export class PreparationPlanFeedback {
+  @Prop({ type: String, required: true })
+  facultyUserId: string;
+
+  @Prop({ type: String, required: true })
+  facultyName: string;
+
+  @Prop({ type: String, required: true, enum: ['FEEDBACK', 'RECOMMENDATION'] })
+  type: 'FEEDBACK' | 'RECOMMENDATION';
+
+  @Prop({ type: String, required: true, maxlength: 2000 })
+  message: string;
+
+  @Prop({ type: Date, default: () => new Date() })
+  createdAt: Date;
+}
+
+export const PreparationPlanFeedbackSchema = SchemaFactory.createForClass(PreparationPlanFeedback);
+
 @Schema({ timestamps: true })
 export class PreparationPlan {
   @Prop({ required: true, type: String })
@@ -100,6 +120,9 @@ export class PreparationPlan {
 
   @Prop({ type: String, index: true })
   demoDatasetId?: string;
+
+  @Prop({ type: [PreparationPlanFeedbackSchema], default: [] })
+  facultyFeedback: PreparationPlanFeedback[];
 }
 
 export const PreparationPlanSchema = SchemaFactory.createForClass(PreparationPlan);

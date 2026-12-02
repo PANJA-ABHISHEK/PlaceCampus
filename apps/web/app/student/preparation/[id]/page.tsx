@@ -164,6 +164,20 @@ export default function StudentPreparationDetailPage() {
         </div>
       </section>
 
+      {(plan.facultyFeedback ?? []).length > 0 && (
+        <section className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+          <h2 className="text-lg font-bold text-[#0B1F44]">Faculty feedback and recommendations</h2>
+          <div className="space-y-2">
+            {plan.facultyFeedback!.map((note, index) => (
+              <article key={note.id ?? `${note.createdAt}-${index}`} className="rounded-xl bg-white p-4 ring-1 ring-blue-100">
+                <div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-bold text-[#0B1F44]">{note.type === "RECOMMENDATION" ? "Recommendation" : "Feedback"} · {note.facultyName}</p><time className="text-xs text-[#64748B]">{format(new Date(note.createdAt), "d MMM yyyy")}</time></div>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#334155]">{note.message}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {archived && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-700">
           <Info className="h-5 w-5 shrink-0" aria-hidden="true" />

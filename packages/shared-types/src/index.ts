@@ -1103,6 +1103,29 @@ export interface PreparationPlan {
   previousPlanId?: string;
   createdAt: string;
   updatedAt: string;
+  facultyFeedback?: PreparationPlanFeedback[];
+  drive?: { id: string; companyName: string; roleTitle: string };
+}
+
+export interface PreparationPlanFeedback {
+  id?: string;
+  facultyUserId: string;
+  facultyName: string;
+  type: 'FEEDBACK' | 'RECOMMENDATION';
+  message: string;
+  createdAt: string;
+}
+
+export interface StudentLearningAssignment {
+  id: string;
+  facultyUserId: string;
+  studentId: string;
+  title: string;
+  instructions: string;
+  dueDate?: string;
+  status: 'OPEN' | 'COMPLETED';
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**
@@ -1321,6 +1344,8 @@ export interface FacultyStudentDetail {
   skills: { name: string; level: number }[];
   evidence: { id: string; title: string; type: EvidenceType; status: EvidenceStatus; createdAt: string; reviewedByMe: boolean }[];
   interviews: { id: string; type: string; status: MockInterviewStatus; scheduledAt: string }[];
+  preparationPlans: PreparationPlan[];
+  learningAssignments: StudentLearningAssignment[];
 }
 
 /**

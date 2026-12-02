@@ -1,3 +1,4 @@
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
 import Link from 'next/link';
@@ -18,7 +19,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePlacementDrives } from '@/features/drives/hooks/use-drives';
-import { DriveStatus } from '@placecampus/shared-types';
+import { ApplicationStatus, DriveStatus } from '@placecampus/shared-types';
+import { usePlacementApplicationsSummary } from '@/features/applications/hooks/use-applications';
+import { usePlacementOverview } from '@/features/placement-operations/hooks';
 
 const dateLabel = (value?: string) => {
   if (!value) return 'Date not set';
@@ -36,6 +39,14 @@ const statusStyle: Record<string, string> = {
 export default function PlacementDashboardPage() {
   const { data: drives, isLoading, isError, refetch } = usePlacementDrives();
   const allDrives = drives ?? [];
+  const overviewQuery = usePlacementOverview();
+  const overview = overviewQuery.data;
+  const applicationsQuery = usePlacementApplicationsSummary(allDrives.map((drive) => drive.id));
+  const applicationTotalsError = isError || applicationsQuery.isError;
+  const applicationCount = applicationsQuery.applications.length;
+  const needsReviewCount = applicationsQuery.applications.filter(
+    (application) => application.status === ApplicationStatus.APPLIED || application.status === ApplicationStatus.UNDER_REVIEW,
+  ).length;
   const activeCount = allDrives.filter((drive) => drive.status === DriveStatus.PUBLISHED).length;
   const draftCount = allDrives.filter((drive) => drive.status === DriveStatus.DRAFT).length;
   const recentDrives = [...allDrives]
@@ -112,35 +123,41 @@ export default function PlacementDashboardPage() {
         </div>
       </section>
 
-      <section aria-label="Placement overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Placement overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard
           title="Active Drives"
-          value={isLoading ? null : isError ? '—' : activeCount}
+          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.activeDrives ?? activeCount}
           description="Currently published to students"
           icon={BriefcaseBusiness}
           tone="orange"
         />
         <MetricCard
           title="Draft Drives"
-          value={isLoading ? null : isError ? '—' : draftCount}
+          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.draftDrives ?? draftCount}
           description="Saved and ready to publish"
           icon={FileText}
           tone="slate"
         />
         <MetricCard
-          title="Eligible Students"
-          value="--"
-          description="Eligibility engine · Coming soon"
-          icon={Users}
-          tone="green"
-        />
-        <MetricCard
           title="Applications"
-          value="--"
-          description="Application reporting · Coming soon"
+          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.totalApplications ?? applicationCount}
+          description="Across all placement drives"
           icon={Send}
           tone="blue"
         />
+        <MetricCard
+          title="Needs Review"
+          value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.pendingReview ?? needsReviewCount}
+          description="Applied or under review"
+          icon={Users}
+          tone="green"
+        />
+        <MetricCard title="Eligible Students" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.eligibleStudents ?? 0} description="Eligible for one or more published drives" icon={Users} tone="green" />
+        <MetricCard title="Shortlisted" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.shortlistedStudents ?? 0} description="Unique students shortlisted" icon={Check} tone="blue" />
+        <MetricCard title="Interviews Scheduled" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.scheduledInterviews ?? 0} description="Scheduled placement interviews" icon={CalendarDays} tone="orange" />
+        <MetricCard title="Offers Released" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.offersReleased ?? 0} description="Persisted offer records" icon={Send} tone="slate" />
+        <MetricCard title="Students Selected" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : overview?.stats?.studentsSelected ?? 0} description="Accepted or joined offers" icon={GraduationCap} tone="green" />
+        <MetricCard title="Placement Percentage" value={overviewQuery.isLoading ? null : overviewQuery.isError ? 'Unavailable' : `${overview?.stats?.placementPercentage ?? 0}%`} description={overview?.stats?.cohortYear ? `Latest cohort (${overview.stats.cohortYear})` : 'No graduating cohort data'} icon={Users} tone="blue" />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.85fr)]">
@@ -246,9 +263,20 @@ export default function PlacementDashboardPage() {
         </Card>
       </section>
 
-      <p className="px-1 text-xs text-slate-400">
-        Drive counts and details reflect the latest data available from your account.
-      </p>
+      <section className="grid gap-5 xl:grid-cols-3">
+        <OperationalList title="Latest Applications" rows={overview?.recentApplications ?? []} isLoading={overviewQuery.isLoading} empty="No application records yet." label={(row: any) => `${row.student?.fullName || `Student ${String(row.studentId).slice(-6)}`} Â· ${String(row.status).replaceAll('_', ' ')}`} date={(row: any) => row.appliedAt ? dateLabel(row.appliedAt) : 'â€”'} href="/placement/applications" />
+        <OperationalList title="Upcoming Interviews" rows={overview?.upcomingInterviews ?? []} isLoading={overviewQuery.isLoading} empty="No upcoming scheduled interviews." label={(row: any) => `${row.student?.fullName || 'Student'} Â· ${row.drive?.companyName || 'Placement drive'}`} date={(row: any) => dateLabel(row.startsAt)} href="/placement/interviews" />
+        <OperationalList title="Recent Placement Activity" rows={overview?.recentActivity ?? []} isLoading={overviewQuery.isLoading} empty="No Placement Officer activity recorded." label={(row: any) => `${String(row.action).replaceAll('_', ' ')} Â· ${row.resourceType}`} date={(row: any) => row.createdAt ? dateLabel(row.createdAt) : 'â€”'} href="/placement/activity-logs" />
+      </section>
+
+      {applicationTotalsError ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {isError ? 'Placement drive data could not be loaded.' : 'Application totals could not be loaded.'}{' '}
+          <button type="button" onClick={() => { if (isError) void refetch(); if (applicationsQuery.isError) void applicationsQuery.refetch(); }} className="font-semibold underline underline-offset-2">Retry</button>
+        </p>
+      ) : (
+        <p className="px-1 text-xs text-slate-400">Drive and application totals reflect the latest data available from your account.</p>
+      )}
     </div>
   );
 }
@@ -329,4 +357,8 @@ function QuickAction({
       </span>
     </Link>
   );
+}
+
+function OperationalList({ title, rows, isLoading, empty, label, date, href }: { title: string; rows: any[]; isLoading: boolean; empty: string; label: (row: any) => string; date: (row: any) => string; href: string }) {
+  return <Card className="rounded-2xl border-[#e5e7eb] bg-white shadow-[0_2px_12px_rgba(23,43,77,0.045)]"><CardHeader className="flex-row items-center justify-between"><CardTitle className="text-base">{title}</CardTitle><Link href={href} className="text-xs font-semibold text-[#f15a24]">View all</Link></CardHeader><CardContent className="space-y-1">{isLoading ? <div className="h-20 animate-pulse rounded-xl bg-slate-100" /> : rows.length === 0 ? <p className="py-5 text-center text-sm text-slate-500">{empty}</p> : rows.slice(0, 5).map((row: any) => <div key={row.id ?? `${row.action}-${row.resourceId}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-50"><span className="min-w-0 truncate text-sm font-medium text-[#34445e]">{label(row)}</span><span className="shrink-0 text-xs text-slate-400">{date(row)}</span></div>)}</CardContent></Card>;
 }

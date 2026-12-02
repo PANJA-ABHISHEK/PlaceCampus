@@ -17,10 +17,12 @@ import { EligibilityService } from '../eligibility/eligibility.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { ReadinessService } from '../readiness/readiness.service.js';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AuditService } from '../audit/audit.service.js';
 import {
   ApplicationStatus,
   ReviewApplicationDto,
   DriveStatus,
+  UserRole,
 } from '@placecampus/shared-types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,6 +62,7 @@ export class ApplicationsService {
     private matchingService: MatchingService,
     private readinessService: ReadinessService,
     @Optional() private eventEmitter?: EventEmitter2,
+    @Optional() private audit?: AuditService,
   ) {}
 
   async applyToDrive(driveId: string, studentId: string) {
@@ -431,5 +434,21 @@ export class ApplicationsService {
     const saved = await app.save();
     this.eventEmitter?.emit('application.status-changed', { application: saved, previousStatus });
     return saved;
+  }
+
+  async bulkShortlist(applicationIds: string[], reviewerComment: string | undefined, reviewerId: string) {
+    const uniqueIds = [...new Set(applicationIds)];
+    if (!uniqueIds.length || uniqueIds.length > 100) throw new BadRequestException('Select between 1 and 100 applications');
+    const applications = await this.applicationModel.find({ _id: { $in: uniqueIds } }).exec();
+    if (applications.length !== uniqueIds.length) throw new NotFoundException('One or more applications could not be found');
+    const ineligible = applications.filter((application) => application.status !== ApplicationStatus.UNDER_REVIEW);
+    if (ineligible.length) throw new BadRequestException('Every selected application must be Under Review before shortlisting');
+    const updated = [];
+    for (const application of applications) {
+      const result = await this.reviewApplication(String(application._id), { status: ApplicationStatus.SHORTLISTED, reviewerComment }, reviewerId);
+      updated.push(result);
+      await this.audit?.logAction({ actorId: reviewerId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'APPLICATION_SHORTLISTED', resourceType: 'PlacementApplication', resourceId: String(result._id), driveId: String(result.driveId), applicationId: String(result._id), studentId: String(result.studentId), metadata: { bulk: true } });
+    }
+    return { updated: updated.length, applications: updated };
   }
 }

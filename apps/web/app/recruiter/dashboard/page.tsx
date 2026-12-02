@@ -28,8 +28,9 @@ import {
   useRecruiterDashboardSummary,
   useRecruiterDashboardStats,
   useRecruiterInterviews,
+  useRecruiterCandidateList,
 } from '@/features/recruiter/hooks/use-recruiter-portal';
-import type { RecruiterActivity, RecruiterInterview, RecruiterPipeline } from '@/features/recruiter/hooks/use-recruiter-portal';
+import type { RecruiterActivity, RecruiterCandidate, RecruiterInterview, RecruiterPipeline } from '@/features/recruiter/hooks/use-recruiter-portal';
 
 const chartColors = {
   Active: '#ff6b1a',
@@ -65,11 +66,26 @@ function statusClass(status: string) {
   return 'bg-rose-50 text-rose-700';
 }
 
+function candidateStatusClass(status: string) {
+  const classes: Record<string, string> = {
+    APPLIED: 'bg-sky-50 text-sky-700',
+    UNDER_REVIEW: 'bg-violet-50 text-violet-700',
+    SHORTLISTED: 'bg-orange-50 text-orange-700',
+    INTERVIEW_SCHEDULED: 'bg-blue-50 text-blue-700',
+    OFFER_RELEASED: 'bg-emerald-50 text-emerald-700',
+    SELECTED: 'bg-green-50 text-green-700',
+    REJECTED: 'bg-rose-50 text-rose-700',
+    WITHDRAWN: 'bg-slate-100 text-slate-600',
+  };
+  return classes[status] ?? 'bg-slate-100 text-slate-600';
+}
+
 export default function RecruiterDashboardPage() {
   const { user } = useAuth();
   const drivesQuery = useRecruiterDashboardSummary();
   const statsQuery = useRecruiterDashboardStats();
   const interviewsQuery = useRecruiterInterviews();
+  const candidatesQuery = useRecruiterCandidateList({ page: 1, limit: 5 });
   const grants = React.useMemo(() => drivesQuery.data ?? [], [drivesQuery.data]);
   const statusGrants = grants.filter((grant) => grant.statusCounts !== null);
   const pipelineQuery = useRecruiterDashboardPipeline();
@@ -192,6 +208,7 @@ export default function RecruiterDashboardPage() {
                     <p className="mt-0.5 truncate text-sm text-slate-600">{grant.drive.roleTitle}</p>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                       <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />Deadline: {dateLabel(grant.drive.applicationDeadline)}</span>
+                      {(grant.drive.package || grant.drive.location || grant.drive.workMode) && <span>{[grant.drive.package, grant.drive.location || grant.drive.workMode].filter(Boolean).join(' · ')}</span>}
                     </div>
                   </div>
                   <p className="mr-1 text-xs font-medium text-slate-500">{grant.candidateCount.toLocaleString()} applicants</p>
@@ -209,8 +226,72 @@ export default function RecruiterDashboardPage() {
           <RecentActivity items={activities} isLoading={activitiesQuery.isLoading} isError={activitiesQuery.isError} retry={() => void activitiesQuery.refetch()} />
         </div>
       </div>
+      <SharedCandidates
+        candidates={candidatesQuery.data?.candidates ?? []}
+        total={candidatesQuery.data?.total ?? 0}
+        loading={candidatesQuery.isLoading}
+        error={candidatesQuery.isError}
+        retry={() => void candidatesQuery.refetch()}
+      />
       <UpcomingInterviews items={upcomingInterviews} isLoading={interviewsQuery.isLoading} isError={interviewsQuery.isError} retry={() => void interviewsQuery.refetch()} />
     </div>
+  );
+}
+
+function SharedCandidates({ candidates, total, loading, error, retry }: {
+  candidates: RecruiterCandidate[];
+  total: number;
+  loading: boolean;
+  error: boolean;
+  retry: () => void;
+}) {
+  return (
+    <section className={panelClassName}>
+      <SectionHeader icon={UsersRound} title="Candidates shared with you" href="/recruiter/candidates" className="mb-4" />
+      {loading ? (
+        <div className="space-y-3" aria-label="Loading shared candidates">
+          {[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}
+        </div>
+      ) : error ? (
+        <div role="alert" className="rounded-xl border border-rose-100 bg-rose-50/60 p-5 text-center">
+          <p className="text-sm text-rose-800">Candidate information could not be loaded.</p>
+          <Button onClick={retry} variant="outline" className="mt-3 rounded-lg">Try again</Button>
+        </div>
+      ) : candidates.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-5 py-8 text-center">
+          <UsersRound className="mx-auto h-7 w-7 text-slate-300" aria-hidden="true" />
+          <p className="mt-2 font-semibold text-[#142b4d]">No candidates shared yet</p>
+          <p className="mt-1 text-sm text-slate-500">Candidates appear here after they apply to a drive assigned to you.</p>
+          <Link href="/recruiter/drives" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#e9570c] hover:underline">View assigned drives <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+      ) : (
+        <>
+          <p className="mb-2 text-xs text-slate-500">Showing {candidates.length} of {total.toLocaleString()} candidates from drives shared with your account.</p>
+          <div className="divide-y divide-slate-100">
+            {candidates.map((candidate) => {
+              const statusIsShared = candidate.releasedFields?.includes('applicationStatus') && candidate.applicationStatus;
+              const emailIsShared = candidate.releasedFields?.includes('studentEmail') && candidate.studentEmail;
+              return (
+                <article key={`${candidate.driveId}:${candidate.id}`} className="flex flex-col gap-3 py-3 first:pt-2 sm:flex-row sm:items-center">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-50 text-sm font-bold text-orange-700" aria-hidden="true">
+                    {(candidate.studentName?.trim() || 'C').slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-[#142b4d]">{candidate.studentName?.trim() || 'Candidate'}</p>
+                    <p className="truncate text-xs text-slate-500">{emailIsShared ? candidate.studentEmail : [candidate.companyName, candidate.roleTitle].filter(Boolean).join(' · ') || 'Drive applicant'}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {candidate.companyName && <span className="max-w-48 truncate rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{candidate.companyName}</span>}
+                    {statusIsShared && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${candidateStatusClass(candidate.applicationStatus!)}`}>{candidate.applicationStatus!.replaceAll('_', ' ').toLocaleLowerCase()}</span>}
+                    {candidate.driveId && <Link href={`/recruiter/drives/${candidate.driveId}/candidates/${candidate.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#e9570c] hover:underline">View profile <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
