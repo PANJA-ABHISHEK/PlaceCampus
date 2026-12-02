@@ -77,6 +77,13 @@ export class EvidenceController {
     return this.evidenceService.update(id, user.userId, updateEvidenceDto);
   }
 
+  @Post(':id/resubmit')
+  @Roles(UserRole.STUDENT)
+  @ApiOperation({ summary: 'Resubmit corrected evidence for OCR and faculty review' })
+  resubmit(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.evidenceService.resubmit(id, user.userId);
+  }
+
   @Delete(':id')
   @Roles(UserRole.STUDENT)
   @ApiOperation({ summary: 'Delete specific evidence' })
@@ -98,16 +105,13 @@ export class EvidenceController {
           '.jpg': 'image/jpeg',
           '.jpeg': 'image/jpeg',
           '.png': 'image/png',
-          '.doc': 'application/msword',
           '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          '.ppt': 'application/vnd.ms-powerpoint',
-          '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         };
         const extension = extname(file.originalname).toLowerCase();
         if (allowedTypes[extension] !== file.mimetype) {
           return cb(
             new BadRequestException(
-              'Invalid file type. Upload PDF, JPG, PNG, DOC, DOCX, PPT, or PPTX files.',
+              'Invalid file type. Upload PDF, JPG, PNG, or DOCX files.',
             ),
             false,
           );

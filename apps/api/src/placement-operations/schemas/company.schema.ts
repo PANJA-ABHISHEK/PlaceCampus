@@ -5,6 +5,12 @@ export type PlacementCompanyDocument = PlacementCompany & Document;
 
 @Schema({ timestamps: true, collection: 'placement_companies' })
 export class PlacementCompany {
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   @Prop({ required: true, trim: true, maxlength: 160, unique: true })
   name: string;
 

@@ -27,6 +27,9 @@ export class DriveRequirement {
   @Prop({ min: 0, max: 10 })
   minimumCGPA?: number;
 
+  @Prop({ min: 0, max: 100 })
+  minimumPercentage?: number;
+
   @Prop({ min: 0 })
   maximumBacklogs?: number;
 
@@ -50,6 +53,10 @@ export class PlacementDrive {
 
   @Prop({ type: String, index: true })
   demoDatasetId?: string;
+
+  /** Source approval record when this drive originated from a recruiter request. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'DriveRequest', index: true })
+  driveRequestId?: string;
 
   @Prop({ type: String })
   companyLogo?: string;
@@ -84,6 +91,15 @@ export class PlacementDrive {
   @Prop()
   package?: string;
 
+  @Prop({ min: 1, max: 100000 })
+  vacancies?: number;
+
+  @Prop({ min: 0 }) minimumPackage?: number;
+  @Prop({ min: 0 }) maximumPackage?: number;
+  @Prop({ type: String }) stipend?: string;
+  @Prop({ type: String }) requiredQualifications?: string;
+  @Prop({ type: String }) experienceRequirements?: string;
+
   @Prop()
   applicationStart?: string;
 
@@ -92,6 +108,12 @@ export class PlacementDrive {
 
   @Prop()
   driveDate?: string;
+
+  @Prop() prePlacementTalkDate?: string;
+  @Prop() resultDate?: string;
+  @Prop({ type: [String], default: [] }) selectionRounds?: string[];
+  @Prop() assessmentType?: string;
+  @Prop() interviewMode?: string;
 
   @Prop({
     type: String,

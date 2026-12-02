@@ -17,6 +17,9 @@ interface UserMenuProps {
   roleLabel: string;
   /** Omit when the role has no profile page; the item is then hidden. */
   profileHref?: string;
+  profileLabel?: string;
+  /** Optional saved avatar, used by the Student portal. */
+  avatarSrc?: string | null;
   /** Avatar and chevron only: the name is shown elsewhere (e.g. in the sidebar). */
   compact?: boolean;
   /** Omit while the settings page is not available; the item renders disabled. */
@@ -45,6 +48,8 @@ export function UserMenu({
   name,
   roleLabel,
   profileHref,
+  profileLabel = "Profile",
+  avatarSrc,
   settingsHref,
   switchRoleHref,
   compact = false,
@@ -72,8 +77,8 @@ export function UserMenu({
             compact && "gap-1.5",
           )}
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--primary)/0.12)] text-sm font-bold text-[hsl(var(--primary))] ring-2 ring-white sm:h-10 sm:w-10">
-            {getInitials(name)}
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[hsl(var(--primary)/0.12)] text-sm font-bold text-[hsl(var(--primary))] ring-2 ring-white sm:h-10 sm:w-10">
+            {avatarSrc ? <img src={avatarSrc} alt="" className="h-full w-full object-cover" /> : getInitials(name)}
           </span>
           <span className={cn("hidden min-w-0 flex-col text-left", !compact && "sm:flex")}>
             <span className="max-w-[10rem] truncate text-sm font-semibold leading-tight text-[hsl(var(--foreground))]">
@@ -110,7 +115,7 @@ export function UserMenu({
           <DropdownMenuItem asChild className={itemClassName}>
             <Link href={profileHref}>
               <UserRound />
-              Profile
+              {profileLabel}
             </Link>
           </DropdownMenuItem>
         )}

@@ -20,6 +20,23 @@ const nextConfig: NextConfig = {
       process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   },
 
+  // Send browser API calls through this Next app to avoid cross-origin issues.
+  async rewrites() {
+    const apiBaseUrl =
+      process.env.NEXT_PUBLIC_API_URL ||
+      (process.env.NODE_ENV === "development"
+        ? "http://localhost:4000/api/v1"
+        : "");
+    if (!apiBaseUrl) return [];
+
+    return [
+      {
+        source: "/api/backend/:path*",
+        destination: `${apiBaseUrl.replace(/\/+$/, "")}/:path*`,
+      },
+    ];
+  },
+
   // Enable experimental features
   experimental: {
     // Optimize package imports

@@ -26,7 +26,11 @@ import { InterviewRoomRegistry, type LiveRoom } from './interview-room.registry.
 /** Socket.IO CORS mirrors the HTTP CORS policy in main.ts. */
 function isAllowedOrigin(origin: string | undefined) {
   if (!origin) return true;
-  if (origin === (process.env.FRONTEND_URL ?? 'http://localhost:3000')) return true;
+  const allowedOrigins = [
+    process.env.FRONTEND_URL ?? 'http://localhost:3000',
+    ...(process.env.FRONTEND_URLS ?? '').split(',').map((url) => url.trim()).filter(Boolean),
+  ];
+  if (allowedOrigins.includes(origin)) return true;
   if (process.env.NODE_ENV === 'production') return false;
   try {
     const url = new URL(origin);

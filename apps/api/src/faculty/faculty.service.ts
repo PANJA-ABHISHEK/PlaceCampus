@@ -27,12 +27,20 @@ import {
   activeFilter,
   sameDataClass,
 } from '../assignments/assignments.service.js';
-import { FacultyAssignment, FacultyAssignmentDocument } from '../assignments/schemas/faculty-assignment.schema.js';
+import {
+  FacultyAssignment,
+  FacultyAssignmentDocument,
+} from '../assignments/schemas/faculty-assignment.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { VerificationService } from '../verification/verification.service.js';
 
 /** Escalation reason codes (Master Plan §12.8). */
-export const ESCALATION_REASONS = ['CONFLICT_OF_INTEREST', 'NEEDS_SUBJECT_EXPERT', 'SUSPECTED_FRAUD', 'POLICY_QUESTION'] as const;
+export const ESCALATION_REASONS = [
+  'CONFLICT_OF_INTEREST',
+  'NEEDS_SUBJECT_EXPERT',
+  'SUSPECTED_FRAUD',
+  'POLICY_QUESTION',
+] as const;
 export type EscalationReason = (typeof ESCALATION_REASONS)[number];
 
 /** Who is asking: reviewers see only items routed to them; administrators see all. */
@@ -41,7 +49,10 @@ export interface ReviewViewer {
   role?: string;
 }
 
-const PENDING = [EvidenceStatus.NEEDS_REVIEW, EvidenceStatus.RESUBMISSION_REQUESTED];
+const PENDING = [
+  EvidenceStatus.NEEDS_REVIEW,
+  EvidenceStatus.RESUBMISSION_REQUESTED,
+];
 
 @Injectable()
 export class FacultyService {
@@ -70,29 +81,48 @@ export class FacultyService {
   }
 
   /** Reviewers may only act on items routed to them (`evidence:review:assigned`). */
-  private assertReviewer(evidence: { reviewerId?: string }, viewer: ReviewViewer) {
+  private assertReviewer(
+    evidence: { reviewerId?: string },
+    viewer: ReviewViewer,
+  ) {
     if (this.isAdmin(viewer)) return;
     if (evidence.reviewerId !== viewer.userId) {
-      throw new ForbiddenException('This review is assigned to another reviewer.');
+      throw new ForbiddenException(
+        'This review is assigned to another reviewer.',
+      );
     }
   }
 
   /** Names and registration numbers for the students behind a set of items. */
   async studentRefs(studentIds: string[]) {
-    const ids = [...new Set(studentIds)].filter((id) => Types.ObjectId.isValid(id));
+    const ids = [...new Set(studentIds)].filter((id) =>
+      Types.ObjectId.isValid(id),
+    );
     const [users, profiles] = await Promise.all([
-      this.userModel.find({ _id: { $in: ids } }).select('fullName').lean().exec(),
+      this.userModel
+        .find({ _id: { $in: ids } })
+        .select('fullName')
+        .lean()
+        .exec(),
       this.profileModel
         .find({ userId: { $in: ids } })
         .select('userId registrationNumber department')
         .lean()
         .exec(),
     ]);
-    const profileByUser = new Map(profiles.map((p: any) => [String(p.userId), p]));
+    const profileByUser = new Map(
+      profiles.map((p: any) => [String(p.userId), p]),
+    );
     return new Map(
       users.map((u: any) => [
         String(u._id),
-        { id: String(u._id), fullName: u.fullName, registrationNumber: profileByUser.get(String(u._id))?.registrationNumber, department: profileByUser.get(String(u._id))?.department ?? null },
+        {
+          id: String(u._id),
+          fullName: u.fullName,
+          registrationNumber: profileByUser.get(String(u._id))
+            ?.registrationNumber,
+          department: profileByUser.get(String(u._id))?.department ?? null,
+        },
       ]),
     );
   }
@@ -107,7 +137,8 @@ export class FacultyService {
       doc.document = { ...doc.document };
       delete (doc.document as any).key;
     }
-    const lockActive = e.reviewLockExpiresAt && new Date(e.reviewLockExpiresAt).getTime() > now;
+    const lockActive =
+      e.reviewLockExpiresAt && new Date(e.reviewLockExpiresAt).getTime() > now;
     return {
       ...doc,
       reviewState: lockActive ? 'CLAIMED' : 'ASSIGNED',
@@ -127,14 +158,23 @@ export class FacultyService {
   async reviewCounts(facultyId: string, now = new Date()) {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const [awaitingResubmission, reviewedThisMonth] = await Promise.all([
-      this.evidenceModel.countDocuments({ reviewerId: facultyId, status: EvidenceStatus.RESUBMISSION_REQUESTED }),
+      this.evidenceModel.countDocuments({
+        reviewerId: facultyId,
+        status: EvidenceStatus.RESUBMISSION_REQUESTED,
+      }),
       // `reviewedAt` is stored as an ISO string, which sorts chronologically.
-      this.recordModel.countDocuments({ reviewedBy: facultyId, reviewedAt: { $gte: monthStart.toISOString() } }),
+      this.recordModel.countDocuments({
+        reviewedBy: facultyId,
+        reviewedAt: { $gte: monthStart.toISOString() },
+      }),
     ]);
     return { awaitingResubmission, reviewedThisMonth };
   }
 
-  async getPendingReviews(viewer: ReviewViewer, query: any = {}): Promise<any[]> {
+  async getPendingReviews(
+    viewer: ReviewViewer,
+    query: any = {},
+  ): Promise<any[]> {
     const filter: any = { status: { $in: PENDING } };
 
     if (query.status === 'ALL') {
@@ -167,8 +207,14 @@ export class FacultyService {
     return evidence.map((e) => this.serialize(e, refs));
   }
 
-  async getReviewDetail(evidenceId: string, viewer: ReviewViewer): Promise<any> {
-    const evidence = await this.evidenceModel.findById(evidenceId).lean().exec();
+  async getReviewDetail(
+    evidenceId: string,
+    viewer: ReviewViewer,
+  ): Promise<any> {
+    const evidence = await this.evidenceModel
+      .findById(evidenceId)
+      .lean()
+      .exec();
     if (!evidence) throw new NotFoundException('Evidence not found');
     this.assertReviewer(evidence, viewer);
 
@@ -184,20 +230,29 @@ export class FacultyService {
       evidence.document?.key &&
       evidence.status !== EvidenceStatus.PROCESSING
     ) {
-      verificationStarted = await this.verificationService.startMissingVerification(
-        evidenceId,
-        evidence.studentId,
-      );
+      verificationStarted =
+        await this.verificationService.startMissingVerification(
+          evidenceId,
+          evidence.studentId,
+        );
       if (verificationStarted) evidence.status = EvidenceStatus.PROCESSING;
     }
 
     const extraction = record?.extractionId
       ? await this.extractionModel.findById(record.extractionId).lean().exec()
-      : await this.extractionModel.findOne({ evidenceId }).sort({ version: -1, createdAt: -1 }).lean().exec();
+      : await this.extractionModel
+          .findOne({ evidenceId })
+          .sort({ version: -1, createdAt: -1 })
+          .lean()
+          .exec();
 
     const analysis = record?.aiAnalysisId
       ? await this.analysisModel.findById(record.aiAnalysisId).lean().exec()
-      : await this.analysisModel.findOne({ evidenceId }).sort({ version: -1, createdAt: -1 }).lean().exec();
+      : await this.analysisModel
+          .findOne({ evidenceId })
+          .sort({ version: -1, createdAt: -1 })
+          .lean()
+          .exec();
 
     const refs = await this.studentRefs([evidence.studentId]);
     return {
@@ -212,12 +267,17 @@ export class FacultyService {
             result: analysis.result ?? null,
             postValidation: analysis.postValidation,
             latencyMs: analysis.latencyMs,
-            skippedReason: analysis.status === 'DISABLED' ? analysis.errorDetail : undefined,
+            errorClass: analysis.errorClass,
+            errorDetail: analysis.errorDetail,
+            skippedReason:
+              analysis.status === 'DISABLED' ? analysis.errorDetail : undefined,
             createdAt: (analysis as any).createdAt,
           }
         : null,
       evidence: this.serialize(evidence, refs),
-      verificationRecord: record ? { ...record, id: record._id.toString() } : null,
+      verificationRecord: record
+        ? { ...record, id: record._id.toString() }
+        : null,
       extraction: extraction
         ? {
             id: extraction._id.toString(),
@@ -238,6 +298,19 @@ export class FacultyService {
     };
   }
 
+  async retryAiAnalysis(evidenceId: string, viewer: ReviewViewer) {
+    const evidence = await this.evidenceModel
+      .findById(evidenceId)
+      .lean()
+      .exec();
+    if (!evidence) throw new NotFoundException('Evidence not found');
+    this.assertReviewer(evidence, viewer);
+    return this.verificationService.retryAiAnalysis(
+      evidenceId,
+      evidence.studentId,
+    );
+  }
+
   /**
    * Claims (or renews) the 30-minute soft lock. Only the assigned reviewer can
    * claim; another holder's active lock blocks it.
@@ -247,7 +320,9 @@ export class FacultyService {
     if (!evidence) throw new NotFoundException('Evidence not found');
     this.assertReviewer(evidence, viewer);
     if (evidence.status !== EvidenceStatus.NEEDS_REVIEW) {
-      throw new BadRequestException(`Evidence is ${evidence.status} and cannot be claimed.`);
+      throw new BadRequestException(
+        `Evidence is ${evidence.status} and cannot be claimed.`,
+      );
     }
     const now = Date.now();
     if (
@@ -261,7 +336,10 @@ export class FacultyService {
     evidence.reviewClaimedBy = viewer.userId;
     evidence.reviewLockExpiresAt = new Date(now + REVIEW_LOCK_MS);
     await evidence.save();
-    return { reviewState: 'CLAIMED', reviewLockExpiresAt: evidence.reviewLockExpiresAt.toISOString() };
+    return {
+      reviewState: 'CLAIMED',
+      reviewLockExpiresAt: evidence.reviewLockExpiresAt.toISOString(),
+    };
   }
 
   /** Releases the lock the caller holds; the item stays assigned to them. */
@@ -375,21 +453,41 @@ export class FacultyService {
    * Hands the item to the Review Coordinator queue with a reason code. It leaves
    * the reviewer's queue; the coordinator reassigns it (Master Plan §12.8).
    */
-  async escalate(evidenceId: string, viewer: ReviewViewer, dto: { reasonCode: EscalationReason; comment?: string }) {
+  async escalate(
+    evidenceId: string,
+    viewer: ReviewViewer,
+    dto: { reasonCode: EscalationReason; comment?: string },
+  ) {
     const evidence = await this.evidenceModel.findById(evidenceId).exec();
     if (!evidence) throw new NotFoundException('Evidence not found');
     this.assertReviewer(evidence, viewer);
-    if (evidence.status !== EvidenceStatus.NEEDS_REVIEW) throw new BadRequestException(`Evidence is ${evidence.status} and cannot be escalated.`);
-    if (dto.reasonCode === 'POLICY_QUESTION' && !dto.comment?.trim()) throw new BadRequestException('Describe the policy question.');
-    evidence.reviewEscalation = { reasonCode: dto.reasonCode, comment: dto.comment, by: viewer.userId, at: new Date(), previousReviewerId: evidence.reviewerId };
+    if (evidence.status !== EvidenceStatus.NEEDS_REVIEW)
+      throw new BadRequestException(
+        `Evidence is ${evidence.status} and cannot be escalated.`,
+      );
+    if (dto.reasonCode === 'POLICY_QUESTION' && !dto.comment?.trim())
+      throw new BadRequestException('Describe the policy question.');
+    evidence.reviewEscalation = {
+      reasonCode: dto.reasonCode,
+      comment: dto.comment,
+      by: viewer.userId,
+      at: new Date(),
+      previousReviewerId: evidence.reviewerId,
+    };
     evidence.reviewQueue = 'COORDINATOR';
     evidence.reviewerId = undefined;
     evidence.reviewClaimedBy = undefined;
     evidence.reviewLockExpiresAt = undefined;
     await evidence.save();
     await this.audit.logAction({
-      actorId: viewer.userId, actorRole: viewer.role ?? UserRole.FACULTY, action: 'REVIEW_ESCALATED', resourceType: 'EVIDENCE',
-      resourceId: evidenceId, studentId: evidence.studentId, reason: dto.reasonCode, metadata: { comment: dto.comment },
+      actorId: viewer.userId,
+      actorRole: viewer.role ?? UserRole.FACULTY,
+      action: 'REVIEW_ESCALATED',
+      resourceType: 'EVIDENCE',
+      resourceId: evidenceId,
+      studentId: evidence.studentId,
+      reason: dto.reasonCode,
+      metadata: { comment: dto.comment },
     });
     return { reviewQueue: 'COORDINATOR' };
   }
@@ -398,41 +496,103 @@ export class FacultyService {
   async coordinatorQueue(filter: 'coordinator' | 'overdue' = 'coordinator') {
     const query: Record<string, unknown> =
       filter === 'overdue'
-        ? { status: EvidenceStatus.NEEDS_REVIEW, reviewDueAt: { $lt: new Date() } }
+        ? {
+            status: EvidenceStatus.NEEDS_REVIEW,
+            reviewDueAt: { $lt: new Date() },
+          }
         : { status: EvidenceStatus.NEEDS_REVIEW, reviewQueue: 'COORDINATOR' };
-    const items = await this.evidenceModel.find(query).sort({ reviewDueAt: 1 }).limit(200).lean().exec();
+    const items = await this.evidenceModel
+      .find(query)
+      .sort({ reviewDueAt: 1 })
+      .limit(200)
+      .lean()
+      .exec();
     const refs = await this.studentRefs(items.map((e) => e.studentId));
     const reviewers = await this.userModel
-      .find({ _id: { $in: items.map((e) => e.reviewerId ?? e.reviewEscalation?.previousReviewerId).filter((id): id is string => !!id && Types.ObjectId.isValid(id)) } })
+      .find({
+        _id: {
+          $in: items
+            .map((e) => e.reviewerId ?? e.reviewEscalation?.previousReviewerId)
+            .filter((id): id is string => !!id && Types.ObjectId.isValid(id)),
+        },
+      })
       .select('fullName')
       .lean()
       .exec();
-    const reviewerName = new Map(reviewers.map((r) => [String(r._id), r.fullName]));
+    const reviewerName = new Map(
+      reviewers.map((r) => [String(r._id), r.fullName]),
+    );
     return items.map((e) => ({
       ...this.serialize(e, refs),
-      reviewerName: e.reviewerId ? (reviewerName.get(e.reviewerId) ?? null) : null,
-      previousReviewerName: e.reviewEscalation?.previousReviewerId ? (reviewerName.get(e.reviewEscalation.previousReviewerId) ?? null) : null,
+      reviewerName: e.reviewerId
+        ? (reviewerName.get(e.reviewerId) ?? null)
+        : null,
+      previousReviewerName: e.reviewEscalation?.previousReviewerId
+        ? (reviewerName.get(e.reviewEscalation.previousReviewerId) ?? null)
+        : null,
     }));
   }
 
   /** Coordinator reassignment: validates availability, data class and conflicts. */
-  async reassignReview(evidenceId: string, reviewerId: string, reason: string, actor: ReviewViewer) {
+  async reassignReview(
+    evidenceId: string,
+    reviewerId: string,
+    reason: string,
+    actor: ReviewViewer,
+  ) {
     if (!reason?.trim()) throw new BadRequestException('A reason is required.');
-    if (!Types.ObjectId.isValid(reviewerId)) throw new BadRequestException('Invalid reviewer');
+    if (!Types.ObjectId.isValid(reviewerId))
+      throw new BadRequestException('Invalid reviewer');
     const evidence = await this.evidenceModel.findById(evidenceId).exec();
     if (!evidence) throw new NotFoundException('Evidence not found');
-    if (evidence.status !== EvidenceStatus.NEEDS_REVIEW) throw new BadRequestException(`Evidence is ${evidence.status}.`);
-    if (reviewerId === evidence.studentId) throw new BadRequestException('Students cannot review their own evidence.');
-    const profile = await this.profileModel.findOne({ userId: evidence.studentId }).lean().exec();
-    const reviewer = await this.userModel.findOne({ $and: [{ _id: reviewerId }, AVAILABLE_FACULTY, sameDataClass(!!profile?.isDemoData)] }).lean().exec();
-    if (!reviewer) throw new BadRequestException('That reviewer is not available (or belongs to the other data class: demo vs real).');
-    const conflict = await this.assignmentModel.exists({ studentId: evidence.studentId, facultyUserId: reviewerId, conflictOfInterest: true, ...activeFilter() }).exec();
-    if (conflict) throw new BadRequestException('That reviewer has a declared conflict of interest with this student.');
-    const previous = evidence.reviewerId ?? evidence.reviewEscalation?.previousReviewerId;
+    if (evidence.status !== EvidenceStatus.NEEDS_REVIEW)
+      throw new BadRequestException(`Evidence is ${evidence.status}.`);
+    if (reviewerId === evidence.studentId)
+      throw new BadRequestException(
+        'Students cannot review their own evidence.',
+      );
+    const profile = await this.profileModel
+      .findOne({ userId: evidence.studentId })
+      .lean()
+      .exec();
+    const reviewer = await this.userModel
+      .findOne({
+        $and: [
+          { _id: reviewerId },
+          AVAILABLE_FACULTY,
+          sameDataClass(!!profile?.isDemoData),
+        ],
+      })
+      .lean()
+      .exec();
+    if (!reviewer)
+      throw new BadRequestException(
+        'That reviewer is not available (or belongs to the other data class: demo vs real).',
+      );
+    const conflict = await this.assignmentModel
+      .exists({
+        studentId: evidence.studentId,
+        facultyUserId: reviewerId,
+        conflictOfInterest: true,
+        ...activeFilter(),
+      })
+      .exec();
+    if (conflict)
+      throw new BadRequestException(
+        'That reviewer has a declared conflict of interest with this student.',
+      );
+    const previous =
+      evidence.reviewerId ?? evidence.reviewEscalation?.previousReviewerId;
     await this.assignments.assignReviewer(evidence as any, reviewerId);
     await this.audit.logAction({
-      actorId: actor.userId, actorRole: actor.role ?? UserRole.ADMIN, action: 'REVIEW_REASSIGNED', resourceType: 'EVIDENCE',
-      resourceId: evidenceId, studentId: evidence.studentId, reason, metadata: { from: previous ?? null, to: reviewerId },
+      actorId: actor.userId,
+      actorRole: actor.role ?? UserRole.ADMIN,
+      action: 'REVIEW_REASSIGNED',
+      resourceType: 'EVIDENCE',
+      resourceId: evidenceId,
+      studentId: evidence.studentId,
+      reason,
+      metadata: { from: previous ?? null, to: reviewerId },
     });
     return { reviewerId, reviewDueAt: evidence.reviewDueAt };
   }

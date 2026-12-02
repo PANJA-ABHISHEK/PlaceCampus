@@ -18,25 +18,31 @@ export class EligibilityEngine {
   ): EligibilityResult {
     const checks: EligibilityCheckResult[] = [];
     let isEligible = true;
+    // Older placement drive documents can predate the nested `requirements`
+    // object. `lean()` does not apply Mongoose defaults, so treat those legacy
+    // records as drives without optional requirements instead of failing the
+    // entire placement overview while counting eligible students.
+    const requirements: Partial<PlacementDrive['requirements']> =
+      (drive as any)?.requirements ?? {};
 
     // 1. CGPA
     if (
-      drive.requirements.minimumCGPA !== undefined &&
-      drive.requirements.minimumCGPA !== null
+      requirements.minimumCGPA !== undefined &&
+      requirements.minimumCGPA !== null
     ) {
       if (!studentProfile?.cgpa) {
         checks.push({
           type: 'CGPA',
-          requirement: drive.requirements.minimumCGPA,
+          requirement: requirements.minimumCGPA,
           result: EligibilityCheckStatus.MISSING_DATA,
           reason: 'Student CGPA is missing.',
         });
         isEligible = false;
       } else {
-        const pass = studentProfile.cgpa >= drive.requirements.minimumCGPA;
+        const pass = studentProfile.cgpa >= requirements.minimumCGPA;
         checks.push({
           type: 'CGPA',
-          requirement: drive.requirements.minimumCGPA,
+          requirement: requirements.minimumCGPA,
           actual: studentProfile.cgpa,
           result: pass
             ? EligibilityCheckStatus.PASS
@@ -47,10 +53,36 @@ export class EligibilityEngine {
       }
     }
 
+    // Aggregate academic percentage is a separate institutional record; never
+    // infer it from CGPA. Missing values remain pending verification.
+    if (requirements.minimumPercentage !== undefined && requirements.minimumPercentage !== null) {
+      const percentage = (studentProfile as any)?.academicPercentage;
+      const isVerified = Boolean((studentProfile as any)?.academicPercentageVerifiedAt);
+      if (percentage === undefined || percentage === null || !isVerified) {
+        checks.push({
+          type: 'PERCENTAGE',
+          requirement: requirements.minimumPercentage,
+          result: EligibilityCheckStatus.MISSING_DATA,
+          reason: 'Verified academic percentage is missing.',
+        });
+        isEligible = false;
+      } else {
+        const pass = percentage >= requirements.minimumPercentage;
+        checks.push({
+          type: 'PERCENTAGE',
+          requirement: requirements.minimumPercentage,
+          actual: percentage,
+          result: pass ? EligibilityCheckStatus.PASS : EligibilityCheckStatus.FAIL,
+          reason: pass ? undefined : 'Academic percentage is below the minimum requirement.',
+        });
+        if (!pass) isEligible = false;
+      }
+    }
+
     // 2. Backlogs
     if (
-      drive.requirements.maximumBacklogs !== undefined &&
-      drive.requirements.maximumBacklogs !== null
+      requirements.maximumBacklogs !== undefined &&
+      requirements.maximumBacklogs !== null
     ) {
       if (
         studentProfile?.backlogs === undefined ||
@@ -58,17 +90,17 @@ export class EligibilityEngine {
       ) {
         checks.push({
           type: 'BACKLOGS',
-          requirement: drive.requirements.maximumBacklogs,
+          requirement: requirements.maximumBacklogs,
           result: EligibilityCheckStatus.MISSING_DATA,
           reason: 'Student backlog count is missing.',
         });
         isEligible = false;
       } else {
         const pass =
-          studentProfile.backlogs <= drive.requirements.maximumBacklogs;
+          studentProfile.backlogs <= requirements.maximumBacklogs;
         checks.push({
           type: 'BACKLOGS',
-          requirement: drive.requirements.maximumBacklogs,
+          requirement: requirements.maximumBacklogs,
           actual: studentProfile.backlogs,
           result: pass
             ? EligibilityCheckStatus.PASS
@@ -83,23 +115,23 @@ export class EligibilityEngine {
 
     // 3. Graduation Year
     if (
-      drive.requirements.graduationYear !== undefined &&
-      drive.requirements.graduationYear !== null
+      requirements.graduationYear !== undefined &&
+      requirements.graduationYear !== null
     ) {
       if (!studentProfile?.graduationYear) {
         checks.push({
           type: 'GRADUATION_YEAR',
-          requirement: drive.requirements.graduationYear,
+          requirement: requirements.graduationYear,
           result: EligibilityCheckStatus.MISSING_DATA,
           reason: 'Student graduation year is missing.',
         });
         isEligible = false;
       } else {
         const pass =
-          studentProfile.graduationYear === drive.requirements.graduationYear;
+          studentProfile.graduationYear === requirements.graduationYear;
         checks.push({
           type: 'GRADUATION_YEAR',
-          requirement: drive.requirements.graduationYear,
+          requirement: requirements.graduationYear,
           actual: studentProfile.graduationYear,
           result: pass
             ? EligibilityCheckStatus.PASS
@@ -114,24 +146,24 @@ export class EligibilityEngine {
 
     // 4. Department
     if (
-      drive.requirements.allowedDepartments &&
-      drive.requirements.allowedDepartments.length > 0
+      requirements.allowedDepartments &&
+      requirements.allowedDepartments.length > 0
     ) {
       if (!studentProfile?.department) {
         checks.push({
           type: 'DEPARTMENT',
-          requirement: drive.requirements.allowedDepartments,
+          requirement: requirements.allowedDepartments,
           result: EligibilityCheckStatus.MISSING_DATA,
           reason: 'Student department is missing.',
         });
         isEligible = false;
       } else {
-        const pass = drive.requirements.allowedDepartments.includes(
+        const pass = requirements.allowedDepartments.includes(
           studentProfile.department,
         );
         checks.push({
           type: 'DEPARTMENT',
-          requirement: drive.requirements.allowedDepartments,
+          requirement: requirements.allowedDepartments,
           actual: studentProfile.department,
           result: pass
             ? EligibilityCheckStatus.PASS
@@ -143,14 +175,17 @@ export class EligibilityEngine {
     }
 
     // 5. Skills
-    if (drive.requirements.skills && drive.requirements.skills.length > 0) {
-      for (const req of drive.requirements.skills) {
+    if (requirements.skills && requirements.skills.length > 0) {
+      for (const req of requirements.skills) {
         // Find matching skill in student's verified profile
-        const studentSkill = skillProfile?.skills.find(
-          (s) =>
+        const studentSkill = skillProfile?.skills?.find(
+          (s) => {
+            const normalize = (value?: string) => (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
             // skillId is an ObjectId on lean profiles but a string on drives.
-            String(s.skillId) === String(req.skillId) &&
-            s.verificationStatus === 'VERIFIED',
+            return (String(s.skillId) === String(req.skillId) ||
+              (!!req.skillName && normalize(s.canonicalName) === normalize(req.skillName))) &&
+              s.verificationStatus === 'VERIFIED';
+          },
         );
 
         if (!studentSkill) {

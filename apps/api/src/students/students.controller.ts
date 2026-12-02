@@ -1,10 +1,25 @@
-import { Controller, Get, Patch, Body, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Post,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiConsumes,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { StudentsService } from './students.service.js';
 import { UpdateStudentProfileDto } from './dto/update-student-profile.dto.js';
 import { UpdateStudentPreferencesDto } from './dto/update-student-preferences.dto.js';
@@ -48,6 +63,56 @@ export class StudentsController {
       user.id,
       updateDto,
     );
+    return { success: true, data: profile };
+  }
+
+  @Post('me/profile/photo')
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload or replace the current student profile picture' })
+  @UseInterceptors(FileInterceptor('file', {
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    fileFilter: (_request, file, callback) => {
+      const extension = file.originalname.slice(file.originalname.lastIndexOf('.')).toLowerCase();
+      const allowed: Record<string, string> = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+      };
+      if (allowed[extension] !== file.mimetype) {
+        callback(new BadRequestException('Use a JPG, PNG, or WebP image with a matching file extension.'), false);
+        return;
+      }
+      callback(null, true);
+    },
+  }))
+  async uploadProfilePicture(
+    @CurrentUser() user: UserReference,
+    @UploadedFile() file: any,
+  ) {
+    const profile = await this.studentsService.saveProfilePicture(user.id, file);
+    return { success: true, data: profile };
+  }
+
+  @Get('me/profile/photo')
+  @ApiOperation({ summary: 'Read the current student profile picture' })
+  async getProfilePicture(
+    @CurrentUser() user: UserReference,
+    @Res() response: Response,
+  ) {
+    const picture = await this.studentsService.getProfilePicture(user.id);
+    response.setHeader('Content-Type', picture.mimeType);
+    response.setHeader('Content-Length', String(picture.buffer.length));
+    response.setHeader('Content-Disposition', 'inline; filename="profile-picture"');
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.send(picture.buffer);
+  }
+
+  @Delete('me/profile/photo')
+  @ApiOperation({ summary: 'Remove the current student profile picture' })
+  async removeProfilePicture(@CurrentUser() user: UserReference) {
+    const profile = await this.studentsService.removeProfilePicture(user.id);
     return { success: true, data: profile };
   }
 

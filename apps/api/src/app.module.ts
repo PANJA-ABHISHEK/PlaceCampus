@@ -37,6 +37,8 @@ import { AssignmentsModule } from './assignments/assignments.module.js';
 import { ImportsModule } from './imports/imports.module.js';
 import { ResumeAnalyzerModule } from './resume-analyzer/resume-analyzer.module.js';
 import { PlacementOperationsModule } from './placement-operations/placement-operations.module.js';
+import { DriveRequestsModule } from './drive-requests/drive-requests.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 @Module({
   imports: [
     // ── Configuration ──
@@ -97,6 +99,8 @@ import { PlacementOperationsModule } from './placement-operations/placement-oper
     ImportsModule,
     ResumeAnalyzerModule,
     PlacementOperationsModule,
+    DriveRequestsModule,
+    MessagingModule,
   ],
   controllers: [HealthController],
 })

@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import { createReadStream } from 'fs';
@@ -40,6 +41,10 @@ export class StorageService {
     this.ensureUploadDir();
   }
 
+  get isPersistentStorageConfigured() {
+    return this.cloudinaryEnabled;
+  }
+
   private async ensureUploadDir() {
     try {
       await fs.mkdir(this.uploadDir, { recursive: true });
@@ -57,6 +62,10 @@ export class StorageService {
     const ext = path.extname(file.originalname).toLowerCase();
     const safeNamespace = namespace.replace(/\\/g, '/').replace(/^\/+|\.\.(?:\/|$)/g, '');
     const publicId = `${safeNamespace}/${fileId}${ext}`;
+
+    if (file.mimetype?.startsWith('image/') && !this.cloudinaryEnabled) {
+      throw new ServiceUnavailableException('Image uploads require Cloudinary. Configure CLOUDINARY_URL.');
+    }
 
     if (this.cloudinaryEnabled) {
       try {

@@ -45,6 +45,16 @@ export class StudentProfile implements Omit<
   @Prop({ type: Number, min: 0, max: 10 })
   cgpa?: number;
 
+  /** Institution verified aggregate academic percentage used by drive policies. */
+  @Prop({ type: Number, min: 0, max: 100 })
+  academicPercentage?: number;
+
+  @Prop({ type: Date })
+  academicPercentageVerifiedAt?: Date;
+
+  @Prop({ type: String, ref: 'User' })
+  academicPercentageVerifiedBy?: string;
+
   @Prop({ type: Number, min: 0 })
   backlogs?: number;
 
@@ -65,6 +75,13 @@ export class StudentProfile implements Omit<
 
   @Prop({ type: String })
   resumeUrl?: string;
+
+  /** Private storage key for the student's persistent profile picture. */
+  @Prop({ type: String })
+  profilePictureKey?: string;
+
+  @Prop({ type: String, enum: ['image/jpeg', 'image/png', 'image/webp'] })
+  profilePictureMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
 
   /** Optional portfolio detail supplied only when present on the profile. */
   @Prop({ type: [String], default: undefined })

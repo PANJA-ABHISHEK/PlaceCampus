@@ -28,6 +28,7 @@ import type {
 } from "@placecampus/shared-types";
 import {
   useStudentProfile,
+  useStudentProfilePicture,
   useUpdateStudentProfile,
 } from "@/features/student/hooks/use-student-profile";
 import { useAuth } from "@/features/auth/components/auth-provider";
@@ -40,6 +41,7 @@ import { ProfileSectionCard } from "@/features/student/components/profile/profil
 import { AcademicDetailsCard } from "@/features/student/components/profile/academic-details-card";
 import { ResumeCard } from "@/features/student/components/profile/resume-card";
 import { MentorCard } from "@/features/student/components/profile/mentor-card";
+import { ProfilePicture } from "@/features/student/components/profile/profile-picture";
 import {
   IconInputField,
   IconTextareaField,
@@ -127,6 +129,7 @@ function ProfileSkeleton() {
 export default function StudentProfilePage() {
   const { user } = useAuth();
   const { data: profile, isLoading } = useStudentProfile();
+  const { src: photoSrc } = useStudentProfilePicture(Boolean(profile?.profilePictureKey));
   const updateMutation = useUpdateStudentProfile();
 
   const [activeSection, setActiveSection] =
@@ -256,6 +259,7 @@ export default function StudentProfilePage() {
       <ProfileOverview
         name={user?.fullName || "Student"}
         email={user?.email}
+        photoSrc={photoSrc}
         completion={completion}
         onEdit={startEditing}
       />
@@ -311,6 +315,11 @@ export default function StudentProfilePage() {
             description="Your basic personal details and a short introduction."
           >
             <div className="space-y-5">
+              <ProfilePicture
+                name={user?.fullName || "Student"}
+                photoSrc={photoSrc}
+                hasPhoto={Boolean(profile?.profilePictureKey)}
+              />
               <IconInputField
                 id="phone"
                 label="Phone Number"

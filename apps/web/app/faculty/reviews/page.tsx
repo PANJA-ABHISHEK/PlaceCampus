@@ -14,7 +14,6 @@ import {
   Clock3,
   FileClock,
   Filter,
-  GraduationCap,
   Lock,
   RotateCcw,
   Search,
@@ -28,7 +27,7 @@ import { useFacultyReviews } from "@/features/faculty/hooks/use-faculty-reviews"
 import { useFacultyDashboard } from "@/features/faculty/hooks/use-faculty-portal";
 import { StudentAvatar } from "@/features/faculty/components/faculty-ui";
 import { TYPE_META } from "@/features/evidence/lib/evidence-meta";
-import { HeroWaves } from "@/components/brand/hero-waves";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -95,26 +94,7 @@ function FacultyReviewsContent() {
 
   return (
     <div className="mx-auto -mt-1 w-full max-w-[1320px] space-y-5 pb-10 sm:-mt-2">
-      {/* Hero */}
-      <header className="pc-enter relative overflow-hidden rounded-[20px] border border-[#FF6500]/15 bg-gradient-to-r from-white via-[#FFF6F0] to-[#FFE9DB] px-5 py-6 shadow-[0_10px_30px_-20px_rgba(255,101,0,0.45)] sm:px-8">
-        <HeroWaves />
-        <div className="relative flex items-center justify-between gap-6">
-          <div className="min-w-0 max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#FFE7D6] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#C24E00]">
-              <GraduationCap className="h-4 w-4" aria-hidden="true" />Faculty Workspace
-            </span>
-            <h1 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight text-[#10264A] sm:text-4xl">
-              Evidence Review <span className="text-[#FF6500]">Queue</span>
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-[#10264A]/75 sm:text-[15px]">
-              Review and verify student-submitted evidence such as certifications, projects, internships and more.
-            </p>
-          </div>
-          <div className="pointer-events-none hidden h-[132px] w-[230px] shrink-0 lg:block xl:mr-6">
-            <ReviewIllustration />
-          </div>
-        </div>
-      </header>
+      <FacultyPageHeader title="Evidence Review" description="Review and verify student-submitted evidence such as certifications, projects, internships and more." />
 
       {/* Stats */}
       <section aria-label="Review statistics" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -393,33 +373,9 @@ function EmptyState({ icon: Icon, text, tone, children }: { icon: React.ElementT
   );
 }
 
-function ReviewIllustration() {
-  return (
-    <svg viewBox="0 0 230 132" className="h-full w-full drop-shadow-[0_16px_22px_rgba(234,88,12,0.14)]" aria-hidden="true">
-      <path d="M58 96 C 50 70 58 52 72 44 C 70 62 74 78 66 98 Z" fill="#34D399" opacity="0.85" />
-      <path d="M66 98 C 72 74 86 64 98 62 C 92 78 86 90 72 100 Z" fill="#10B981" opacity="0.8" />
-      <rect x="30" y="98" width="72" height="11" rx="4" fill="#FB923C" />
-      <rect x="24" y="108" width="80" height="11" rx="4" fill="#3B5BDB" />
-      <rect x="34" y="99.5" width="60" height="2" rx="1" fill="#fff" opacity="0.6" />
-      <rect x="92" y="10" width="112" height="82" rx="9" fill="#3B5BDB" />
-      <rect x="99" y="17" width="98" height="68" rx="5" fill="#F8FAFC" />
-      {[32, 50, 68].map((y) => (
-        <g key={y}>
-          <circle cx="114" cy={y} r="6" fill="#7DD3FC" />
-          <path d={`M111 ${y} l2.2 2.2 4 -4.2`} stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
-          <rect x="126" y={y - 3} width="44" height="6" rx="3" fill="#CBD5E1" />
-        </g>
-      ))}
-      <path d="M84 94 h128 l-8 14 h-112 z" fill="#2E3F8F" />
-      <circle cx="176" cy="54" r="22" fill="#fff" fillOpacity="0.55" stroke="#FF6500" strokeWidth="6" />
-      <path d="M192 70 l20 22" stroke="#FF6500" strokeWidth="9" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function FacultyReviewsPage() {
   return (
-    <React.Suspense fallback={<Skeleton className="mx-auto h-[400px] max-w-[1320px] rounded-2xl" />}>
+    <React.Suspense fallback={<div className="mx-auto max-w-[1320px] space-y-5"><FacultyPageHeader title="Evidence Review" description="Review and verify student-submitted evidence such as certifications, projects, internships and more." /><Skeleton className="h-[400px] rounded-2xl" /></div>}>
       <FacultyReviewsContent />
     </React.Suspense>
   );

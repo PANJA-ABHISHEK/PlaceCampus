@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { EligibilityEngine } from './engine/eligibility.engine.js';
@@ -9,6 +9,7 @@ import { EligibilityResult, UserRole } from '@placecampus/shared-types';
 import { User, UserDocument } from '../users/schemas/user.schema.js';
 import { StudentProfile, StudentProfileDocument } from '../students/schemas/student-profile.schema.js';
 import { StudentSkillProfile, StudentSkillProfileDocument } from '../skills/schemas/student-skill-profile.schema.js';
+import { AuditService } from '../audit/audit.service.js';
 
 @Injectable()
 export class EligibilityService {
@@ -20,6 +21,7 @@ export class EligibilityService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(StudentProfile.name) private readonly profileModel: Model<StudentProfileDocument>,
     @InjectModel(StudentSkillProfile.name) private readonly studentSkillsModel: Model<StudentSkillProfileDocument>,
+    private readonly audit: AuditService,
   ) {}
 
   async calculateForStudent(
@@ -142,5 +144,47 @@ export class EligibilityService {
       }
     }
     return eligible.size;
+  }
+
+  async verifyAcademicPercentage(studentId: string, actorId: string, actorRole: string, percentage: number, reason: string) {
+    const student = await this.userModel.findOne({ _id: studentId, $or: [{ role: UserRole.STUDENT }, { roles: UserRole.STUDENT }] }).select('_id').lean().exec();
+    if (!student) throw new NotFoundException('Student account not found');
+    const previous = await this.profileModel.findOne({ userId: studentId }).select('academicPercentage academicPercentageVerifiedAt').lean().exec();
+    const verifiedAt = new Date();
+    const profile = await this.profileModel.findOneAndUpdate(
+      { userId: studentId },
+      { $set: { academicPercentage: percentage, academicPercentageVerifiedAt: verifiedAt, academicPercentageVerifiedBy: actorId } },
+      { new: true, upsert: true },
+    ).lean().exec();
+    await this.audit.logAction({
+      actorId, actorRole, action: 'STUDENT_ACADEMIC_PERCENTAGE_VERIFIED', resourceType: 'StudentProfile', resourceId: String(profile?._id), studentId,
+      reason: reason.trim(), metadata: { previousPercentage: previous?.academicPercentage ?? null, academicPercentage: percentage, verifiedAt },
+    });
+    return { studentId, academicPercentage: percentage, verifiedAt, verifiedBy: actorId };
+  }
+
+  async listPlacementStudents(search?: string) {
+    const users = await this.userModel.find({ $or: [{ role: UserRole.STUDENT }, { roles: UserRole.STUDENT }], isActive: true })
+      .select('fullName email accountStatus').sort({ fullName: 1 }).limit(1000).lean().exec();
+    const ids = users.map((user: any) => String(user._id));
+    const profiles = ids.length ? await this.profileModel.find({ userId: { $in: ids } })
+      .select('userId registrationNumber department program graduationYear cgpa backlogs academicPercentage academicPercentageVerifiedAt').lean().exec() : [];
+    const byUser = new Map(profiles.map((profile: any) => [String(profile.userId), profile]));
+    const needle = search?.trim().toLocaleLowerCase();
+    return users.flatMap((user: any) => {
+      const profile: any = byUser.get(String(user._id)) ?? {};
+      const student = {
+        id: String(user._id), name: user.fullName, email: user.email,
+        registrationNumber: profile.registrationNumber ?? null,
+        department: profile.department ?? null, program: profile.program ?? null,
+        graduationYear: profile.graduationYear ?? null, cgpa: profile.cgpa ?? null,
+        backlogs: profile.backlogs ?? null, academicPercentage: profile.academicPercentage ?? null,
+        academicPercentageVerified: Boolean(profile.academicPercentageVerifiedAt),
+        accountStatus: user.accountStatus ?? 'ACTIVE',
+      };
+      if (needle && ![student.name, student.email, student.registrationNumber, student.department, student.program]
+        .some((value) => String(value ?? '').toLocaleLowerCase().includes(needle))) return [];
+      return [student];
+    });
   }
 }

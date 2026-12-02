@@ -29,20 +29,23 @@ export class PlacementOverviewService {
       this.drives.countDocuments({ status: DriveStatus.PUBLISHED }).exec(),
       this.users.find({ $or: [{ role: UserRole.STUDENT }, { roles: UserRole.STUDENT }], isActive: true }).select('_id').lean().exec(),
     ]);
-    const [draftDrives, totalApplications, pendingReview, shortlisted, scheduledInterviews, releasedOffers, selectedStudents, cohortRows] = await Promise.all([
+    const [draftDrives, totalApplications, pendingReview, shortlisted, scheduledInterviews, releasedOffers, acceptedOffers, selectedStudents, joinedStudents, cohortRows] = await Promise.all([
       this.drives.countDocuments({ status: DriveStatus.DRAFT }).exec(),
       this.applications.countDocuments().exec(),
       this.applications.countDocuments({ status: { $in: [ApplicationStatus.APPLIED, ApplicationStatus.UNDER_REVIEW] } }).exec(),
       this.applications.distinct('studentId', { status: { $in: [ApplicationStatus.SHORTLISTED, ApplicationStatus.INTERVIEW_SCHEDULED, ApplicationStatus.OFFER_RELEASED, ApplicationStatus.SELECTED] } }).exec(),
       this.interviews.countDocuments({ status: 'SCHEDULED' }).exec(),
-      this.offers.countDocuments({ status: { $in: ['RELEASED', 'ACCEPTED', 'REJECTED', 'JOINED'] } }).exec(),
-      this.offers.distinct('studentId', { status: { $in: ['ACCEPTED', 'JOINED'] } }).exec(),
+      this.offers.countDocuments({ status: { $in: ['RELEASED', 'ACCEPTED', 'REJECTED', 'JOINED', 'NOT_JOINED'] } }).exec(),
+      this.offers.countDocuments({ status: 'ACCEPTED' }).exec(),
+      this.offers.distinct('studentId', { status: 'ACCEPTED' }).exec(),
+      this.offers.distinct('studentId', { status: 'JOINED' }).exec(),
       this.users.db.collection('student_profiles').find({ userId: { $in: users.map((row: any) => String(row._id)) } }, { projection: { userId: 1, graduationYear: 1 } }).toArray(),
     ]);
     const activeIds = users.map((row: any) => String(row._id));
     const cohortYear = cohortRows.reduce((max: number, row: any) => Math.max(max, Number(row.graduationYear) || 0), 0);
     const cohortUserIds = cohortRows.filter((row: any) => Number(row.graduationYear) === cohortYear).map((row: any) => String(row.userId));
     const cohortSelected = selectedStudents.filter((id: any) => cohortUserIds.includes(String(id))).length;
+    const cohortJoined = joinedStudents.filter((id: any) => cohortUserIds.includes(String(id))).length;
     const published = await this.drives.find({ status: DriveStatus.PUBLISHED }).lean().exec();
     const eligibleStudents = await this.eligibility.countEligibleAcrossDrives(published);
     const [upcomingInterviews, activityPage] = await Promise.all([
@@ -70,8 +73,12 @@ export class PlacementOverviewService {
         shortlistedStudents: shortlisted.length,
         scheduledInterviews,
         offersReleased: releasedOffers,
+        offersAccepted: acceptedOffers,
         studentsSelected: selectedStudents.length,
-        placementPercentage: cohortUserIds.length ? Math.round((cohortSelected / cohortUserIds.length) * 1000) / 10 : 0,
+        studentsJoined: joinedStudents.length,
+        placementPercentage: cohortUserIds.length ? Math.round((cohortJoined / cohortUserIds.length) * 1000) / 10 : 0,
+        cohortAccepted: cohortSelected,
+        cohortJoined,
         cohortYear: cohortYear || null,
         cohortSize: cohortUserIds.length,
       },

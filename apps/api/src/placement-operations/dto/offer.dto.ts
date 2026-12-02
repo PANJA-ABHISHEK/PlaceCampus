@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsMongoId, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreatePlacementOfferDto {
@@ -8,11 +8,18 @@ export class CreatePlacementOfferDto {
   @IsOptional() @IsIn(['INR', 'USD', 'EUR', 'GBP']) currency?: string;
   @IsDateString() releasedAt: string;
   @IsOptional() @IsDateString() joiningDate?: string;
+  @IsOptional() @IsDateString() acceptanceDeadline?: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
+}
+
+export class RespondToOfferDto {
+  @IsIn(['ACCEPTED', 'REJECTED']) status: 'ACCEPTED' | 'REJECTED';
+  @ValidateIf((value) => value.status === 'REJECTED') @IsString() @MinLength(3) @MaxLength(1000) declineReason?: string;
 }
 
 export class UpdatePlacementOfferDto {
   @IsOptional() @IsDateString() joiningDate?: string;
-  @IsOptional() @IsIn(['RELEASED', 'ACCEPTED', 'REJECTED', 'JOINED']) status?: 'RELEASED' | 'ACCEPTED' | 'REJECTED' | 'JOINED';
+  @IsOptional() @IsDateString() acceptanceDeadline?: string;
+  @IsOptional() @IsIn(['JOINED', 'NOT_JOINED']) status?: 'JOINED' | 'NOT_JOINED';
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
 }

@@ -15,6 +15,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChartNoAxesCombined,
+  Home,
   ClipboardList,
   FileCheck2,
   LayoutDashboard,
@@ -102,6 +103,11 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
   const current = navigation.flatMap((group) => group.items).find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
+  const currentGroup = navigation.find((group) => group.items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`)));
+  React.useEffect(() => {
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [mobileOpen]);
   // Third breadcrumb level for the drive sub-pages.
   const driveCrumb =
     pathname === '/placement/drives/new'
@@ -275,7 +281,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center justify-between border-b border-[#e5e7eb] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#e5e7eb] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               aria-label="Open navigation"
@@ -285,23 +291,26 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="hidden items-center gap-2 text-sm sm:flex">
-              <Link className="text-slate-500 hover:text-[#f15a24]" href="/placement/dashboard">
-                Placement
+            <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
+              <Home className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <Link className="text-slate-500 transition-colors hover:text-[#f15a24]" href="/placement/dashboard">
+                Workspace
               </Link>
               <ChevronRight className="h-4 w-4 text-slate-400" />
               {driveCrumb ? (
                 <>
-                  <Link className="text-slate-500 hover:text-[#f15a24]" href="/placement/drives">
+                  <Link className="text-slate-500 transition-colors hover:text-[#f15a24]" href="/placement/drives">
                     Placement Drives
                   </Link>
                   <ChevronRight className="h-4 w-4 text-slate-400" />
                   <span aria-current="page" className="truncate font-medium text-[#172b4d]">{driveCrumb}</span>
                 </>
               ) : (
-                <span className="truncate font-medium text-[#172b4d]">
-                  {current?.label || 'Placement'}
-                </span>
+                <>
+                  <span className="truncate text-slate-500">{currentGroup?.label ?? 'Placement'}</span>
+                  <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  <span aria-current="page" className="truncate font-semibold text-[#10264A]">{current?.label || 'Placement'}</span>
+                </>
               )}
             </div>
           </div>
@@ -327,6 +336,9 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link href="/placement/notifications">Notifications</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/placement/settings">Account settings</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => void clearAuth()}

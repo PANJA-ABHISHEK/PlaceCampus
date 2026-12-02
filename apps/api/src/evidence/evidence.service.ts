@@ -86,21 +86,51 @@ export class EvidenceService {
     // Apply only provided fields. With ES2022+ class fields the transformed DTO
     // has every property as an own `undefined`, which would wipe required
     // fields like title and type. `null` is kept so a field can be cleared.
+    let changed = false;
     for (const [key, value] of Object.entries(dto)) {
+      if (value === undefined) continue;
       if (value !== undefined) evidence.set(key, value);
+      changed = true;
     }
 
-    // If it was rejected or needs review, and they update it, push it back to UNVERIFIED for review again
     if (
-      evidence.status === EvidenceStatus.REJECTED ||
-      evidence.status === EvidenceStatus.RESUBMISSION_REQUESTED ||
-      evidence.status === EvidenceStatus.NEEDS_REVIEW
+      changed &&
+      (evidence.status === EvidenceStatus.REJECTED ||
+        evidence.status === EvidenceStatus.RESUBMISSION_REQUESTED)
     ) {
+      // An edited rejected item is a new student submission. Clear the old
+      // decision and put it back into the faculty review queue.
       evidence.status = EvidenceStatus.UNVERIFIED;
       evidence.rejectionReason = undefined;
     }
 
     const updated = await evidence.save();
+    if (changed && updated.status === EvidenceStatus.UNVERIFIED) {
+      this.eventEmitter?.emit('evidence.review_needed', { evidenceId: id });
+    }
+    return this.sanitize(updated);
+  }
+
+  /** Resubmits a corrected item, re-running OCR/AI against its current document. */
+  async resubmit(id: string, studentId: string) {
+    const evidence = await this.evidenceModel.findOne({ _id: id, studentId }).exec();
+    if (!evidence) throw new NotFoundException('Evidence not found');
+    if (evidence.status !== EvidenceStatus.REJECTED && evidence.status !== EvidenceStatus.RESUBMISSION_REQUESTED) {
+      throw new BadRequestException('Only rejected evidence or evidence returned for changes can be resubmitted.');
+    }
+
+    evidence.rejectionReason = undefined;
+    if (!evidence.document?.key) {
+      // External-link or metadata-only evidence still reaches a human reviewer.
+      evidence.status = EvidenceStatus.NEEDS_REVIEW;
+      const updated = await evidence.save();
+      this.eventEmitter?.emit('evidence.review_needed', { evidenceId: id });
+      return this.sanitize(updated);
+    }
+
+    evidence.status = EvidenceStatus.PROCESSING;
+    const updated = await evidence.save();
+    await this.startVerification(id, studentId, evidence.document.key);
     return this.sanitize(updated);
   }
 
@@ -149,17 +179,21 @@ export class EvidenceService {
 
     const updated = await evidence.save();
 
-    // Trigger asynchronous verification. Bull waits for Redis to reconnect
-    // instead of failing, so bound the wait or an outage hangs the request.
+    await this.startVerification(id, studentId, documentMeta.key);
+    return this.sanitize(updated);
+  }
+
+  private async startVerification(id: string, studentId: string, documentKey: string) {
+    // Bull waits for Redis to reconnect instead of failing, so bound the wait.
     let enqueueTimer: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         this.verificationQueue.add(
           'verify-evidence',
           {
-            evidenceId: updated.id.toString(),
+            evidenceId: id,
             studentId,
-            documentKey: documentMeta.key,
+            documentKey,
           },
           {
             attempts: 3,
@@ -181,16 +215,16 @@ export class EvidenceService {
       const fallbackStarted = this.eventEmitter?.emit(
         'evidence.verification.fallback',
         {
-          evidenceId: updated.id.toString(),
+          evidenceId: id,
           studentId,
-          documentKey: documentMeta.key,
+          documentKey,
         },
       );
-      if (fallbackStarted) return this.sanitize(updated);
+      if (fallbackStarted) return;
 
       // If the verification module is unavailable, don't leave the student
       // with a permanent PROCESSING state; route it to a manual reviewer.
-      return this.updateVerificationResult(
+      await this.updateVerificationResult(
         id,
         studentId,
         EvidenceStatus.NEEDS_REVIEW,
@@ -200,7 +234,6 @@ export class EvidenceService {
       clearTimeout(enqueueTimer);
     }
 
-    return this.sanitize(updated);
   }
 
   // Allow controller to access internal document data for download

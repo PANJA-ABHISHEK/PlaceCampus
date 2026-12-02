@@ -22,11 +22,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DriveStatus, type PlacementDrive } from "@placecampus/shared-types";
-import { HeroWaves, lightHeroClassName } from "@/components/brand/hero-waves";
 import { useAnalytics } from "@/features/analytics/hooks/use-analytics";
 import { usePlacementDrives } from "@/features/drives/hooks/use-drives";
 import { cn } from "@/lib/utils";
-import { isUnknownGroup } from "@/features/placement-head/components/head-ui";
+import { isUnknownGroup, PageHero } from "@/features/placement-head/components/head-ui";
 
 const NAVY = "#10264A";
 const ORANGE = "#FF6500";
@@ -91,7 +90,7 @@ export default function PlacementHeadDashboardPage() {
   const loadingPlacements = analytics.placements.isLoading;
 
   return (
-    <div className="-mt-1 space-y-5 sm:-mt-2 lg:-mt-4">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5">
       <PlacementHeadHero />
 
       <section aria-label="Institution overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -180,93 +179,21 @@ const quickActions: { label: string; href: string; icon: LucideIcon; tone: strin
 
 function PlacementHeadHero() {
   return (
-    <section className={cn(lightHeroClassName, "rounded-3xl px-5 py-5 sm:px-7 sm:py-6 lg:px-8")}>
-      <HeroWaves />
-      <div className="relative flex items-center gap-6">
-        <div className="min-w-0 flex-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200/70 bg-orange-50/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#E25A00]">
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-            Placement Head Workspace
-          </span>
-          <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-[34px]" style={{ color: NAVY }}>
-            Placement Head <span style={{ color: ORANGE }}>Dashboard</span>
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-            Institution-level oversight of placement readiness and outcomes.
-          </p>
-          <nav aria-label="Quick actions" className="mt-4 flex flex-wrap gap-2 sm:gap-2.5">
-            {quickActions.map((action) => (
-              <Link
-                key={action.label}
-                href={action.href}
-                className="group inline-flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white/90 py-1 pl-1 pr-3 text-sm font-semibold shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-orange-200 hover:text-[#E25A00] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6500]"
-                style={{ color: NAVY }}
-              >
-                <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", action.tone)}>
-                  <action.icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                {action.label}
-                <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="pointer-events-none hidden h-[140px] w-[240px] shrink-0 lg:block xl:w-[270px]" aria-hidden="true">
-          <InstitutionIllustration />
-        </div>
-      </div>
-    </section>
+    <PageHero eyebrow="Placement Head workspace" title="Placement Head" highlight="Dashboard" description="Institution-level oversight of placement readiness and outcomes." icon={GraduationCap} showBackLink={false}>
+      <nav aria-label="Quick actions" className="flex w-full flex-wrap gap-2 sm:gap-2.5 lg:justify-end">
+        {quickActions.map((action) => (
+          <Link key={action.label} href={action.href} className="group inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 py-1 pl-1 pr-3 text-sm font-semibold text-[#10264A] shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-orange-200 hover:text-[#E25A00] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6500]">
+            <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", action.tone)}>
+              <action.icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="truncate">{action.label}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </Link>
+        ))}
+      </nav>
+    </PageHero>
   );
 }
-
-function InstitutionIllustration() {
-  return (
-    <svg viewBox="0 0 300 160" className="h-full w-full">
-      <ellipse cx="160" cy="152" rx="130" ry="6" fill="#FF6500" opacity="0.12" />
-      {/* Trees */}
-      <circle cx="30" cy="118" r="18" fill="#22C55E" opacity="0.85" />
-      <circle cx="46" cy="126" r="14" fill="#16A34A" opacity="0.85" />
-      <rect x="35" y="128" width="4" height="20" rx="2" fill="#7C5A3A" />
-      <circle cx="58" cy="140" r="7" fill="#FBBF24" opacity="0.9" />
-      {/* Building */}
-      <path d="M62 78 L122 50 L182 78 Z" fill="#F97316" />
-      <rect x="66" y="78" width="112" height="8" rx="2" fill="#FDBA74" />
-      <rect x="66" y="86" width="112" height="56" fill="#FED7AA" />
-      {[74, 94, 140, 160].map((x) => (
-        <g key={x}>
-          <rect x={x} y="94" width="12" height="10" rx="1.5" fill="#93C5FD" />
-          <rect x={x} y="112" width="12" height="10" rx="1.5" fill="#93C5FD" />
-        </g>
-      ))}
-      {[110, 120, 130].map((x) => (
-        <rect key={x} x={x} y="90" width="5" height="44" rx="1" fill="#FFF7ED" />
-      ))}
-      <rect x="114" y="120" width="16" height="22" rx="2" fill={NAVY} />
-      <circle cx="122" cy="68" r="5" fill="#FFF7ED" />
-      <rect x="62" y="142" width="120" height="6" rx="2" fill="#E2E8F0" />
-      <line x1="122" y1="50" x2="122" y2="30" stroke={NAVY} strokeWidth="2" />
-      <path d="M122 30 h14 l-4 5 l4 5 h-14 z" fill="#FF6500" />
-      {/* Clipboard */}
-      <rect x="196" y="22" width="78" height="112" rx="10" fill={NAVY} />
-      <rect x="202" y="30" width="66" height="98" rx="6" fill="#FFFFFF" />
-      <rect x="222" y="16" width="26" height="12" rx="4" fill="#334E7A" />
-      {[46, 66, 86].map((y) => (
-        <g key={y}>
-          <path d={`M210 ${y} l4 4 l7 -8`} fill="none" stroke="#FF6500" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="226" y={y - 3} width="34" height="4" rx="2" fill="#CBD5E1" />
-        </g>
-      ))}
-      {/* Chart card */}
-      <rect x="230" y="92" width="62" height="50" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
-      {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={240 + i * 12} y={130 - (i + 1) * 7} width="8" height={(i + 1) * 7} rx="1.5" fill="#FB923C" />
-      ))}
-      <path d="M238 118 L254 108 L266 112 L284 98" fill="none" stroke="#FF6500" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M278 97 h7 v7" fill="none" stroke="#FF6500" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Overview cards                                                      */
 /* ------------------------------------------------------------------ */

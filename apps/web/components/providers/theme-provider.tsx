@@ -1,30 +1,21 @@
 "use client";
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 interface ThemeProviderProps {
   children: ReactNode;
 }
 
-/** Portals whose screens are styled for both light and dark themes. */
-const THEMEABLE_PREFIXES = ["/student"];
-
 export function ThemeProvider({ children }: ThemeProviderProps) {
-  const pathname = usePathname() ?? "";
-  const themeable = THEMEABLE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-
   return (
     <NextThemesProvider
       attribute="class"
       defaultTheme="light"
-      enableSystem
+      enableSystem={false}
       disableTransitionOnChange
-      // Everything else (landing, sign-in, staff portals) stays light whatever the student picked.
-      forcedTheme={themeable ? undefined : "light"}
+      // Keep all portals on the same light palette, regardless of saved browser preferences.
+      forcedTheme="light"
     >
       {children}
     </NextThemesProvider>

@@ -23,6 +23,8 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: FRONTEND_URLS
+        value: http://localhost:3000
       # Keep uploads durable on Render's ephemeral filesystem by using Cloudinary.
       - key: CLOUDINARY_URL
         sync: false

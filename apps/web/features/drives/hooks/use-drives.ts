@@ -94,6 +94,33 @@ export function usePlacementDrives() {
   });
 }
 
+type EligibleStudentsResponse = {
+  students?: Array<{ id: string; eligibility?: { eligible?: boolean } }>;
+};
+
+/** Count unique students eligible for at least one published drive. */
+export function usePlacementEligibilitySummary(driveIds: string[]) {
+  const queries = useQueries({
+    queries: driveIds.map((driveId) => ({
+      queryKey: ["placement", "eligible-students", driveId],
+      queryFn: () => apiClient.get<EligibleStudentsResponse>(`/placement/drives/${driveId}/eligible-students`),
+      staleTime: 30_000,
+    })),
+  });
+  const eligibleIds = new Set(
+    queries.flatMap((query) =>
+      (query.data?.students ?? [])
+        .filter((student) => student.eligibility?.eligible)
+        .map((student) => String(student.id)),
+    ),
+  );
+  return {
+    count: eligibleIds.size,
+    isLoading: queries.some((query) => query.isLoading),
+    isError: queries.some((query) => query.isError),
+  };
+}
+
 export function usePlacementDrive(id: string) {
   return useQuery({
     queryKey: ["placement", "drives", id],
@@ -142,6 +169,7 @@ export function useUpdateDrive() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ["placement", "drives"] });
       queryClient.invalidateQueries({ queryKey: ["placement", "drives", id] });
+      queryClient.invalidateQueries({ queryKey: ["placement", "eligible-students"] });
     },
   });
 }
@@ -158,6 +186,10 @@ export function usePublishDrive() {
     onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ["placement", "drives"] });
       queryClient.invalidateQueries({ queryKey: ["placement", "drives", id] });
+      queryClient.invalidateQueries({ queryKey: ["placement", "eligible-students"] });
+      queryClient.invalidateQueries({ queryKey: ["student", "drives"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 }

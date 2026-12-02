@@ -17,11 +17,10 @@ import {
   Target,
   TrendingUp,
   CheckCircle,
-  AlertCircle,
-  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
+import { PlacementPageHeader, PlacementStatusBadge } from '@/features/placement-operations/components/placement-ui';
 
 export default function PlacementApplicationReviewPage() {
   const { id } = useParams() as { id: string };
@@ -73,28 +72,14 @@ export default function PlacementApplicationReviewPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex justify-between items-start">
+      <div className="flex flex-col gap-4">
         <Link
           href="/placement/applications"
-          className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-heading transition-colors"
+          className="inline-flex w-fit items-center text-sm font-semibold text-slate-500 transition-colors hover:text-[#E85C18]"
         >
-          <ArrowLeft className="w-4 h-4 mr-1" /> Back to Applications
+          <ArrowLeft className="mr-1 h-4 w-4" /> Back to Applications
         </Link>
-        <span
-          className={`text-xs px-3 py-1.5 rounded-full font-bold uppercase tracking-wider border ${
-            application.status === ApplicationStatus.APPLIED
-              ? "bg-blue-50 text-blue-700 border-blue-200"
-              : application.status === ApplicationStatus.UNDER_REVIEW
-                ? "bg-yellow-50 text-yellow-700 border-yellow-200"
-                : application.status === ApplicationStatus.SHORTLISTED
-                  ? "bg-green-50 text-green-700 border-green-200"
-                  : application.status === ApplicationStatus.REJECTED
-                    ? "bg-red-50 text-red-700 border-red-200"
-                    : "bg-gray-100 text-gray-700 border-gray-200"
-          }`}
-        >
-          {application.status.replace("_", " ")}
-        </span>
+        <PlacementPageHeader section="Recruitment" context="Candidate Applications" title="Application Review" description={`Review application ${application.id.slice(-8)} and its placement readiness details.`} icon={User} action={<PlacementStatusBadge status={application.status} />} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

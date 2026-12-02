@@ -45,7 +45,10 @@ export class FacultyController {
     @CurrentUser() user: any,
     @Query() query: any,
   ): Promise<any[]> {
-    return this.facultyService.getPendingReviews({ userId: user.userId, role: user.role }, query);
+    return this.facultyService.getPendingReviews(
+      { userId: user.userId, role: user.role },
+      query,
+    );
   }
 
   @Get(':id')
@@ -55,28 +58,61 @@ export class FacultyController {
     @Param('id') id: string,
     @CurrentUser() user: any,
   ): Promise<any> {
-    return this.facultyService.getReviewDetail(id, { userId: user.userId, role: user.role });
+    return this.facultyService.getReviewDetail(id, {
+      userId: user.userId,
+      role: user.role,
+    });
+  }
+
+  @Post(':id/retry-analysis')
+  @Roles(UserRole.FACULTY, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Retry a failed advisory AI analysis for an assigned review',
+  })
+  retryAiAnalysis(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.facultyService.retryAiAnalysis(id, {
+      userId: user.userId,
+      role: user.role,
+    });
   }
 
   @Post(':id/claim')
   @Roles(UserRole.FACULTY, UserRole.ADMIN)
   @ApiOperation({ summary: 'Claim or renew the 30-minute review lock' })
   claimReview(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.facultyService.claimReview(id, { userId: user.userId, role: user.role });
+    return this.facultyService.claimReview(id, {
+      userId: user.userId,
+      role: user.role,
+    });
   }
 
   @Post(':id/escalate')
   @Roles(UserRole.FACULTY, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Escalate to the Review Coordinator with a reason code' })
-  escalate(@Param('id') id: string, @Body() dto: EscalateReviewDto, @CurrentUser() user: any) {
-    return this.facultyService.escalate(id, { userId: user.userId, role: user.role }, dto);
+  @ApiOperation({
+    summary: 'Escalate to the Review Coordinator with a reason code',
+  })
+  escalate(
+    @Param('id') id: string,
+    @Body() dto: EscalateReviewDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.facultyService.escalate(
+      id,
+      { userId: user.userId, role: user.role },
+      dto,
+    );
   }
 
   @Post(':id/release')
   @Roles(UserRole.FACULTY, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Release the review lock (the item stays assigned)' })
+  @ApiOperation({
+    summary: 'Release the review lock (the item stays assigned)',
+  })
   releaseReview(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.facultyService.releaseReview(id, { userId: user.userId, role: user.role });
+    return this.facultyService.releaseReview(id, {
+      userId: user.userId,
+      role: user.role,
+    });
   }
 
   @Patch(':id/approve')
@@ -87,10 +123,14 @@ export class FacultyController {
     @CurrentUser() user: any,
     @Body() dto: ReviewCommentDto,
   ): Promise<any> {
-    return this.facultyService.makeDecision(id, { userId: user.userId, role: user.role }, {
-      action: ReviewAction.APPROVE,
-      reason: dto.reason,
-    });
+    return this.facultyService.makeDecision(
+      id,
+      { userId: user.userId, role: user.role },
+      {
+        action: ReviewAction.APPROVE,
+        reason: dto.reason,
+      },
+    );
   }
 
   @Patch(':id/reject')
@@ -103,10 +143,14 @@ export class FacultyController {
   ): Promise<any> {
     if (!dto.reason)
       throw new BadRequestException('Reason required for rejection');
-    return this.facultyService.makeDecision(id, { userId: user.userId, role: user.role }, {
-      action: ReviewAction.REJECT,
-      reason: dto.reason,
-    });
+    return this.facultyService.makeDecision(
+      id,
+      { userId: user.userId, role: user.role },
+      {
+        action: ReviewAction.REJECT,
+        reason: dto.reason,
+      },
+    );
   }
 
   @Patch(':id/request-resubmission')
@@ -119,10 +163,14 @@ export class FacultyController {
   ): Promise<any> {
     if (!dto.reason)
       throw new BadRequestException('Reason required for resubmission request');
-    return this.facultyService.makeDecision(id, { userId: user.userId, role: user.role }, {
-      action: ReviewAction.REQUEST_RESUBMISSION,
-      reason: dto.reason,
-    });
+    return this.facultyService.makeDecision(
+      id,
+      { userId: user.userId, role: user.role },
+      {
+        action: ReviewAction.REQUEST_RESUBMISSION,
+        reason: dto.reason,
+      },
+    );
   }
 
   @Get(':id/document/download')
@@ -135,7 +183,10 @@ export class FacultyController {
     @CurrentUser() user: any,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const documentMeta = await this.facultyService.getDocumentMeta(id, { userId: user.userId, role: user.role });
+    const documentMeta = await this.facultyService.getDocumentMeta(id, {
+      userId: user.userId,
+      role: user.role,
+    });
 
     if (!(documentMeta as any).key) {
       throw new BadRequestException(
@@ -169,14 +220,26 @@ export class ReviewCoordinatorController {
   constructor(private readonly facultyService: FacultyService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Coordinator queue (unroutable and escalated) or all overdue reviews' })
+  @ApiOperation({
+    summary:
+      'Coordinator queue (unroutable and escalated) or all overdue reviews',
+  })
   queue(@Query('filter') filter?: 'coordinator' | 'overdue') {
-    return this.facultyService.coordinatorQueue(filter === 'overdue' ? 'overdue' : 'coordinator');
+    return this.facultyService.coordinatorQueue(
+      filter === 'overdue' ? 'overdue' : 'coordinator',
+    );
   }
 
   @Post(':id/reassign')
   @ApiOperation({ summary: 'Assign a review to a reviewer (reason required)' })
-  reassign(@Param('id') id: string, @Body() dto: ReassignReviewDto, @CurrentUser() user: any) {
-    return this.facultyService.reassignReview(id, dto.reviewerId, dto.reason, { userId: user.userId, role: user.role });
+  reassign(
+    @Param('id') id: string,
+    @Body() dto: ReassignReviewDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.facultyService.reassignReview(id, dto.reviewerId, dto.reason, {
+      userId: user.userId,
+      role: user.role,
+    });
   }
 }

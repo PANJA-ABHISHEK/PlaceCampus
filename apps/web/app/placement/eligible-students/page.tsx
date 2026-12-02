@@ -16,6 +16,7 @@ import { DriveStatus } from '@placecampus/shared-types';
 import { apiClient } from '@/lib/api-client';
 import { usePlacementDrives } from '@/features/drives/hooks/use-drives';
 import { GapAnalysisDialog } from '@/features/drives/components/drive-insights';
+import { PlacementPageHeader } from '@/features/placement-operations/components/placement-ui';
 
 type EligibilityCheck = { type: string; result?: string; reason?: string };
 type EligibleStudent = {
@@ -72,22 +73,7 @@ export default function EligibleStudentsPage() {
 
   return (
     <div className="space-y-6 sm:space-y-7">
-      <header className="flex items-center gap-4">
-        <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#fff0e8] text-[#ff6b1a] sm:flex">
-          <UsersRound className="h-7 w-7" aria-hidden="true" />
-        </span>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 sm:text-sm">
-            Placement Management
-          </p>
-          <h1 className="mt-1 text-3xl font-bold leading-tight tracking-tight text-[#142b4d] sm:text-[34px]">
-            Eligible Students
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-            Find students who meet the eligibility requirements for each published placement drive.
-          </p>
-        </div>
-      </header>
+      <PlacementPageHeader section="Recruitment" context="Student Eligibility" title="Eligible Students" description="Find students who meet the eligibility requirements for each published placement drive." icon={UsersRound} />
 
       <section aria-label="Select a drive and search students" className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-2 lg:gap-6">
         <div className="min-w-0">

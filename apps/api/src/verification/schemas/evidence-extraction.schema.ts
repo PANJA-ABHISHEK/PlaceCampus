@@ -23,7 +23,7 @@ export class EvidenceExtraction extends Document {
   @Prop()
   fileId?: string;
 
-  @Prop({ required: true, enum: ['PDF_TEXT', 'OCR', 'MIXED', 'NONE'] })
+  @Prop({ required: true, enum: ['PDF_TEXT', 'DOCX', 'OCR', 'MIXED', 'NONE'] })
   method: string;
 
   @Prop({ required: true, enum: ['COMPLETED', 'PARTIAL', 'FAILED'] })

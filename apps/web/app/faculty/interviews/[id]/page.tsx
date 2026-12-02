@@ -48,6 +48,7 @@ import { getInitials } from "@/components/layout/user-menu";
 import { useNow } from "@/features/interviews/hooks/use-now";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
+import { FacultyPageHeader } from "@/features/faculty/components/faculty-page-header";
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : "Please try again.");
 
@@ -77,6 +78,7 @@ export default function FacultyInterviewDetailPage() {
   if (isLoading) {
     return (
       <div className="mx-auto max-w-4xl space-y-4" aria-busy="true">
+        <FacultyPageHeader title="Interview Details" description="Review the schedule, student information, and evaluation for this faculty interview." />
         <Skeleton className="h-10 w-40 rounded-xl" />
         <Skeleton className="h-[180px] rounded-2xl" />
         <Skeleton className="h-[380px] rounded-2xl" />
@@ -86,11 +88,14 @@ export default function FacultyInterviewDetailPage() {
 
   if (isError || !interview) {
     return (
-      <div className="mx-auto max-w-md space-y-4 rounded-2xl border bg-white p-8 text-center">
-        <p className="font-semibold">Interview not found</p>
-        <Link href="/faculty/interviews" className="inline-flex h-10 items-center rounded-xl bg-[hsl(var(--primary))] px-4 text-sm font-semibold text-white">
-          Back to interviews
-        </Link>
+      <div className="mx-auto max-w-4xl space-y-5">
+        <FacultyPageHeader title="Interview Details" description="Review the schedule, student information, and evaluation for this faculty interview." />
+        <div className="mx-auto max-w-md space-y-4 rounded-2xl border bg-white p-8 text-center">
+          <p className="font-semibold">Interview not found</p>
+          <Link href="/faculty/interviews" className="inline-flex h-10 items-center rounded-xl bg-[hsl(var(--primary))] px-4 text-sm font-semibold text-white">
+            Back to interviews
+          </Link>
+        </div>
       </div>
     );
   }
@@ -115,6 +120,7 @@ export default function FacultyInterviewDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5">
+      <FacultyPageHeader title="Interview Details" description={`${interview.title || typeLabel(interview.type)} with ${name}. Review the schedule and evaluation details.`} />
       <Link href="/faculty/interviews" className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-[hsl(var(--foreground)/0.75)] hover:bg-white">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         All interviews

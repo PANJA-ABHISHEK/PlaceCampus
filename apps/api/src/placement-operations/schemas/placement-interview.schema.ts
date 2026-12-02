@@ -5,6 +5,9 @@ export type PlacementInterviewDocument = PlacementInterview & Document;
 
 @Schema({ timestamps: true, collection: 'placement_interviews' })
 export class PlacementInterview {
+  @Prop({ default: false, index: true }) isDemoData: boolean;
+  @Prop({ type: String, index: true }) demoDatasetId?: string;
+
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementDrive', required: true, index: true }) driveId: string;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementApplication', required: true, index: true }) applicationId: string;
   @Prop({ type: String, required: true, index: true }) studentId: string;

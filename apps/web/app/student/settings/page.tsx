@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import {
   Bell,
@@ -11,20 +10,15 @@ import {
   KeyRound,
   Loader2,
   LogOut,
-  Monitor,
-  Moon,
-  Palette,
   PencilLine,
   RotateCcw,
   Settings as SettingsIcon,
   ShieldCheck,
-  Sun,
   UserRound,
 } from "lucide-react";
 import type {
   StudentNotificationPreferences,
   StudentPrivacyPreferences,
-  ThemePreference,
   UpdateStudentPreferencesDto,
 } from "@placecampus/shared-types";
 import { useAuth } from "@/features/auth/components/auth-provider";
@@ -73,17 +67,10 @@ const PRIVACY_LINKS: {
   { key: "showPortfolio", label: "Portfolio website", description: "Show your portfolio URL to recruiters." },
 ];
 
-const THEMES: { value: ThemePreference; label: string; icon: React.ElementType; hint: string }[] = [
-  { value: "light", label: "Light", icon: Sun, hint: "Bright and clean" },
-  { value: "dark", label: "Dark", icon: Moon, hint: "Easier in low light" },
-  { value: "system", label: "System", icon: Monitor, hint: "Match your device" },
-];
-
 const SECTIONS = [
   { id: "account", label: "Account" },
   { id: "notifications", label: "Notifications" },
   { id: "privacy", label: "Privacy" },
-  { id: "appearance", label: "Appearance" },
   { id: "account-actions", label: "Account actions" },
 ];
 
@@ -96,7 +83,6 @@ function formatDate(value?: string) {
 export default function StudentSettingsPage() {
   const router = useRouter();
   const { clearAuth } = useAuth();
-  const { setTheme } = useTheme();
   const settingsQuery = useStudentSettings();
   const updatePreferences = useUpdatePreferences();
   const [changingPassword, setChangingPassword] = React.useState(false);
@@ -113,22 +99,6 @@ export default function StudentSettingsPage() {
         toast.error(error instanceof ApiError ? error.message : "Could not save your settings. Please try again."),
     });
 
-  const onTheme = (theme: ThemePreference) => {
-    if (theme === prefs?.theme) return;
-    const previous = prefs?.theme;
-    setTheme(theme);
-    updatePreferences.mutate(
-      { theme },
-      {
-        onSuccess: () => toast.success(`${THEMES.find((t) => t.value === theme)?.label} theme saved`),
-        onError: () => {
-          if (previous) setTheme(previous);
-          toast.error("Could not save your theme. Please try again.");
-        },
-      },
-    );
-  };
-
   const onLogout = async () => {
     setLoggingOut(true);
     await clearAuth();
@@ -144,7 +114,7 @@ export default function StudentSettingsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] md:text-3xl">Settings</h1>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Manage your account, notifications, privacy and appearance.
+            Manage your account, notifications and privacy.
           </p>
         </div>
       </header>
@@ -152,7 +122,7 @@ export default function StudentSettingsPage() {
       {settingsQuery.isLoading ? (
         <div className="space-y-6" aria-busy="true">
           <span className="sr-only">Loading settings…</span>
-          {Array.from({ length: 4 }, (_, i) => (
+          {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-[220px] rounded-2xl" />
           ))}
         </div>
@@ -329,61 +299,13 @@ export default function StudentSettingsPage() {
               </p>
             </SettingsSection>
 
-            {/* D. Appearance */}
-            <SettingsSection
-              id="appearance"
-              icon={Palette}
-              title="Appearance"
-              description="Saved to your account, so it follows you on every device."
-              delay={180}
-            >
-              <div role="radiogroup" aria-label="Theme" className="grid gap-3 py-3 sm:grid-cols-3">
-                {THEMES.map((option) => {
-                  const selected = prefs.theme === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => onTheme(option.value)}
-                      className={cn(
-                        "flex items-center gap-3 rounded-xl border-2 p-4 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary)/0.5)]",
-                        selected
-                          ? "border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.06)]"
-                          : "border-[hsl(var(--border))] hover:border-[hsl(var(--primary)/0.4)]",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-                          selected
-                            ? "bg-[hsl(var(--primary))] text-white"
-                            : "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]",
-                        )}
-                      >
-                        <option.icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <span>
-                        <span className="block text-sm font-semibold text-[hsl(var(--foreground))]">{option.label}</span>
-                        <span className="block text-xs text-[hsl(var(--muted-foreground))]">{option.hint}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                The theme applies to the student portal. Sign-in pages stay light.
-              </p>
-            </SettingsSection>
-
-            {/* E. Account actions */}
+            {/* D. Account actions */}
             <SettingsSection
               id="account-actions"
               icon={LogOut}
               title="Account actions"
               description="Sign out of PlaceCampus on this device."
-              delay={240}
+              delay={180}
             >
               <div className="flex flex-col gap-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-[hsl(var(--muted-foreground))]">

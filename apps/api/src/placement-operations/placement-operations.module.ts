@@ -12,7 +12,7 @@ import { PlacementInterview, PlacementInterviewSchema } from './schemas/placemen
 import { PlacementOffer, PlacementOfferSchema } from './schemas/placement-offer.schema.js';
 import { PlacementInterviewsController } from './interviews.controller.js';
 import { PlacementInterviewsService } from './interviews.service.js';
-import { PlacementOffersController } from './offers.controller.js';
+import { PlacementOffersController, StudentOffersController } from './offers.controller.js';
 import { PlacementOffersService } from './offers.service.js';
 import { EligibilityModule } from '../eligibility/eligibility.module.js';
 import { PlacementOverviewController } from './overview.controller.js';
@@ -32,7 +32,7 @@ import { PlacementOverviewService } from './overview.service.js';
       { name: PlacementOffer.name, schema: PlacementOfferSchema },
     ]),
   ],
-  controllers: [PlacementCompaniesController, PlacementInterviewsController, PlacementOffersController, PlacementOverviewController],
+  controllers: [PlacementCompaniesController, PlacementInterviewsController, PlacementOffersController, StudentOffersController, PlacementOverviewController],
   providers: [PlacementCompaniesService, PlacementInterviewsService, PlacementOffersService, PlacementOverviewService],
   exports: [MongooseModule],
 })

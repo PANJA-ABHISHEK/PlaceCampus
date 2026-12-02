@@ -106,6 +106,7 @@ export const ELIGIBILITY_META: Record<
 
 export const CHECK_LABEL: Record<EligibilityCheckResult["type"], string> = {
   CGPA: "Minimum CGPA",
+  PERCENTAGE: "Minimum academic percentage",
   BACKLOGS: "Maximum active backlogs",
   GRADUATION_YEAR: "Graduation year",
   DEPARTMENT: "Allowed departments",
@@ -138,6 +139,7 @@ export function summarizeEligibility(
     const fail = result.checks.find((c) => c.result === "FAIL")!;
     if (fail.type === "SKILL") return `${skillName(fail.skill)} at Level ${fail.requiredLevel} is required and not verified yet.`;
     if (fail.type === "CGPA") return `Minimum CGPA of ${fail.requirement} is required (yours: ${fail.actual}).`;
+    if (fail.type === "PERCENTAGE") return `Minimum academic percentage of ${fail.requirement}% is required (yours: ${fail.actual}%).`;
     if (fail.type === "BACKLOGS") return `At most ${fail.requirement} active backlogs allowed (yours: ${fail.actual}).`;
     if (fail.type === "GRADUATION_YEAR") return `For the ${fail.requirement} graduating batch (yours: ${fail.actual}).`;
     if (fail.type === "DEPARTMENT") return "Your department isn't in the allowed list.";
@@ -145,6 +147,7 @@ export function summarizeEligibility(
   }
   const noun: Record<EligibilityCheckResult["type"], string> = {
     CGPA: "CGPA",
+    PERCENTAGE: "academic percentage",
     BACKLOGS: "backlog count",
     GRADUATION_YEAR: "graduation year",
     DEPARTMENT: "department",

@@ -38,6 +38,7 @@ import {
 } from "@/features/student/components/profile/profile-fields";
 import {
   useCreateEvidence,
+  useResubmitEvidence,
   useUpdateEvidence,
   useUploadEvidenceDocument,
 } from "../hooks/use-evidence";
@@ -54,10 +55,7 @@ const ALLOWED_FILE_TYPES: Record<string, string[]> = {
   ".jpg": ["image/jpeg"],
   ".jpeg": ["image/jpeg"],
   ".png": ["image/png"],
-  ".doc": ["application/msword"],
   ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-  ".ppt": ["application/vnd.ms-powerpoint"],
-  ".pptx": ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
 };
 const EVIDENCE_FILE_ACCEPT = Object.keys(ALLOWED_FILE_TYPES).join(",");
 const DESCRIPTION_MAX = 1000;
@@ -195,6 +193,7 @@ function WizardBody({
   const createMutation = useCreateEvidence();
   const updateMutation = useUpdateEvidence();
   const uploadMutation = useUploadEvidenceDocument();
+  const resubmitMutation = useResubmitEvidence();
 
   const [step, setStep] = React.useState(isEdit ? 1 : 0);
   const [file, setFile] = React.useState<File | null>(null);
@@ -325,13 +324,33 @@ function WizardBody({
       }
     }
 
+    if (
+      isEdit && existing && !file &&
+      (existing.status === EvidenceStatus.REJECTED || existing.status === EvidenceStatus.RESUBMISSION_REQUESTED)
+    ) {
+      try {
+        setPhase("saving");
+        uploaded = await resubmitMutation.mutateAsync(existing.id);
+      } catch (error) {
+        setPhase("idle");
+        toast.error("Your changes were saved, but resubmission failed", {
+          description: errorMessage(error, "Please try again."),
+        });
+        return;
+      }
+    }
+
     setPhase("idle");
-    toast.success(isEdit ? "Evidence updated" : "Evidence submitted", {
+    const resubmitting = Boolean(
+      isEdit && existing &&
+      (existing.status === EvidenceStatus.REJECTED || existing.status === EvidenceStatus.RESUBMISSION_REQUESTED),
+    );
+    toast.success(resubmitting ? "Evidence resubmitted" : isEdit ? "Evidence updated" : "Evidence submitted", {
       // The API falls back to faculty review if automatic verification can't start.
       description: uploaded
         ? uploaded.status === EvidenceStatus.NEEDS_REVIEW
-          ? "Your document was uploaded and sent for faculty review."
-          : "Your document was uploaded and verification has started."
+          ? resubmitting ? "Your evidence was sent to faculty for review." : "Your document was uploaded and sent for faculty review."
+          : resubmitting ? "Your evidence is being checked again." : "Your document was uploaded and verification has started."
         : isEdit
           ? "Your changes have been saved."
           : "Attach a supporting document to start verification.",

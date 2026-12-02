@@ -1,9 +1,18 @@
-import { Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { UserRole } from '@placecampus/shared-types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { FacultyPortalService } from './faculty-portal.service.js';
+import { CompleteLearningAssignmentDto } from './dto/complete-learning-assignment.dto.js';
 
 @Controller('student/learning-assignments')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -17,7 +26,15 @@ export class StudentLearningAssignmentsController {
   }
 
   @Patch(':assignmentId/complete')
-  complete(@Req() req: any, @Param('assignmentId') assignmentId: string) {
-    return this.portal.completeStudentLearningAssignment(req.user.id, assignmentId);
+  complete(
+    @Req() req: any,
+    @Param('assignmentId') assignmentId: string,
+    @Body() dto: CompleteLearningAssignmentDto,
+  ) {
+    return this.portal.completeStudentLearningAssignment(
+      req.user.id,
+      assignmentId,
+      dto.submissionText,
+    );
   }
 }

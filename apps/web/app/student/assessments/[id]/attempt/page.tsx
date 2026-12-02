@@ -34,15 +34,19 @@ export default function AssessmentAttemptPage() {
       history?.find((h) => h.assessmentId === id && h.status === "IN_PROGRESS"),
     [history, id],
   );
+  const activeAttemptStartedAt = attempt?.startedAt;
 
   const answers = answersOverride ?? attempt?.answers ?? {};
 
   React.useEffect(() => {
-    if (!attempt) return;
-    setClockNow(Date.now());
+    if (!activeAttemptStartedAt) return;
+    const initialTimer = window.setTimeout(() => setClockNow(Date.now()), 0);
     const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [attempt?.startedAt]);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(timer);
+    };
+  }, [activeAttemptStartedAt]);
 
   if (isAssessmentLoading || isHistoryLoading) {
     return <div className="p-12 text-center">Loading...</div>;
@@ -144,8 +148,8 @@ export default function AssessmentAttemptPage() {
   };
 
   return (
-    <div className="mx-auto min-w-0 max-w-4xl rounded-3xl bg-[#FFFCF9] px-3 py-5 sm:px-5 sm:py-7 lg:px-8 lg:py-9">
-      <div className="mb-6 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mb-8 sm:gap-4">
+    <div className="mx-auto flex min-w-0 flex-col rounded-3xl bg-[#FFFCF9] px-3 py-3 sm:px-5 sm:py-4 lg:h-full lg:min-h-0 lg:px-6 lg:py-4">
+      <div className="mb-3 grid min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:mb-3 sm:gap-4">
         <Button
           variant="ghost"
           onClick={() => router.push("/student/assessments")}
@@ -187,10 +191,10 @@ export default function AssessmentAttemptPage() {
         </div>
       </div>
 
-      <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_-28px_rgba(15,23,42,0.3)] sm:rounded-3xl">
-        <div className="px-5 pt-5 sm:px-8 sm:pt-7 lg:px-10">
-          <div className="mb-3 flex items-center justify-between gap-4">
-            <p className="text-sm font-semibold text-slate-800">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_35px_-28px_rgba(15,23,42,0.3)] sm:rounded-3xl">
+        <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <p className="text-xs font-semibold text-slate-800 sm:text-sm">
               Question {currentQuestionIndex + 1} of {questions.length}
             </p>
             <p className="shrink-0 text-xs font-medium text-slate-500 sm:text-sm">
@@ -198,7 +202,7 @@ export default function AssessmentAttemptPage() {
             </p>
           </div>
           <div
-            className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+            className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 sm:h-2"
             role="progressbar"
             aria-label="Assessment progress"
             aria-valuemin={0}
@@ -214,15 +218,15 @@ export default function AssessmentAttemptPage() {
           </div>
         </div>
 
-        <div className="px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-9 lg:px-10">
-          <div className="mb-3 inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5 lg:px-8">
+          <div className="mb-2 inline-flex rounded-full bg-orange-50 px-3 py-1 text-[11px] font-semibold text-orange-700 sm:text-xs">
             Question {currentQuestionIndex + 1}
           </div>
-          <h2 className="mb-7 break-words text-xl font-semibold leading-relaxed tracking-[-0.02em] text-slate-900 sm:mb-8 sm:text-2xl">
+          <h2 className="mb-4 break-words text-lg font-semibold leading-snug tracking-[-0.02em] text-slate-900 sm:mb-5 sm:text-xl lg:text-2xl">
             {currentQuestion?.questionText}
           </h2>
 
-          <div className="space-y-3" role="group" aria-label="Answer choices">
+          <div className="space-y-2" role="group" aria-label="Answer choices">
             {currentQuestion?.options?.map((option, idx) => {
               const isSelected = answers[currentQuestion.id] === option;
               return (
@@ -231,7 +235,7 @@ export default function AssessmentAttemptPage() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => handleOptionSelect(currentQuestion.id, option)}
-                  className={`group flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 sm:gap-4 sm:px-5 ${
+                  className={`group flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 sm:gap-4 sm:px-4 sm:py-2.5 ${
                     isSelected
                       ? "border-orange-500 bg-orange-50/70 text-slate-900 shadow-[0_0_0_1px_rgba(249,115,22,0.12)]"
                       : "border-slate-200 bg-white text-slate-800 hover:border-orange-300 hover:bg-orange-50/30"
@@ -239,7 +243,7 @@ export default function AssessmentAttemptPage() {
                 >
                   <span
                     aria-hidden="true"
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
                       isSelected
                         ? "bg-orange-100 text-orange-700"
                         : "bg-slate-50 text-slate-500 group-hover:bg-orange-50 group-hover:text-orange-700"
@@ -247,7 +251,7 @@ export default function AssessmentAttemptPage() {
                   >
                     {String.fromCharCode(65 + idx)}
                   </span>
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium leading-relaxed sm:text-base">
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug sm:text-base">
                     {option}
                   </span>
                   <span
@@ -266,12 +270,12 @@ export default function AssessmentAttemptPage() {
           </div>
         </div>
 
-        <footer className="grid grid-cols-2 items-center gap-x-3 gap-y-4 border-t border-slate-200 px-5 py-4 sm:grid-cols-[1fr_auto_1fr] sm:px-8 sm:py-5 lg:px-10">
+        <footer className="grid shrink-0 grid-cols-2 items-center gap-x-3 gap-y-2 border-t border-slate-200 px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:px-6 sm:py-3 lg:px-8">
           <Button
             variant="outline"
             onClick={() => setCurrentQuestionIndex((p) => Math.max(0, p - 1))}
             disabled={currentQuestionIndex === 0}
-            className="h-11 w-full border-slate-200 bg-white px-3 text-slate-700 hover:border-slate-300 hover:bg-slate-50 sm:w-36"
+            className="h-10 w-full border-slate-200 bg-white px-3 text-slate-700 hover:border-slate-300 hover:bg-slate-50 sm:w-36"
           >
             <ArrowLeft aria-hidden="true" />
             Previous
@@ -288,7 +292,7 @@ export default function AssessmentAttemptPage() {
             <Button
               onClick={handleSubmit}
               disabled={submitMutation.isPending}
-              className="h-11 w-full px-3 sm:w-44"
+              className="h-10 w-full px-3 sm:w-44"
             >
               {submitMutation.isPending ? "Submitting..." : "Submit Assessment"}
             </Button>
@@ -299,7 +303,7 @@ export default function AssessmentAttemptPage() {
                   Math.min(questions.length - 1, p + 1),
                 )
               }
-              className="h-11 w-full px-3 sm:w-36"
+              className="h-10 w-full px-3 sm:w-36"
             >
               Next
               <ArrowRight aria-hidden="true" />
