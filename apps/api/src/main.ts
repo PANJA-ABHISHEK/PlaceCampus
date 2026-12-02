@@ -30,6 +30,12 @@ async function bootstrap() {
     'FRONTEND_URL',
     'http://localhost:3000',
   );
+  const additionalFrontendUrls = configService
+    .get<string>('FRONTEND_URLS', '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean);
+  const allowedFrontendUrls = new Set([frontendUrl, ...additionalFrontendUrls]);
   const isLocalDevelopmentOrigin = (origin: string) => {
     try {
       const parsedOrigin = new URL(origin);
@@ -49,7 +55,7 @@ async function bootstrap() {
     ) => {
       const isAllowed =
         !origin ||
-        origin === frontendUrl ||
+        allowedFrontendUrls.has(origin) ||
         (process.env.NODE_ENV !== 'production' &&
           isLocalDevelopmentOrigin(origin));
 
