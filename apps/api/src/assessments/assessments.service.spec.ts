@@ -7,6 +7,8 @@ import { Types } from 'mongoose';
 import { AssessmentAttemptStatus } from '@placecampus/shared-types';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { StudentProfile } from '../students/schemas/student-profile.schema.js';
+import { User } from '../users/schemas/user.schema.js';
 
 describe('AssessmentsService', () => {
   let service: AssessmentsService;
@@ -17,6 +19,8 @@ describe('AssessmentsService', () => {
     findById: vi.fn(),
   };
   const mockAttemptModel = { find: vi.fn(), findOne: vi.fn() };
+  const mockProfileModel = { find: vi.fn(), countDocuments: vi.fn() };
+  const mockUserModel = { find: vi.fn() };
   const mockEventEmitter = { emit: vi.fn() };
 
   beforeEach(async () => {
@@ -31,6 +35,8 @@ describe('AssessmentsService', () => {
           provide: getModelToken(AssessmentAttempt.name),
           useValue: mockAttemptModel,
         },
+        { provide: getModelToken(StudentProfile.name), useValue: mockProfileModel },
+        { provide: getModelToken(User.name), useValue: mockUserModel },
         { provide: EventEmitter2, useValue: mockEventEmitter },
       ],
     }).compile();

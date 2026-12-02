@@ -124,7 +124,7 @@ const ALL_BRANCHES = branches.map((b) => b.name) as BranchName[];
 
 const skillPools: Record<BranchName, string[]> = {
   'Computer Science Engineering': ['Java', 'Python', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'SQL', 'MongoDB', 'Docker', 'AWS', 'Data Structures', 'Spring Boot', 'Machine Learning', 'Git'],
-  'Information Technology': ['Java', 'Python', 'JavaScript', 'React', 'Node.js', 'SQL', 'HTML/CSS', 'Spring Boot', 'Linux', 'Git', 'Power BI', 'Docker'],
+  'Information Technology': ['Java', 'Python', 'JavaScript', 'React', 'Node.js', 'SQL', 'HTML/CSS', 'Spring Boot', 'Linux', 'Git', 'Power BI', 'Docker', 'AWS'],
   'Electronics and Communication': ['C++', 'Python', 'Embedded C', 'MATLAB', 'SQL', 'Linux', 'IoT', 'Java', 'Machine Learning', 'JavaScript'],
   'Electrical Engineering': ['Python', 'MATLAB', 'C++', 'SQL', 'Power Systems', 'Excel', 'Power BI', 'Java', 'Linux'],
   'Mechanical Engineering': ['AutoCAD', 'SolidWorks', 'Python', 'Excel', 'SQL', 'Power BI', 'MATLAB', 'Java'],
@@ -148,6 +148,7 @@ const driveDefinitions: {
   company: string; industry: string; about: string; location: string; workMode: string;
   role: string; packageLabel: string; employmentType: string; lifecycle: Lifecycle;
   branches: BranchName[]; minCgpa: number; graduationYear?: number; skills: string[]; target: number;
+  openEligibility?: boolean;
 }[] = [
   { company: 'Northstar Digital Labs', industry: 'Software Products', about: 'Builds collaboration software for mid-sized enterprises.', location: 'Bengaluru', workMode: 'HYBRID', role: 'Software Development Engineer', packageLabel: '₹14–18 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: [CSE, IT, ECE], minCgpa: 7, graduationYear: 2027, skills: ['Data Structures', 'Java', 'SQL'], target: 42 },
   { company: 'Copperleaf Analytics', industry: 'Data & Analytics', about: 'Decision-intelligence consultancy serving retail and logistics clients.', location: 'Pune', workMode: 'ONSITE', role: 'Data Analyst', packageLabel: '₹7–9 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 6.5, skills: ['SQL', 'Python', 'Power BI'], target: 56 },
@@ -157,6 +158,11 @@ const driveDefinitions: {
   { company: 'Bluepeak Networks', industry: 'Telecommunications', about: 'Network infrastructure and connectivity software.', location: 'Chennai', workMode: 'ONSITE', role: 'Backend Developer', packageLabel: '₹12–15 LPA', employmentType: 'Full-time', lifecycle: 'COMPLETED', branches: [CSE, IT, ECE], minCgpa: 7, skills: ['Java', 'Spring Boot', 'SQL'], target: 44 },
   { company: 'Meridian Mobility Works', industry: 'Automotive & EV', about: 'Electric-mobility engineering and connected-vehicle software.', location: 'Pune', workMode: 'ONSITE', role: 'Java Developer', packageLabel: '₹6.5–8 LPA', employmentType: 'Full-time', lifecycle: 'COMPLETED', branches: ALL_BRANCHES, minCgpa: 6, skills: ['Java', 'SQL', 'Git'], target: 52 },
   { company: 'HelioGrid Energy', industry: 'Renewable Energy', about: 'Grid-management software for solar and wind operators.', location: 'Gurugram', workMode: 'HYBRID', role: 'Full Stack Developer', packageLabel: '₹9–12 LPA', employmentType: 'Full-time', lifecycle: 'EXPIRED', branches: [CSE, IT, ECE, EE], minCgpa: 6.5, skills: ['JavaScript', 'Node.js', 'MongoDB'], target: 44 },
+  // A clearly open entry-level opportunity ensures students can discover and
+  // apply to at least one drive while building verified skills or completing
+  // their academic profile. With no configured criteria, the eligibility
+  // engine correctly treats every student as eligible.
+  { company: 'Campus Launchpad', industry: 'Graduate Careers', about: 'A fictional early-career program introducing graduates to mentored project work.', location: 'Remote', workMode: 'REMOTE', role: 'Graduate Associate', packageLabel: '₹5–7 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
 ];
 
 const S = ApplicationStatus;
@@ -268,6 +274,23 @@ async function seed() {
       registeredAt: new Date(now - intBetween(95, 240) * DAY - intBetween(0, 23) * HOUR),
     };
   });
+
+  // Keep a small, explicit cloud-ready subset in the synthetic cohort so the
+  // Quarryline drive has real, explainable eligible rows in the placement
+  // officer view. These are ordinary demo profiles with matching academics,
+  // department and verified skills, not presentation-only rows.
+  for (const [index, cgpa] of [[21, 7.2], [22, 7.8], [23, 8.4]] as const) {
+    const student = students[index];
+    student.branch = IT;
+    student.graduationYear = 2027;
+    student.cgpa = cgpa;
+    student.skills = ['Linux', 'Docker', 'AWS', 'Git', 'Python'];
+    student.registrationNumber = `DEMO-2027-IT-${String(index + 1).padStart(3, '0')}`;
+    student.projects = [
+      'AWS-hosted Docker deployment pipeline',
+      'Linux service monitoring dashboard',
+    ];
+  }
 
   // A realistic but entirely fictional teaching roster for the faculty portal.
   const faculty = Array.from({ length: FACULTY_COUNT }, (_, i) => {
@@ -468,7 +491,10 @@ async function seed() {
   }
 
   // ---- Canonical skills, assessments, attempts and verified student skills ----
-  const skillNames = [...new Set(studentRecords.flatMap((student) => student.data.skills))];
+  const skillNames = [...new Set([
+    ...studentRecords.flatMap((student) => student.data.skills),
+    ...driveDefinitions.flatMap((drive) => drive.skills),
+  ])];
   const skillByName = new Map<string, any>();
   for (const name of skillNames) {
     const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -792,9 +818,9 @@ async function seed() {
         applicationStart: new Date(opens).toISOString(), applicationDeadline: new Date(deadline).toISOString(), driveDate: new Date(driveDate).toISOString(),
         status: def.lifecycle === 'COMPLETED' || def.lifecycle === 'EXPIRED' ? DriveStatus.CLOSED : DriveStatus.PUBLISHED,
         demoLifecycleStatus: def.lifecycle,
-        requirements: {
+        requirements: def.openEligibility ? { skills: [] } : {
           minimumCGPA: def.minCgpa, maximumBacklogs: 0, graduationYear: def.graduationYear, allowedDepartments: def.branches,
-          skills: def.skills.map((skillName, j) => ({ skillId: skillName.toLowerCase().replace(/[^a-z0-9]+/g, '-'), skillName, minimumLevel: j === 0 ? 3 : 2, isOptional: j === 2 })),
+          skills: def.skills.map((skillName, j) => ({ skillId: String(skillByName.get(skillName)._id), skillName, minimumLevel: j === 0 ? 3 : 2, isOptional: j === 2 })),
         },
         createdBy: officer._id, createdAt: new Date(opens - 7 * DAY), updatedAt: new Date(Math.min(now, opens)),
       } },

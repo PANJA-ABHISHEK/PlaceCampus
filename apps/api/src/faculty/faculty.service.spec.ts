@@ -20,6 +20,7 @@ import { FacultyAssignment } from '../assignments/schemas/faculty-assignment.sch
 import { AssignmentsService } from '../assignments/assignments.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { VerificationService } from '../verification/verification.service.js';
 
 describe('FacultyService', () => {
   let service: FacultyService;
@@ -84,6 +85,7 @@ describe('FacultyService', () => {
         { provide: getModelToken(FacultyAssignment.name), useValue: { exists: vi.fn() } },
         { provide: AssignmentsService, useValue: { assignReviewer: vi.fn() } },
         { provide: AuditService, useValue: { logAction: vi.fn() } },
+        { provide: VerificationService, useValue: { startMissingVerification: vi.fn().mockResolvedValue(undefined) } },
         { provide: StorageService, useValue: {} },
         { provide: EventEmitter2, useValue: mockEventEmitter },
       ],

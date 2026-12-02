@@ -2,27 +2,24 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useDrives } from "@/features/drives/hooks/use-drives";
+import { usePlacementDrives } from "@/features/drives/hooks/use-drives";
 import { useDriveApplications } from "@/features/applications/hooks/use-applications";
 import { ApplicationStatus, DriveStatus } from "@placecampus/shared-types";
-import { Building2, Search, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function PlacementApplicationsPage() {
-  const { data: drives, isLoading: isDrivesLoading } = useDrives();
+  const { data: drives, isLoading: isDrivesLoading, isError: isDrivesError, refetch } = usePlacementDrives();
 
-  // We'll select the first published drive by default for demo purposes,
-  // or allow the user to select one.
-  const publishedDrives =
-    drives?.filter((d) => d.status === DriveStatus.PUBLISHED) || [];
+  const placementDrives = drives ?? [];
+  const publishedDrives = placementDrives.filter((d) => d.status === DriveStatus.PUBLISHED);
   const [selectedDriveId, setSelectedDriveId] = useState("");
-  const activeDriveId = publishedDrives.some(
+  const activeDriveId = placementDrives.some(
     (drive) => drive.id === selectedDriveId,
   )
     ? selectedDriveId
-    : (publishedDrives[0]?.id ?? "");
+    : (publishedDrives[0]?.id ?? placementDrives[0]?.id ?? "");
 
-  const { data: applications, isLoading: isAppsLoading } =
+  const { data: applications, isLoading: isAppsLoading, isError: isAppsError, refetch: refetchApplications } =
     useDriveApplications(activeDriveId);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -54,9 +51,9 @@ export default function PlacementApplicationsPage() {
               <option value="" disabled>
                 Select a Drive
               </option>
-              {publishedDrives.map((d) => (
+              {placementDrives.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.companyName} - {d.roleTitle}
+                  {d.companyName} - {d.roleTitle} ({d.status.toLowerCase().replaceAll("_", " ")})
                 </option>
               ))}
             </select>
@@ -121,9 +118,14 @@ export default function PlacementApplicationsPage() {
         <div className="p-12 text-center text-muted-foreground animate-pulse bg-white rounded-xl border">
           Loading applications...
         </div>
+      ) : isDrivesError || isAppsError ? (
+        <div role="alert" className="p-12 text-center text-red-700 bg-red-50 rounded-xl border border-red-200">
+          {isDrivesError ? "Placement drives could not be loaded." : "Applications could not be loaded."}{' '}
+          <button type="button" onClick={() => { if (isDrivesError) void refetch(); if (isAppsError) void refetchApplications(); }} className="font-semibold underline underline-offset-2">Try again</button>
+        </div>
       ) : !activeDriveId ? (
         <div className="p-12 text-center text-muted-foreground bg-gray-50 rounded-xl border-2 border-dashed">
-          Please select an active drive to view applications.
+          No placement drives are available yet. Create a drive before reviewing applications.
         </div>
       ) : filteredApps.length === 0 ? (
         <div className="p-12 text-center text-muted-foreground bg-gray-50 rounded-xl border-2 border-dashed">

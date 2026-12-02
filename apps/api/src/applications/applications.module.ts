@@ -10,6 +10,7 @@ import { DrivesModule } from '../drives/drives.module.js';
 import { EligibilityModule } from '../eligibility/eligibility.module.js';
 import { MatchingModule } from '../matching/matching.module.js';
 import { ReadinessModule } from '../readiness/readiness.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ReadinessModule } from '../readiness/readiness.module.js';
     EligibilityModule,
     MatchingModule,
     ReadinessModule,
+    AuditModule,
   ],
   controllers: [ApplicationsController],
   providers: [ApplicationsService],

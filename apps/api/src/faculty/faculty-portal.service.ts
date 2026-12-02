@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
@@ -29,6 +29,10 @@ import {
 } from '../interviews/schemas/mock-interview.schema.js';
 import { AssignmentsService } from '../assignments/assignments.service.js';
 import { FacultyService, ReviewViewer } from './faculty.service.js';
+import { PreparationPlan, PreparationPlanDocument } from '../preparation/schemas/preparation-plan.schema.js';
+import { StudentLearningAssignment, StudentLearningAssignmentDocument } from './schemas/student-learning-assignment.schema.js';
+import { CreateLearningAssignmentDto } from './dto/create-learning-assignment.dto.js';
+import { PlacementDrive } from '../drives/schemas/placement-drive.schema.js';
 
 /** Matches the web's isUpcoming(): a slot (max 120 min) stays listed until 30 min after it ends. */
 const UPCOMING_GRACE_MINUTES = 150;
@@ -51,6 +55,12 @@ export class FacultyPortalService {
     private skillProfileModel: Model<StudentSkillProfileDocument>,
     @InjectModel(MockInterview.name)
     private interviewModel: Model<MockInterviewDocument>,
+    @InjectModel(PreparationPlan.name)
+    private preparationPlanModel: Model<PreparationPlanDocument>,
+    @InjectModel(StudentLearningAssignment.name)
+    private learningAssignmentModel: Model<StudentLearningAssignmentDocument>,
+    @InjectModel(PlacementDrive.name)
+    private placementDriveModel: Model<any>,
     private readonly assignments: AssignmentsService,
     private readonly facultyService: FacultyService,
   ) {}
@@ -149,7 +159,7 @@ export class FacultyPortalService {
     ]);
     if (!summary) throw new NotFoundException('Student not found');
 
-    const [profile, readiness, skillProfile, evidence, interviews] = await Promise.all([
+    const [profile, readiness, skillProfile, evidence, interviews, preparationPlans, learningAssignments] = await Promise.all([
       this.profileModel.findOne({ userId: studentId }).select('cgpa phone').lean().exec(),
       this.readinessModel.findOne({ studentId }).sort({ calculatedAt: -1 }).lean().exec(),
       this.skillProfileModel.findOne({ studentId }).lean().exec(),
@@ -165,7 +175,11 @@ export class FacultyPortalService {
         .sort({ scheduledAt: -1 })
         .lean()
         .exec(),
+      this.preparationPlanModel.find({ studentId }).sort({ updatedAt: -1 }).lean().exec(),
+      this.learningAssignmentModel.find({ studentId }).sort({ createdAt: -1 }).lean().exec(),
     ]);
+    const drives = await this.placementDriveModel.find({ _id: { $in: [...new Set(preparationPlans.map((p: any) => p.driveId))] } }).select('companyName roleTitle').lean().exec();
+    const driveById = new Map(drives.map((d: any) => [String(d._id), d]));
 
     return {
       student: { ...summary, cgpa: profile?.cgpa, phone: profile?.phone },
@@ -195,7 +209,63 @@ export class FacultyPortalService {
         status: i.status,
         scheduledAt: i.scheduledAt,
       })),
+      preparationPlans: preparationPlans.map((p: any) => ({ ...p, id: String(p._id), drive: driveById.get(String(p.driveId)) ? { id: String(p.driveId), ...(driveById.get(String(p.driveId)) as any) } : undefined, _id: undefined })),
+      learningAssignments: learningAssignments.map((a: any) => ({ ...a, id: String(a._id), _id: undefined })),
     };
+  }
+
+  async addPreparationFeedback(viewer: ReviewViewer, studentId: string, planId: string, input: { type: 'FEEDBACK' | 'RECOMMENDATION'; message: string }) {
+    if (!Types.ObjectId.isValid(studentId) || !Types.ObjectId.isValid(planId)) throw new NotFoundException('Preparation plan not found');
+    if (viewer.role !== UserRole.ADMIN && !(await this.assignments.isAssigned(viewer.userId, studentId))) {
+      throw new ForbiddenException('This student is not assigned to you.');
+    }
+    const plan = await this.preparationPlanModel.findOne({ _id: planId, studentId }).exec();
+    if (!plan) throw new NotFoundException('Preparation plan not found');
+    const faculty = await this.userModel.findById(viewer.userId).select('fullName').lean().exec();
+    if (!faculty) throw new NotFoundException('Faculty account not found');
+    plan.facultyFeedback = [...(plan.facultyFeedback ?? []), {
+      facultyUserId: viewer.userId,
+      facultyName: faculty.fullName,
+      type: input.type,
+      message: input.message.trim(),
+      createdAt: new Date(),
+    } as any];
+    await plan.save();
+    return plan;
+  }
+
+  async createLearningAssignment(viewer: ReviewViewer, studentId: string, input: CreateLearningAssignmentDto) {
+    if (!Types.ObjectId.isValid(studentId)) throw new NotFoundException('Student not found');
+    if (viewer.role !== UserRole.ADMIN && !(await this.assignments.isAssigned(viewer.userId, studentId))) {
+      throw new ForbiddenException('You can only assign work to students assigned to you.');
+    }
+    const studentExists = await this.userModel.exists({ _id: studentId, role: UserRole.STUDENT });
+    if (!studentExists) throw new NotFoundException('Student not found');
+    if (input.dueDate && new Date(input.dueDate) <= new Date()) throw new BadRequestException('Assignment due date must be in the future.');
+    return this.learningAssignmentModel.create({
+      facultyUserId: viewer.userId,
+      studentId,
+      title: input.title.trim(),
+      instructions: input.instructions.trim(),
+      dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
+      status: 'OPEN',
+    });
+  }
+
+  async getStudentLearningAssignments(studentId: string) {
+    const assignments = await this.learningAssignmentModel.find({ studentId }).sort({ createdAt: -1 }).lean().exec();
+    return assignments.map((assignment: any) => ({ ...assignment, id: String(assignment._id), _id: undefined }));
+  }
+
+  async completeStudentLearningAssignment(studentId: string, assignmentId: string) {
+    if (!Types.ObjectId.isValid(assignmentId)) throw new NotFoundException('Assignment not found');
+    const assignment = await this.learningAssignmentModel.findOneAndUpdate(
+      { _id: assignmentId, studentId },
+      { $set: { status: 'COMPLETED' } },
+      { new: true, runValidators: true },
+    ).exec();
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    return assignment;
   }
 
   /** One row per assigned student: identity, readiness, verified skills, open reviews. */

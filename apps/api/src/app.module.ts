@@ -36,6 +36,7 @@ import { QueuesModule } from './common/queues/queues.module.js';
 import { AssignmentsModule } from './assignments/assignments.module.js';
 import { ImportsModule } from './imports/imports.module.js';
 import { ResumeAnalyzerModule } from './resume-analyzer/resume-analyzer.module.js';
+import { PlacementOperationsModule } from './placement-operations/placement-operations.module.js';
 @Module({
   imports: [
     // ── Configuration ──
@@ -95,6 +96,7 @@ import { ResumeAnalyzerModule } from './resume-analyzer/resume-analyzer.module.j
     AssignmentsModule,
     ImportsModule,
     ResumeAnalyzerModule,
+    PlacementOperationsModule,
   ],
   controllers: [HealthController],
 })

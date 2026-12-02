@@ -14,6 +14,8 @@ import {
 } from './schemas/assessment-attempt.schema.js';
 import { AssessmentAttemptStatus } from '@placecampus/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { StudentProfile } from '../students/schemas/student-profile.schema.js';
+import { User } from '../users/schemas/user.schema.js';
 
 @Injectable()
 export class AssessmentsService {
@@ -24,6 +26,8 @@ export class AssessmentsService {
     private assessmentModel: Model<AssessmentDocument>,
     @InjectModel(AssessmentAttempt.name)
     private attemptModel: Model<AssessmentAttemptDocument>,
+    @InjectModel(StudentProfile.name) private profileModel: Model<any>,
+    @InjectModel(User.name) private userModel: Model<any>,
     @Optional() private eventEmitter?: EventEmitter2,
   ) {}
 
@@ -88,6 +92,42 @@ export class AssessmentsService {
       .lean()
       .exec();
     return attempts.map((a) => this.toAttemptResponse(a));
+  }
+
+  /** Placement officers see evaluated attempt summaries only; answer payloads stay private. */
+  async getPlacementResults(query: { search?: string; department?: string; status?: string; assessmentId?: string; from?: string; to?: string; page?: string; limit?: string }) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
+    const filter: Record<string, any> = {};
+    if (query.status) filter.status = query.status;
+    if (query.assessmentId) filter.assessmentId = query.assessmentId;
+    if (query.from || query.to) filter.createdAt = { ...(query.from ? { $gte: new Date(query.from) } : {}), ...(query.to ? { $lte: new Date(query.to) } : {}) };
+    if (query.search || query.department) {
+      const profiles = await this.profileModel.find(query.department ? { department: query.department } : {}).select('_id userId registrationNumber department').lean().exec();
+      let allowedProfiles = profiles;
+      if (query.search) {
+        const term = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const users = await this.userModel.find({ role: 'student', $or: [{ fullName: { $regex: term, $options: 'i' } }, { email: { $regex: term, $options: 'i' } }] }).select('_id').lean().exec();
+        const userIds = new Set(users.map((user: any) => String(user._id)));
+        allowedProfiles = allowedProfiles.filter((profile: any) => userIds.has(String(profile.userId)) || String(profile.registrationNumber ?? '').toLocaleLowerCase().includes(query.search!.trim().toLocaleLowerCase()));
+      }
+      filter.studentId = { $in: allowedProfiles.map((profile: any) => profile._id) };
+    }
+    const [attempts, total] = await Promise.all([
+      this.attemptModel.find(filter).select('-answers').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('assessmentId', 'title type difficulty passingScore').lean().exec(),
+      this.attemptModel.countDocuments(filter).exec(),
+    ]);
+    const studentProfiles = await this.profileModel.find({ _id: { $in: attempts.map((attempt: any) => attempt.studentId) } }).select('userId department registrationNumber graduationYear').lean().exec();
+    const users = await this.userModel.find({ _id: { $in: studentProfiles.map((profile: any) => profile.userId) } }).select('fullName email').lean().exec();
+    const profileById = new Map(studentProfiles.map((profile: any) => [String(profile._id), profile]));
+    const userById = new Map(users.map((user: any) => [String(user._id), user]));
+    const items = attempts.map((attempt: any) => {
+      const profile = profileById.get(String(attempt.studentId));
+      const user = profile ? userById.get(String(profile.userId)) : undefined;
+      const assessment = attempt.assessmentId && typeof attempt.assessmentId === 'object' ? { id: String(attempt.assessmentId._id), title: attempt.assessmentId.title, type: attempt.assessmentId.type, difficulty: attempt.assessmentId.difficulty, passingScore: attempt.assessmentId.passingScore } : null;
+      return { id: String(attempt._id), status: attempt.status, score: attempt.score ?? null, percentage: attempt.percentage ?? null, passed: attempt.passed ?? null, durationSeconds: attempt.durationSeconds ?? null, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, createdAt: attempt.createdAt, updatedAt: attempt.updatedAt, assessment, student: profile ? { id: String(profile.userId), name: user?.fullName ?? 'Unknown student', email: user?.email ?? '', department: profile.department ?? '', registrationNumber: profile.registrationNumber ?? '', graduationYear: profile.graduationYear ?? null } : null };
+    });
+    return { items, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
 
   async getAttemptById(attemptId: string, studentId: string) {

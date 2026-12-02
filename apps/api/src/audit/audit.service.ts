@@ -61,6 +61,38 @@ export class AuditService {
     }));
   }
 
+  async placementActivity(query: { page?: number; limit?: number; action?: string; search?: string }) {
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(100, Math.max(1, query.limit ?? 25));
+    const filter: Record<string, any> = { actorRole: UserRole.PLACEMENT_OFFICER };
+    if (query.action) filter.action = query.action;
+    if (query.search?.trim()) {
+      const needle = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { action: { $regex: needle, $options: 'i' } },
+        { resourceType: { $regex: needle, $options: 'i' } },
+        { reason: { $regex: needle, $options: 'i' } },
+      ];
+    }
+    const [rows, total] = await Promise.all([
+      this.auditLogModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).populate('actorId', 'fullName email').lean().exec(),
+      this.auditLogModel.countDocuments(filter).exec(),
+    ]);
+    return {
+      items: rows.map((row: any) => ({
+        id: String(row._id), action: row.action, resourceType: row.resourceType,
+        resourceId: row.resourceId ? String(row.resourceId) : undefined,
+        driveId: row.driveId ? String(row.driveId) : undefined,
+        applicationId: row.applicationId ? String(row.applicationId) : undefined,
+        studentId: row.studentId ? String(row.studentId) : undefined,
+        actor: row.actorId ? { id: String(row.actorId._id ?? row.actorId), name: row.actorId.fullName ?? 'Former user', email: row.actorId.email } : null,
+        success: row.success !== false, reason: row.reason, metadata: row.metadata,
+        createdAt: row.createdAt,
+      })),
+      total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
   /**
    * Every recruiter read of student data, allowed or denied, newest first.
    * Candidate-list entries written before `driveId` was stored carry the drive

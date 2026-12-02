@@ -28,6 +28,35 @@ const AVAILABLE_FIELDS = [
   { id: 'portfolioUrl', label: 'Portfolio URL' },
 ];
 
+function recruiterDisplay(reference: unknown) {
+  if (typeof reference === 'string') {
+    return {
+      label: reference ? `Recruiter …${reference.slice(-6)}` : 'Recruiter',
+      title: reference || undefined,
+    };
+  }
+
+  if (reference && typeof reference === 'object') {
+    const recruiter = reference as {
+      id?: unknown;
+      _id?: unknown;
+      fullName?: unknown;
+      email?: unknown;
+    };
+    const rawId = recruiter.id ?? recruiter._id;
+    const id = typeof rawId === 'string' ? rawId : '';
+    const name = typeof recruiter.fullName === 'string' ? recruiter.fullName.trim() : '';
+    const email = typeof recruiter.email === 'string' ? recruiter.email.trim() : '';
+
+    return {
+      label: name || email || (id ? `Recruiter …${id.slice(-6)}` : 'Recruiter'),
+      title: email || id || undefined,
+    };
+  }
+
+  return { label: 'Recruiter', title: undefined };
+}
+
 export function RecruiterAccessManager({ driveId, sectionId }: { driveId: string; sectionId?: string }) {
   const { data: grants, isLoading } = useRecruiterAccessGrants(driveId);
   const grantMutation = useGrantRecruiterAccess(driveId);
@@ -179,44 +208,47 @@ export function RecruiterAccessManager({ driveId, sectionId }: { driveId: string
         </div>
       ) : (
         <ul className="mt-3 space-y-2.5">
-          {grants.map((grant) => (
-            <li key={grant.id} className="rounded-xl border border-slate-200 p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF2F8] text-xs font-bold text-[#10264A]" aria-hidden="true">
-                    R
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#10264A]" title={grant.recruiterId}>
-                      Recruiter <span className="font-mono text-xs font-medium text-slate-500">…{grant.recruiterId.slice(-6)}</span>
-                    </p>
-                    <p className="text-xs text-slate-500">Expires {new Date(grant.expiresAt).toLocaleDateString()}</p>
+          {grants.map((grant) => {
+            const recruiter = recruiterDisplay(grant.recruiterId);
+            return (
+              <li key={grant.id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF2F8] text-xs font-bold text-[#10264A]" aria-hidden="true">
+                      {recruiter.label.charAt(0).toUpperCase() || 'R'}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#10264A]" title={recruiter.title}>
+                        {recruiter.label}
+                      </p>
+                      <p className="text-xs text-slate-500">Expires {new Date(grant.expiresAt).toLocaleDateString()}</p>
+                    </div>
                   </div>
+                  <Badge variant={grant.status === 'ACTIVE' ? 'success' : grant.status === 'REVOKED' ? 'destructive' : 'secondary'}>
+                    {grant.status}
+                  </Badge>
                 </div>
-                <Badge variant={grant.status === 'ACTIVE' ? 'success' : grant.status === 'REVOKED' ? 'destructive' : 'secondary'}>
-                  {grant.status}
-                </Badge>
-              </div>
-              <div className="mt-2.5 flex flex-wrap gap-1">
-                {grant.releasedFields.map((f) => (
-                  <span key={f} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                    {AVAILABLE_FIELDS.find((af) => af.id === f)?.label || f}
-                  </span>
-                ))}
-              </div>
-              {grant.status === 'ACTIVE' && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRevoke(grant.id)}
-                  disabled={revokeMutation.isPending}
-                  className="mt-3 h-8 w-full rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                >
-                  Revoke access
-                </Button>
-              )}
-            </li>
-          ))}
+                <div className="mt-2.5 flex flex-wrap gap-1">
+                  {grant.releasedFields.map((f) => (
+                    <span key={f} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                      {AVAILABLE_FIELDS.find((af) => af.id === f)?.label || f}
+                    </span>
+                  ))}
+                </div>
+                {grant.status === 'ACTIVE' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRevoke(grant.id)}
+                    disabled={revokeMutation.isPending}
+                    className="mt-3 h-8 w-full rounded-lg border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    Revoke access
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

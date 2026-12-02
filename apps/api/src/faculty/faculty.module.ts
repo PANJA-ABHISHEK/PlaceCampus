@@ -33,6 +33,10 @@ import { StorageModule } from '../storage/storage.module.js';
 import { AssignmentsModule } from '../assignments/assignments.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { VerificationModule } from '../verification/verification.module.js';
+import { PreparationPlan, PreparationPlanSchema } from '../preparation/schemas/preparation-plan.schema.js';
+import { StudentLearningAssignment, StudentLearningAssignmentSchema } from './schemas/student-learning-assignment.schema.js';
+import { StudentLearningAssignmentsController } from './student-learning-assignments.controller.js';
+import { PlacementDrive, PlacementDriveSchema } from '../drives/schemas/placement-drive.schema.js';
 
 @Module({
   imports: [
@@ -44,6 +48,9 @@ import { VerificationModule } from '../verification/verification.module.js';
       { name: ReadinessSnapshot.name, schema: ReadinessSnapshotSchema },
       { name: StudentSkillProfile.name, schema: StudentSkillProfileSchema },
       { name: MockInterview.name, schema: MockInterviewSchema },
+      { name: PreparationPlan.name, schema: PreparationPlanSchema },
+      { name: StudentLearningAssignment.name, schema: StudentLearningAssignmentSchema },
+      { name: PlacementDrive.name, schema: PlacementDriveSchema },
     ]),
     StorageModule,
     // Also provides the User, StudentProfile and FacultyAssignment models.
@@ -51,7 +58,7 @@ import { VerificationModule } from '../verification/verification.module.js';
     AuditModule,
     VerificationModule,
   ],
-  controllers: [FacultyPortalController, FacultyController, ReviewCoordinatorController],
+  controllers: [FacultyPortalController, StudentLearningAssignmentsController, FacultyController, ReviewCoordinatorController],
   providers: [FacultyService, FacultyPortalService],
   exports: [FacultyService],
 })

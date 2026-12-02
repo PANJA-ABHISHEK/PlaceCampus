@@ -5,6 +5,7 @@ import {
   Body,
   Param,
   UseGuards,
+  Query,
   Req,
 } from '@nestjs/common';
 import { AssessmentsService } from './assessments.service.js';
@@ -17,6 +18,12 @@ import { UserRole } from '@placecampus/shared-types';
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AssessmentsController {
   constructor(private readonly assessmentsService: AssessmentsService) {}
+
+  @Get('placement/assessment-results')
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  getPlacementResults(@Query() query: { search?: string; department?: string; status?: string; assessmentId?: string; from?: string; to?: string; page?: string; limit?: string }) {
+    return this.assessmentsService.getPlacementResults(query);
+  }
 
   @Get('assessments')
   async getActiveAssessments() {
