@@ -192,7 +192,8 @@ These are the variables the API reads. Everything else in `.env.example` is rese
 |---|---|---|
 | `NODE_ENV` | | `development` or `production` |
 | `PORT` | | API port (default `4000`) |
-| `FRONTEND_URL` | | Allowed CORS origin for the web app (default `http://localhost:3000`) |
+| `FRONTEND_URL` | | Primary allowed CORS origin for the web app; set to its exact deployed origin |
+| `FRONTEND_URLS` | | Optional comma-separated additional CORS origins, such as `http://localhost:3000` for a local frontend calling the deployed API |
 | `BACKEND_URL` | | The API's public URL |
 | `MONGODB_URI` | ✓ | MongoDB connection string |
 | `MONGODB_DNS_SERVERS` | | Comma-separated DNS servers to use when resolving `mongodb+srv` (useful on networks that block SRV lookups) |
