@@ -49,6 +49,7 @@ import {
 import { RecruiterAccessManager } from "@/features/recruiter-access/components/recruiter-access-manager";
 import { RecruiterAccessLogCard, SkillSupplyCard } from "@/features/drives/components/drive-insights";
 import { CompanyMark } from "@/features/drives/components/drive-ui";
+import { PublishedDriveDetails } from "@/features/drives/components/published-drive-details";
 import {
   DriveCardTitle,
   DriveStatusBadge,
@@ -233,16 +234,26 @@ export default function PlacementDriveDetailPage() {
       </Link>
 
       {/* Header */}
-      <header className="pc-enter relative overflow-hidden rounded-[20px] border border-[#FF6500]/15 bg-gradient-to-r from-white via-[#FFF8F3] to-[#FFEBDD] px-5 py-5 shadow-[0_10px_30px_-20px_rgba(255,101,0,0.45)] sm:px-7">
+      <header className={cn(
+        "pc-enter relative overflow-hidden rounded-[20px] border px-5 py-5 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.45)] sm:px-7",
+        isPublished
+          ? "border-blue-900/20 bg-gradient-to-r from-[#1267f5] via-[#1753a7] to-[#1d3558] text-white"
+          : "border-[#FF6500]/15 bg-gradient-to-r from-white via-[#FFF8F3] to-[#FFEBDD]",
+      )}>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <CompanyMark name={drive.companyName} size="lg" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h1 className="truncate text-2xl font-extrabold tracking-tight text-[#10264A] sm:text-[28px]">{drive.companyName}</h1>
+                <h1 className={cn("truncate text-2xl font-extrabold tracking-tight sm:text-[28px]", isPublished ? "text-white" : "text-[#10264A]")}>{drive.companyName}</h1>
                 <DriveStatusBadge status={drive.status} />
               </div>
-              <p className="mt-1 truncate text-sm font-medium text-[#10264A]/75 sm:text-base">{drive.roleTitle}</p>
+              <p className={cn("mt-1 truncate text-sm font-medium sm:text-base", isPublished ? "text-blue-50" : "text-[#10264A]/75")}>{drive.roleTitle}</p>
+              {isPublished && (
+                <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
+                  {[drive.employmentType || "Published opportunity", drive.location, drive.workMode, `PC-${drive.id.slice(-8).toUpperCase()}`].filter(Boolean).join(" · ")}
+                </p>
+              )}
             </div>
           </div>
 
@@ -308,7 +319,10 @@ export default function PlacementDriveDetailPage() {
         </div>
       </header>
 
+      {isPublished && <PublishedDriveDetails drive={drive} audience="placement" showHero={false} />}
+
       {/* Section tabs */}
+      {!isPublished && (
       <nav aria-label="Drive sections" className={cn(driveCardClassName, "overflow-x-auto px-2 sm:px-3")}>
         <ul className="flex min-w-max items-center gap-1">
           {TABS.map((tab) => {
@@ -333,10 +347,12 @@ export default function PlacementDriveDetailPage() {
           })}
         </ul>
       </nav>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Main column */}
         <div className="min-w-0 space-y-5">
+          {!isPublished && <>
           <section id="drive-overview" aria-labelledby="about-title" className={cn(driveCardClassName, "scroll-mt-24 p-5 sm:p-6")}>
             <DriveCardTitle id="about-title" icon={FileText} title="About the Role" />
             <p className="mt-4 whitespace-pre-wrap text-[15px] leading-7 text-slate-700">
@@ -394,6 +410,7 @@ export default function PlacementDriveDetailPage() {
               <EmptyNote icon={Code2} title="No skills specified" text="Any student who meets the eligibility criteria can apply." />
             )}
           </section>
+          </>}
 
           <SkillSupplyCard driveId={id} sectionId="drive-cohort" />
         </div>

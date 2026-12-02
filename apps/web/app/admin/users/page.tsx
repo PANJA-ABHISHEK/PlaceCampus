@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, apiClient } from "@/lib/api-client";
 import { adminCard, DemoBadge } from "@/features/admin-imports/components/import-ui";
-import { AlertCircle, ChevronDown, Loader2, Search, ShieldCheck, UserRoundCog } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, Loader2, Search, ShieldCheck, UserRoundCog, UsersRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -44,9 +44,21 @@ export default function AdminUsersPage() {
   const activeFilters = !!(search || role || status);
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FF6B1A]">Admin / User Management</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-[#142B4D] sm:text-3xl">User Management</h1><p className="mt-1 text-sm leading-6 text-slate-600">Review account roles and status. New student and faculty accounts are provisioned through Bulk Imports.</p></div>
-      <span className="inline-flex items-center gap-2 self-start rounded-xl border border-[#E5EAF0] bg-white px-3 py-2 text-xs text-slate-600 sm:self-auto"><ShieldCheck className="h-4 w-4 text-[#FF6B1A]" aria-hidden="true" />Administrator access</span>
+    <header className="flex min-h-[168px] flex-col justify-between gap-5 rounded-2xl border border-[#E3E8EF] border-l-[3px] border-l-[#F36B21] bg-white px-5 py-5 shadow-sm sm:flex-row sm:items-center sm:px-7 sm:py-6">
+      <div className="min-w-0">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.17em]">
+          <span className="text-slate-500">Admin</span><ChevronRight className="h-3.5 w-3.5 text-[#F36B21]" aria-hidden="true" /><span className="text-[#F36B21]">User Management</span>
+        </nav>
+        <div className="mt-4 flex min-w-0 items-center gap-4 sm:gap-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#183153] ring-1 ring-orange-100 sm:h-14 sm:w-14"><UsersRound className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" /></span>
+          <span className="hidden h-12 w-px shrink-0 bg-slate-200 sm:block" aria-hidden="true" />
+          <span className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-[#183153] sm:text-3xl lg:text-[2rem]">User Management</h1>
+            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 sm:text-[15px]">Review account roles and status. New student and faculty accounts are provisioned through Bulk Imports.</p>
+          </span>
+        </div>
+      </div>
+      <span className="inline-flex h-11 shrink-0 items-center gap-2 self-start rounded-full border border-orange-200 bg-orange-50/70 px-4 text-sm font-semibold text-[#A7430D] sm:self-center"><ShieldCheck className="h-[18px] w-[18px] text-[#F36B21]" aria-hidden="true" />Administrator Access</span>
     </header>
 
     <section className={cn(adminCard, "overflow-hidden")}>

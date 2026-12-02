@@ -64,6 +64,12 @@ export class FacultyAssignment {
   @Prop({ type: String })
   replacesId?: string;
 
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   createdAt: Date;
   updatedAt: Date;
 }

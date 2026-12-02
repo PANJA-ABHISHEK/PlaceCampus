@@ -71,6 +71,12 @@ export class Assessment implements Omit<IAssessment, 'id'> {
   @Prop({ type: [AssessmentQuestionSchema], default: [] })
   questions: AssessmentQuestionSchemaClass[];
 
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
+
   createdAt: string;
   updatedAt: string;
 }

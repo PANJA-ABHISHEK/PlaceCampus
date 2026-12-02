@@ -31,6 +31,7 @@ function useEndpoint<T>(endpoint: Endpoint, filters: AnalyticsFilters = {}) {
   return useQuery({
     queryKey: [...ANALYTICS_KEYS.all, endpoint, params],
     queryFn: () => apiClient.get<T>(`/analytics/${endpoint}`, { params }),
+    refetchInterval: 30_000,
   });
 }
 

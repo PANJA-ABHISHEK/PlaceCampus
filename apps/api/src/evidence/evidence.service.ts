@@ -175,7 +175,21 @@ export class EvidenceService {
         }),
       ]);
     } catch {
-      // A Redis outage should not leave a submitted document stuck in PROCESSING.
+      // Keep verification automated when Redis is unavailable by handing the
+      // same job to the in-process listener registered by VerificationModule.
+      // The worker changes PROCESSING to NEEDS_REVIEW when its findings are ready.
+      const fallbackStarted = this.eventEmitter?.emit(
+        'evidence.verification.fallback',
+        {
+          evidenceId: updated.id.toString(),
+          studentId,
+          documentKey: documentMeta.key,
+        },
+      );
+      if (fallbackStarted) return this.sanitize(updated);
+
+      // If the verification module is unavailable, don't leave the student
+      // with a permanent PROCESSING state; route it to a manual reviewer.
       return this.updateVerificationResult(
         id,
         studentId,

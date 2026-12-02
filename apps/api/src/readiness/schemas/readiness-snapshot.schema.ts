@@ -82,6 +82,12 @@ export class ReadinessSnapshot implements Omit<IReadinessSnapshot, 'id'> {
 
   @Prop({ required: true, default: 1 })
   version: number;
+
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
 }
 
 export const ReadinessSnapshotSchema =

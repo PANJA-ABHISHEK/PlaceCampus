@@ -49,6 +49,12 @@ export class StudentSkillProfile implements Omit<
 
   @Prop({ type: [StudentSkillEntrySchema], default: [] })
   skills: StudentSkillEntry[];
+
+  @Prop({ default: false, index: true })
+  isDemoData: boolean;
+
+  @Prop({ type: String, index: true })
+  demoDatasetId?: string;
 }
 
 export const StudentSkillProfileSchema =
