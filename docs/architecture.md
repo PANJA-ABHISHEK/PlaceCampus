@@ -23,7 +23,7 @@ placecampus/
 
 ## Frontend (`apps/web`)
 
-- **Framework**: Next.js 15 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **UI Library**: React 19
 - **Styling**: Tailwind CSS + custom CSS variables (Design Tokens)
 - **Component System**: shadcn/ui (Radix primitives)
@@ -49,6 +49,14 @@ The UI is built on a robust token system defined in `globals.css` and mirrored i
 - **Validation**: `class-validator` & `class-transformer`
 - **Documentation**: Swagger / OpenAPI
 
+### Current domain boundaries
+
+The API is organized around business capabilities rather than one large controller. The main boundaries are authentication, users and profiles, evidence and verification, skills and assessments, interviews, readiness, drives and eligibility, applications and preparation, recruiter access, notifications, analytics and audit support. Each boundary owns its controller/service/schema concerns and communicates through explicit types and domain events where asynchronous work is appropriate.
+
+### Request and data flow
+
+The web app calls the versioned API through the shared API client. Guards authenticate the request and enforce role access before a controller delegates to a service. Services validate business rules and persist through Mongoose models. Events can enqueue background work or create notifications. The response returns a stable API shape that the frontend cache can invalidate after mutations.
+
 ### API Design Principles
 
 - **Modular Design**: Features are encapsulated in their own NestJS modules (e.g., `AuthModule`, `UsersModule`).
@@ -61,6 +69,10 @@ The UI is built on a robust token system defined in `globals.css` and mirrored i
 - **Local Dev**: Docker Compose provides MongoDB and Redis instances.
 - **Production Storage**: Object storage (S3-compatible) is intended for handling document uploads (resumes, evidence).
 - **Background Jobs**: BullMQ handles asynchronous tasks like AI verification processing and readiness recalculations.
+
+### Storage boundary
+
+Application records remain in MongoDB. Uploaded documents and profile images use the configured Cloudinary storage path in production, while local development can use the git-ignored `uploads/` directory when Cloudinary is not configured. Keeping binary storage outside MongoDB reduces document size and makes the storage provider replaceable.
 
 ## Authentication & Authorization (Step 4)
 
