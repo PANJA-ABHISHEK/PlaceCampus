@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Download, FileText, LoaderCircle, MessageSquareReply, Upload } from "lucide-react";
+import { ArrowLeft, Building2, Download, FileText, LoaderCircle, MessageSquareReply, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { DriveRequestStatus } from "@placecampus/shared-types";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { downloadDriveRequestDocument, useRecruiterDriveRequest, useReplyToDriveRequest, useUploadDriveRequestDocument } from "@/features/drive-requests/hooks/use-drive-requests";
+import { RecruiterPageHeader } from "@/features/recruiter/components/recruiter-page-header";
 
 export default function RecruiterDriveRequestDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -35,7 +36,7 @@ export default function RecruiterDriveRequestDetailPage() {
   const statusLabel: Record<DriveRequestStatus, string> = { PENDING_REVIEW: "Pending review", UNDER_CLARIFICATION: "Needs your response", APPROVED: "Approved", REJECTED: "Rejected" };
   return <div className="mx-auto max-w-5xl space-y-5">
     <Link href="/recruiter/drive-requests" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-orange-800"><ArrowLeft className="h-4 w-4" />All drive requests</Link>
-    <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:p-7"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-orange-700">{item.requestCode}</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#10264A]">{item.companyName} · {item.jobTitle}</h1><p className="mt-2 text-sm text-slate-600">Submitted {dateText(item.createdAt)}</p></div><span className="w-fit rounded-full bg-orange-50 px-3 py-1.5 text-sm font-semibold text-orange-800">{statusLabel[item.status]}</span></header>
+    <RecruiterPageHeader eyebrow={`Recruiter / ${item.requestCode}`} title={item.companyName} highlight={item.jobTitle} description={`Submitted ${dateText(item.createdAt)}. Follow the review, clarification and approval status for this request.`} icon={Building2} action={<span className="w-fit rounded-full bg-orange-50 px-3 py-1.5 text-sm font-semibold text-orange-800">{statusLabel[item.status]}</span>} />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,.8fr)]">
       <div className="space-y-5">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-semibold text-[#10264A]">Job and eligibility</h2><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">{[["Job type", item.jobType.replaceAll("_", " ")], ["Location", item.jobLocation || item.companyLocation || "Not specified"], ["Openings", String(item.vacancies)], ["Compensation", item.package || item.stipend || "Not specified"], ["Eligible departments", item.eligibleDepartments.join(", ") || "All departments"], ["Graduation year", item.graduationYear || "Not specified"], ["Minimum percentage", item.minimumPercentage != null ? `${item.minimumPercentage}%` : "Not specified"], ["Maximum backlogs", item.maximumBacklogs ?? "Not specified"], ["Required skills", item.requiredSkills.join(", ") || "Not specified"], ["Recruitment date", dateText(item.driveDate)]].map(([label, value]) => <div key={String(label)}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 font-medium text-slate-800">{value}</dd></div>)}</dl><div className="mt-5 border-t border-slate-100 pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Job description</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{item.jobDescription}</p></div></section>

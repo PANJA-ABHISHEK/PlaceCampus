@@ -17,6 +17,16 @@ describe('NotificationsService', () => {
     expect(model.countDocuments).toHaveBeenCalledWith({ recipientId: 'u1', readAt: null });
   });
 
+  it('supports read-only filtering for inbox pagination', async () => {
+    const model = {
+      find: vi.fn().mockReturnValue({ sort: vi.fn().mockReturnValue({ skip: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ lean: vi.fn().mockReturnValue(chain([])) }) }) }) }),
+      countDocuments: vi.fn().mockReturnValue(chain(0)),
+    };
+    await new NotificationsService(model as any).listForUser('u1', { page: 1, limit: 50, read: true });
+    expect(model.find).toHaveBeenCalledWith({ recipientId: 'u1', readAt: { $ne: null } });
+    expect(model.countDocuments).toHaveBeenCalledWith({ recipientId: 'u1', readAt: { $ne: null } });
+  });
+
   it('marks read and mark-all with recipient ownership in the database filter', async () => {
     const model = {
       findOneAndUpdate: vi.fn().mockReturnValue({ lean: vi.fn().mockReturnValue(chain({ _id: 'n1', recipientId: 'u1' })) }),

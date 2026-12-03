@@ -91,15 +91,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const sidebarProfileName = user?.fullName === 'Demo Placement Officer'
-    ? 'Placement Officer'
-    : user?.fullName || 'Placement Officer';
-  const sidebarInitials = sidebarProfileName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const sidebarInitials = 'PO';
   const current = navigation.flatMap((group) => group.items).find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
@@ -260,10 +252,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
               {sidebarInitials}
             </div>
             <div className={cn('min-w-0', collapsed && 'md:hidden')}>
-              <p className="truncate text-sm font-semibold text-[#172b4d]">
-                {sidebarProfileName}
-              </p>
-              <p className="text-xs text-slate-500">Placement Officer</p>
+              <p className="truncate text-sm font-semibold text-[#172b4d]">Placement Officer</p>
             </div>
           </div>
           <button

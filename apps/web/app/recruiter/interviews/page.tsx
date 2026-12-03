@@ -11,6 +11,7 @@ import { useCancelRecruiterInterview, useRecruiterInterviews, useRescheduleRecru
 import type { RecruiterInterview } from '@/features/recruiter/hooks/use-recruiter-portal';
 import { ApiError } from '@/lib/api-client';
 import { toast } from 'sonner';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
 const localDateTime = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -65,7 +66,7 @@ export default function RecruiterInterviewsPage() {
   if (interviewsQuery.isError) return <ErrorState title="Could not load interviews" description="Your authorized interview schedule could not be retrieved." onRetry={() => void interviewsQuery.refetch()} />;
 
   return <div className="mx-auto max-w-[1440px] space-y-6">
-    <header><p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">Recruiter workspace</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#142b4d]">Interview management</h1><p className="mt-1 text-sm text-slate-600">Schedule candidate interviews, manage changes, and record structured feedback.</p></header>
+    <RecruiterPageHeader eyebrow="Recruiter / Hiring" title="Interview" highlight="management" description="Schedule candidate interviews, manage changes, and record structured feedback." icon={CalendarClock} />
 
     <section aria-label="Interview overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <CountCard label="Upcoming" count={upcoming.length} icon={<CalendarClock className="h-5 w-5" />} tone="orange" />

@@ -157,10 +157,6 @@ export default function RecruiterLayout({
         </div>
 
         <div className={cn("hidden border-t border-slate-100 p-3 md:block", isCollapsed && "px-2")}>
-          <div className={cn("mb-2 flex min-w-0 items-center gap-2 rounded-xl bg-slate-50 p-2", isCollapsed && "justify-center")} title={isCollapsed ? user?.fullName || "Recruiter" : undefined}>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-800">{getInitials(user?.fullName || "Recruiter")}</span>
-            <div className={cn("min-w-0", isCollapsed && "hidden")}><p className="truncate text-xs font-semibold text-[#142b4d]">{user?.fullName || "Recruiter"}</p><p className="text-[11px] text-slate-500">Recruiter account</p></div>
-          </div>
           <button onClick={handleLogout} title={isCollapsed ? "Log out" : undefined} className={cn("flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50", isCollapsed && "justify-center px-2")}>
             <LogOut className="h-4 w-4 shrink-0" /><span className={cn(isCollapsed && "hidden")}>Log out</span>
           </button>

@@ -13,6 +13,7 @@ import { ArrowLeft, User, GraduationCap, Briefcase, ExternalLink, Calendar, Shie
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 
 interface CandidateSkill {
   skillId: string;
@@ -46,10 +47,7 @@ export default function RecruiterCandidateDetailPage() {
         <ArrowLeft className="mr-2 h-4 w-4" /> Back to candidates
       </Button>
 
-      <header className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-700">Candidate profile</p><h1 className="mt-1 text-2xl font-bold text-[#142b4d]">{candidate.studentName || 'Confidential candidate'}</h1><p className="mt-1 text-sm text-slate-500">Application reference · {candidate.id}</p></div>
-        {candidate.applicationStatus && <Badge variant="outline" className="w-fit rounded-full px-3 py-1 text-xs font-semibold">{candidate.applicationStatus.replaceAll('_', ' ')}</Badge>}
-      </header>
+      <RecruiterPageHeader eyebrow="Recruiter / Candidate profile" title={candidate.studentName || "Candidate"} highlight="profile" description={`Application reference ${candidate.id}. Review the information shared for this assigned drive.`} icon={User} action={candidate.applicationStatus && <Badge variant="outline" className="w-fit rounded-full px-3 py-1 text-xs font-semibold">{candidate.applicationStatus.replaceAll("_", " ")}</Badge>} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
         {/* Left Column: Basic Info */}

@@ -3,13 +3,14 @@
 import * as React from 'react';
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Activity, CalendarCheck, Download, RotateCcw, Send, Star, TrendingUp, UsersRound } from 'lucide-react';
+import { Activity, BarChart3, CalendarCheck, Download, RotateCcw, Send, Star, TrendingUp, UsersRound } from 'lucide-react';
 import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { useRecruiterAnalytics } from '@/features/recruiter/hooks/use-recruiter-portal';
 import type { RecruiterAnalytics, RecruiterAnalyticsFilters } from '@/features/recruiter/hooks/use-recruiter-portal';
 import { applicationStatuses } from '@/features/recruiter/components/recruiter-candidate-directory';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
 const inputClass = 'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#142b4d] outline-none focus:border-[#ff6b1a] focus:ring-2 focus:ring-[#ff6b1a]/15';
@@ -52,10 +53,7 @@ export default function RecruiterAnalyticsPage() {
   };
 
   return <div className="mx-auto max-w-[1440px] space-y-6">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">Recruiter workspace</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#142b4d]">Analytics &amp; reports</h1><p className="mt-1 text-sm text-slate-600">Aggregated from application and interview records on drives assigned to you.</p></div>
-      <Button onClick={() => data && exportCsv(data)} disabled={!data?.drives.length} className="h-10 rounded-xl bg-[#ff6b1a] px-4 text-white hover:bg-[#e95b0c]"><Download className="h-4 w-4" />Download drive report</Button>
-    </header>
+    <RecruiterPageHeader eyebrow="Recruiter / Insights" title="Analytics &" highlight="reports" description="Explore application and interview outcomes for the drives assigned to you." icon={BarChart3} action={<Button onClick={() => data && exportCsv(data)} disabled={!data?.drives.length} className="h-10 rounded-xl bg-[#FF6500] px-4 text-white hover:bg-[#E25A00]"><Download className="h-4 w-4" />Download drive report</Button>} />
 
     <section aria-label="Analytics filters" className={`${panel} grid gap-3 md:grid-cols-3 xl:grid-cols-[repeat(2,minmax(130px,0.8fr))_repeat(4,minmax(150px,1fr))_auto] xl:items-end`}>
       <Field label="From"><input type="date" value={filters.from ?? ''} max={filters.to} onChange={(event) => setFilter('from')(event.target.value)} className={inputClass} /></Field>

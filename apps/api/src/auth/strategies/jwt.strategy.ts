@@ -1,11 +1,17 @@
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { RefreshSession, RefreshSessionDocument } from '../schemas/refresh-session.schema.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private configService: ConfigService) {
+  constructor(
+    private configService: ConfigService,
+    @InjectModel(RefreshSession.name) private refreshSessionModel: Model<RefreshSessionDocument>,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -17,6 +23,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    if (!payload.sid || !Types.ObjectId.isValid(payload.sid)) throw new UnauthorizedException();
+    const session = await this.refreshSessionModel.findById(payload.sid).select('revokedAt expiresAt').lean().exec();
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) throw new UnauthorizedException();
     return {
       id: payload.sub,
       userId: payload.sub,

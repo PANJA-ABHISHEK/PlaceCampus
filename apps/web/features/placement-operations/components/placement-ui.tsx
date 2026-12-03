@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { HeroWaves } from '@/components/brand/hero-waves';
 
 export const placementCard =
   'rounded-2xl border border-[#E6EAF0] bg-white shadow-[0_2px_12px_rgba(16,38,74,0.045)]';
@@ -18,6 +19,7 @@ export function PlacementPageHeader({
   section,
   context,
   title,
+  highlight,
   description,
   icon: Icon,
   action,
@@ -26,25 +28,36 @@ export function PlacementPageHeader({
   section: string;
   context?: string;
   title: string;
+  highlight?: string;
   description: string;
   icon?: LucideIcon;
   action?: ReactNode;
   className?: string;
 }) {
+  const highlightedText = highlight ?? title.split(' ').at(-1) ?? title;
+  const titleLead = title.endsWith(highlightedText)
+    ? title.slice(0, -highlightedText.length).trimEnd()
+    : title;
+
   return (
-    <header className={cn('flex flex-col gap-5 rounded-[28px] border border-[#E1E7EF] bg-white px-5 py-6 shadow-[0_4px_18px_rgba(16,38,74,0.035)] sm:px-7 sm:py-7 lg:flex-row lg:items-center lg:justify-between lg:px-8', className)}>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#8190A4]">
-          <span>Placement Officer</span><span className="mx-2 text-[#C1CAD5]">/</span><span>{section}</span>
+    <header className={cn('relative isolate flex min-w-0 flex-col gap-5 overflow-hidden rounded-[28px] border border-[#F3DCCB] bg-[linear-gradient(112deg,#FFFFFF_0%,#FFFAF6_52%,#FFF0E5_100%)] px-5 py-6 shadow-[0_8px_28px_-18px_rgba(23,35,61,0.28)] sm:px-7 sm:py-7 lg:flex-row lg:items-end lg:justify-between lg:gap-8 lg:px-8 lg:py-7', className)}>
+      <HeroWaves />
+      <span aria-hidden="true" className="pointer-events-none absolute -right-7 -top-9 -z-10 h-36 w-36 rounded-full border border-[#F36F21]/10 sm:h-48 sm:w-48" />
+      <span aria-hidden="true" className="pointer-events-none absolute right-8 top-5 -z-10 h-20 w-20 rounded-full bg-[#F36F21]/[0.045] blur-xl sm:right-16 sm:top-8 sm:h-28 sm:w-28" />
+      <div className="relative min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#7D8798] sm:text-[11px]">
+          {Icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#F36F21]/15 bg-white/85 text-[#F36F21] shadow-sm"><Icon className="h-3.5 w-3.5" aria-hidden="true" /></span>}
+          <span className="truncate">Placement Officer</span><span aria-hidden="true" className="text-[#F36F21]/60">/</span><span className="truncate">{section}</span>
         </p>
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[#F15A24]">
-          Placement Officer<span className="px-1.5">·</span>{context ?? section}
+        <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#D95D17] sm:mt-4 sm:text-[11px]">
+          Placement Officer<span className="px-1.5 text-[#F36F21]/70">·</span>{context ?? section}
         </p>
-        <h1 className="mt-1.5 text-[30px] font-extrabold leading-tight tracking-[-0.045em] text-[#10264A] sm:text-[34px] lg:text-[36px]">{title}</h1>
-        <p className="mt-2 max-w-3xl text-[15px] leading-6 text-[#66758A] sm:text-base">{description}</p>
-        {Icon && <span className="sr-only">{section} module</span>}
+        <h1 className="mt-1.5 break-words text-[30px] font-extrabold leading-[1.12] tracking-[-0.045em] text-[#17233D] sm:text-[34px] lg:text-[38px]">
+          {titleLead && <>{titleLead} </>}<span className="text-[#F36F21]">{highlightedText}</span>
+        </h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#667085] sm:text-[15px]">{description}</p>
       </div>
-      {action && <div className="flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:max-w-[52%] lg:justify-end">{action}</div>}
+      {action && <div className="relative flex w-full min-w-0 shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:max-w-[52%] lg:justify-end">{action}</div>}
     </header>
   );
 }

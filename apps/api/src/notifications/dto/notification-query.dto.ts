@@ -22,6 +22,11 @@ export class NotificationQueryDto {
   unread?: boolean;
 
   @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  read?: boolean;
+
+  @IsOptional()
   @IsEnum(NotificationType)
   type?: NotificationType;
 }

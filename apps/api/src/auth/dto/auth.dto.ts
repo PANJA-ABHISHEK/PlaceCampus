@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsIn,
   IsNotEmpty,
+  Matches,
   IsString,
   MaxLength,
   MinLength,
@@ -64,7 +65,34 @@ export class ChangePasswordDto {
   @IsString()
   @MinLength(12)
   @MaxLength(128)
+  @Matches(/[A-Z]/, { message: 'Password must contain an uppercase letter.' })
+  @Matches(/[a-z]/, { message: 'Password must contain a lowercase letter.' })
+  @Matches(/[0-9]/, { message: 'Password must contain a number.' })
+  @Matches(/[^A-Za-z0-9]/, { message: 'Password must contain a special character.' })
   newPassword: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Single-use password reset token' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(256)
+  token: string;
+
+  @ApiProperty({ description: 'New password (12–128 characters)', minLength: 12, maxLength: 128 })
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  @Matches(/[A-Z]/, { message: 'Password must contain an uppercase letter.' })
+  @Matches(/[a-z]/, { message: 'Password must contain a lowercase letter.' })
+  @Matches(/[0-9]/, { message: 'Password must contain a number.' })
+  @Matches(/[^A-Za-z0-9]/, { message: 'Password must contain a special character.' })
+  newPassword: string;
+
+  @ApiProperty({ description: 'Repeat the new password' })
+  @IsString()
+  @IsNotEmpty()
+  confirmPassword: string;
 }
 
 export class SetActiveRoleDto {

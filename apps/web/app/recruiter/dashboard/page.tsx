@@ -20,8 +20,8 @@ import {
 import { DriveStatus } from '@placecampus/shared-types';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/components/auth-provider';
-import { HeroWaves, lightHeroClassName } from '@/components/brand/hero-waves';
 import { cn } from '@/lib/utils';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 import {
   useRecruiterActivities,
   useRecruiterDashboardPipeline,
@@ -402,87 +402,29 @@ const quickActions: { label: string; href: string; icon: LucideIcon; tone: strin
 
 function RecruiterHero({ name }: { name: string }) {
   return (
-    <section className={cn(lightHeroClassName, 'rounded-3xl px-5 py-5 sm:px-7 sm:py-5 lg:px-8')}>
-      <HeroWaves />
-      <div className="relative flex items-center gap-6">
-        <div className="min-w-0 flex-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200/70 bg-orange-50/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#e9570c]">
-            <BriefcaseBusiness className="h-3 w-3" aria-hidden="true" />
-            Recruiter Workspace
-          </span>
-          <h1 className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-[#142b4d] sm:text-3xl lg:text-[34px]">
-            Welcome back, <span className="text-[#ff6b1a]">{name}</span>
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-            Manage your placement drives, review candidates, and track recruitment progress.
-          </p>
-          <nav aria-label="Quick actions" className="mt-4 flex flex-wrap gap-2 sm:gap-2.5">
-            {quickActions.map((action) => (
-              <Link
-                key={action.label}
-                href={action.href}
-                className="inline-flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white/90 py-1 pl-1 pr-3.5 text-sm font-semibold text-[#142b4d] shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-orange-200 hover:text-[#e9570c] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b1a]"
-              >
-                <span className={cn('flex h-7 w-7 items-center justify-center rounded-lg', action.tone)}><action.icon className="h-4 w-4" aria-hidden="true" /></span>
-                {action.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="pointer-events-none hidden h-[140px] w-[230px] shrink-0 lg:block xl:w-[250px]" aria-hidden="true">
-          <RecruitmentIllustration />
-        </div>
-      </div>
-    </section>
+    <RecruiterPageHeader
+      eyebrow="Recruiter workspace / Overview"
+      title="Welcome back,"
+      highlight={name}
+      description="Manage your placement drives, review candidates, and track recruitment progress."
+      icon={BriefcaseBusiness}
+      action={(
+        <nav aria-label="Quick actions" className="flex w-full flex-wrap gap-2 sm:gap-2.5">
+          {quickActions.map((action) => (
+            <Link
+              key={action.label}
+              href={action.href}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/90 py-1 pl-1 pr-3 text-xs font-semibold text-[#142b4d] shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-orange-200 hover:text-[#e9570c] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b1a] sm:text-sm"
+            >
+              <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', action.tone)}><action.icon className="h-4 w-4" aria-hidden="true" /></span>
+              <span className="truncate">{action.label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+    />
   );
 }
-
-function RecruitmentIllustration() {
-  return (
-    <svg viewBox="0 0 340 200" className="h-full w-full">
-      <ellipse cx="190" cy="190" rx="140" ry="7" fill="#FF6B1A" opacity="0.12" />
-      {/* Books */}
-      <rect x="40" y="168" width="70" height="10" rx="2.5" fill="#FF6B1A" />
-      <rect x="46" y="158" width="60" height="10" rx="2.5" fill="#142B4D" />
-      <rect x="40" y="178" width="76" height="6" rx="2" fill="#E2E8F0" />
-      {/* Plant */}
-      <path d="M72 120 C 60 100 58 86 66 74 C 76 90 78 104 72 120 Z" fill="#22C55E" opacity="0.85" />
-      <path d="M76 124 C 82 100 94 90 106 88 C 104 104 94 118 76 124 Z" fill="#16A34A" opacity="0.85" />
-      <path d="M70 124 C 56 112 44 108 34 110 C 40 122 54 128 70 124 Z" fill="#4ADE80" opacity="0.8" />
-      <path d="M62 124 h24 l-4 34 h-16 z" fill="#93C5FD" />
-      <rect x="60" y="120" width="28" height="7" rx="2" fill="#BFDBFE" />
-      {/* Accent strokes */}
-      <path d="M44 64 l10 12 M36 82 l14 4 M58 54 l3 14" stroke="#FFB27A" strokeWidth="4" strokeLinecap="round" />
-      {/* Laptop */}
-      <rect x="112" y="34" width="168" height="114" rx="10" fill="#142B4D" />
-      <rect x="120" y="42" width="152" height="98" rx="5" fill="#F1F5FF" />
-      <rect x="96" y="148" width="200" height="10" rx="5" fill="#334E7A" />
-      <rect x="176" y="148" width="40" height="4" rx="2" fill="#1E3A6B" />
-      {/* Candidate list */}
-      {[58, 84, 110].map((y) => (
-        <g key={y}>
-          <circle cx="138" cy={y} r="7" fill="#C7D2FE" />
-          <rect x="152" y={y - 5} width="44" height="4" rx="2" fill="#CBD5E1" />
-          <rect x="152" y={y + 2} width="30" height="3" rx="1.5" fill="#E2E8F0" />
-        </g>
-      ))}
-      {/* Profile card */}
-      <rect x="206" y="50" width="96" height="76" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
-      <rect x="216" y="60" width="28" height="28" rx="6" fill="#FFF0E8" />
-      <circle cx="230" cy="70" r="6" fill="#FF6B1A" />
-      <path d="M220 86 c 2 -8 18 -8 20 0 z" fill="#FF6B1A" />
-      <rect x="250" y="64" width="40" height="5" rx="2.5" fill="#CBD5E1" />
-      <rect x="250" y="74" width="28" height="4" rx="2" fill="#E2E8F0" />
-      <rect x="216" y="98" width="74" height="4" rx="2" fill="#E2E8F0" />
-      <rect x="216" y="108" width="56" height="4" rx="2" fill="#E2E8F0" />
-      {/* Magnifier */}
-      <circle cx="292" cy="128" r="20" fill="#FFFFFF" fillOpacity="0.6" stroke="#FF6B1A" strokeWidth="6" />
-      <path d="M284 128 l6 6 l10 -12" fill="none" stroke="#16A34A" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M306 143 l16 16" stroke="#142B4D" strokeWidth="8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function DriveOverview({ counts, total }: { counts: Record<string, number>; total: number }) {
   const entries = Object.entries(counts).map(([name, value]) => ({ name, value, color: chartColors[name as keyof typeof chartColors] }));
   const chartItems = entries.filter((entry) => entry.value > 0);

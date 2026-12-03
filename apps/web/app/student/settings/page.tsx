@@ -1,20 +1,15 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Bell,
   CircleAlert,
-  KeyRound,
   Loader2,
   LogOut,
-  PencilLine,
   RotateCcw,
-  Settings as SettingsIcon,
   ShieldCheck,
-  UserRound,
 } from "lucide-react";
 import type {
   StudentNotificationPreferences,
@@ -27,12 +22,14 @@ import {
   useUpdatePreferences,
 } from "@/features/settings/hooks/use-student-settings";
 import {
-  DetailItem,
+  SettingsPageHeader,
+  SettingsSectionNav,
   SettingsSection,
+  SettingsAccountProfile,
   SwitchRow,
   settingsCard,
 } from "@/features/settings/components/settings-ui";
-import { ChangePasswordForm } from "@/features/settings/components/change-password-form";
+import { SharedPasswordSettings } from "@/features/settings/components/shared-password-settings";
 import {
   Dialog,
   DialogContent,
@@ -68,9 +65,10 @@ const PRIVACY_LINKS: {
 ];
 
 const SECTIONS = [
-  { id: "account", label: "Account" },
+  { id: "account", label: "Account Profile" },
+  { id: "password-security", label: "Security & Password" },
   { id: "notifications", label: "Notifications" },
-  { id: "privacy", label: "Privacy" },
+  { id: "privacy", label: "Privacy & Data" },
   { id: "account-actions", label: "Account actions" },
 ];
 
@@ -85,7 +83,6 @@ export default function StudentSettingsPage() {
   const { clearAuth } = useAuth();
   const settingsQuery = useStudentSettings();
   const updatePreferences = useUpdatePreferences();
-  const [changingPassword, setChangingPassword] = React.useState(false);
   const [confirmLogout, setConfirmLogout] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
 
@@ -106,18 +103,8 @@ export default function StudentSettingsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-6">
-      <header className="pc-enter flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.1)] text-[hsl(var(--primary))]">
-          <SettingsIcon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] md:text-3xl">Settings</h1>
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Manage your account, notifications and privacy.
-          </p>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-[1200px] space-y-6 pb-8">
+      <SettingsPageHeader description="Manage your account, notifications and privacy." />
 
       {settingsQuery.isLoading ? (
         <div className="space-y-6" aria-busy="true">
@@ -145,78 +132,30 @@ export default function StudentSettingsPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-7">
           {/* Section index (sticky on desktop, scrollable chips on mobile) */}
-          <nav aria-label="Settings sections" className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
-            <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible">
-              {SECTIONS.map((section) => (
-                <li key={section.id} className="shrink-0">
-                  <a
-                    href={`#${section.id}`}
-                    className="block rounded-xl px-3.5 py-2 text-sm font-medium text-[hsl(var(--foreground)/0.75)] transition-colors hover:bg-white hover:text-[hsl(var(--primary))] hover:shadow-[var(--shadow-xs)] max-lg:border max-lg:border-[hsl(var(--border))] max-lg:bg-[hsl(var(--card))]"
-                  >
-                    {section.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <SettingsSectionNav items={SECTIONS} />
 
           <div className="min-w-0 space-y-6">
             {/* A. Account */}
-            <SettingsSection
-              id="account"
-              icon={UserRound}
-              title="Account"
-              description="Your registration details are managed by your institution."
-            >
-              <dl className="grid grid-cols-1 gap-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
-                <DetailItem label="Full name" value={settings.account.fullName} />
-                <DetailItem label="Email address" value={settings.account.email} />
-                <DetailItem label="Registration number" value={settings.account.registrationNumber} />
-                <DetailItem label="University" value={settings.account.university} />
-                <DetailItem label="Department" value={settings.account.department} />
-                <DetailItem label="Programme" value={settings.account.program} />
-                <DetailItem label="Batch" value={settings.account.batch} />
-                <DetailItem label="Graduation year" value={settings.account.graduationYear} />
-                <DetailItem label="Member since" value={formatDate(settings.account.createdAt)} />
-              </dl>
-              <div className="mt-2 flex flex-col gap-3 rounded-xl bg-[hsl(var(--muted)/0.6)] p-4 sm:flex-row sm:items-center">
-                <p className="flex-1 text-sm text-[hsl(var(--muted-foreground))]">
-                  You can edit your phone number, bio and profile links on your profile. To correct your name,
-                  email or registration details, contact your placement office.
-                </p>
-                <Link
-                  href="/student/profile"
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-white px-4 text-sm font-semibold text-[hsl(var(--foreground))] transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:text-[hsl(var(--primary))]"
-                >
-                  <PencilLine className="h-4 w-4" aria-hidden="true" />
-                  Edit profile
-                </Link>
-              </div>
+            <SettingsAccountProfile
+              fullName={settings.account.fullName}
+              email={settings.account.email}
+              role="Student"
+              department={settings.account.department}
+              editHref="/student/profile"
+              fields={[
+                { label: "Registration number", value: settings.account.registrationNumber },
+                { label: "University", value: settings.account.university },
+                { label: "Programme", value: settings.account.program },
+                { label: "Batch", value: settings.account.batch },
+                { label: "Graduation year", value: settings.account.graduationYear },
+                { label: "Member since", value: formatDate(settings.account.createdAt) },
+              ]}
+              managedNote="You can update your phone number, bio and profile links from Edit profile. For corrections to institution-managed account details, contact your placement office."
+            />
 
-              <div className="mt-5 border-t border-[hsl(var(--border)/0.8)] pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Password</p>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Changing it signs you out everywhere else.
-                    </p>
-                  </div>
-                  {!changingPassword && (
-                    <button
-                      type="button"
-                      onClick={() => setChangingPassword(true)}
-                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-white px-4 text-sm font-semibold text-[hsl(var(--foreground))] transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:text-[hsl(var(--primary))]"
-                    >
-                      <KeyRound className="h-4 w-4" aria-hidden="true" />
-                      Change password
-                    </button>
-                  )}
-                </div>
-                {changingPassword && <ChangePasswordForm onDone={() => setChangingPassword(false)} />}
-              </div>
-            </SettingsSection>
+            <SharedPasswordSettings />
 
             {/* B. Notifications */}
             <SettingsSection

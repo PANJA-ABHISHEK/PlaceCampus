@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarCheck, CalendarDays, GraduationCap, MapPin, Star, Us
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
 import { RecruiterCandidateDirectory } from '@/features/recruiter/components/recruiter-candidate-directory';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 import { useRecruiterDrive } from '@/features/recruiter/hooks/use-recruiter-portal';
 
 const lifecycleLabel = { ACTIVE: 'Active', UPCOMING: 'Upcoming', COMPLETED: 'Completed', EXPIRED: 'Expired', CANCELLED: 'Cancelled' } as const;
@@ -22,6 +23,7 @@ export default function RecruiterDriveCandidatesPage() {
 
   return <div className="mx-auto max-w-[1440px] space-y-5">
     <Link href="/recruiter/drives" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-[#e9570c]"><ArrowLeft className="h-4 w-4" />Assigned drives</Link>
+    <RecruiterPageHeader eyebrow="Recruiter / Assigned drive" title="Candidate" highlight="directory" description={drive ? `Review the candidates shared for ${drive.companyName} · ${drive.roleTitle}.` : 'Review authorized candidate profiles for this assigned drive.'} icon={UsersRound} action={grant && <Badge variant={grant.lifecycle === 'ACTIVE' ? 'success' : grant.lifecycle === 'EXPIRED' ? 'destructive' : 'secondary'}>{lifecycleLabel[grant.lifecycle]}</Badge>} />
     {driveQuery.isLoading || !drive ? <div className="h-40 animate-pulse rounded-2xl border border-slate-200 bg-white" aria-busy="true" /> : <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         {drive.companyLogo
@@ -29,7 +31,7 @@ export default function RecruiterDriveCandidatesPage() {
           ? <img src={drive.companyLogo} alt="" className="h-14 w-14 rounded-xl border border-orange-100 object-cover" />
           : <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-orange-50 font-bold text-orange-800">{drive.companyName.slice(0, 2).toUpperCase()}</span>}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold text-[#142b4d]">{drive.roleTitle}</h1><Badge variant={grant.lifecycle === 'ACTIVE' ? 'success' : grant.lifecycle === 'EXPIRED' ? 'destructive' : 'secondary'}>{lifecycleLabel[grant.lifecycle]}</Badge></div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl font-bold text-[#142b4d]">{drive.roleTitle}</h2><Badge variant={grant.lifecycle === 'ACTIVE' ? 'success' : grant.lifecycle === 'EXPIRED' ? 'destructive' : 'secondary'}>{lifecycleLabel[grant.lifecycle]}</Badge></div>
           <p className="text-sm font-medium text-slate-600">{drive.companyName}{drive.companyIndustry ? ` · ${drive.companyIndustry}` : ''}</p>
           {drive.description && <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{drive.description}</p>}
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-500">
