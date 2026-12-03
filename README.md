@@ -2,7 +2,7 @@
 
 **Unified Placement & Student Readiness Platform**
 
-PlaceCampus connects students, faculty, placement teams and recruiters in one system. Students build a *verified* skill profile from evidence, assessments and mock interviews. The platform turns that into a placement-readiness score, matches students against drive requirements, and gives each student a personalised preparation plan. Placement teams run drives end to end, and recruiters see only the candidates and fields they have been granted.
+PlaceCampus connects students, faculty, placement teams and recruiters in one system. Students build a _verified_ skill profile from evidence, assessments and mock interviews. The platform turns that into a placement-readiness score, matches students against drive requirements, and gives each student a personalised preparation plan. Placement teams run drives end to end, and recruiters see only the candidates and fields they have been granted.
 
 ---
 
@@ -25,9 +25,10 @@ PlaceCampus connects students, faculty, placement teams and recruiters in one sy
 ## Features by role
 
 ### Student
+
 - **Dashboard:** readiness, skills, applications and upcoming activity at a glance.
 - **Profile:** academic details, resume and profile completion.
-- **AI Resume Analyzer:** upload a PDF or DOCX resume for an *estimated* ATS compatibility score (out of 100, not any ATS vendor's score) with seven weighted category scores, strengths and weaknesses, missing skills and keywords, rewrites for weak bullet points, grammar and formatting notes, and prioritised recommendations. Optionally paste a job description for a separate job compatibility score with matching and missing skills and keywords. Every analysis is saved to a private history with score trends and side-by-side comparison. AI output is validated and checked against the resume text before it is saved.
+- **AI Resume Analyzer:** upload a PDF or DOCX resume for an _estimated_ ATS compatibility score (out of 100, not any ATS vendor's score) with seven weighted category scores, strengths and weaknesses, missing skills and keywords, rewrites for weak bullet points, grammar and formatting notes, and prioritised recommendations. Optionally paste a job description for a separate job compatibility score with matching and missing skills and keywords. Every analysis is saved to a private history with score trends and side-by-side comparison. AI output is validated and checked against the resume text before it is saved.
 - **Evidence:** upload certificates, projects and internships through a multi-step wizard. Each item is checked automatically (OCR, rules and AI-assisted analysis) and sent to faculty when a human needs to look.
 - **Skills:** a verified skill profile built from approved evidence, with technology logos and four categories.
 - **Assessments:** take skill assessments and review results.
@@ -39,35 +40,40 @@ PlaceCampus connects students, faculty, placement teams and recruiters in one sy
 - **Notifications:** a header bell with an unread badge leads to the full notifications page, with tabs, search, category filter and mark-as-read.
 
 ### Faculty
+
 - **Review queue:** approve, reject or request resubmission of student evidence, and set verified skill levels.
 - **Mock interviews:** publish availability slots, start interviews, mark no-shows and submit evaluations.
 
 ### Placement Officer
+
 - **Drives:** create, edit, publish and close placement drives, with eligibility rules and skill requirements.
 - **Applications:** review each drive's applications and move them through the stages.
 - **Recruiter access:** request access for a recruiter to a drive's candidates.
 
 ### Placement Head
+
 - Placement analytics, approvals, and decisions on recruiter access grants.
 
 ### Recruiter
+
 - Separate login. Sees only drives with an approved, unexpired grant, and only the candidate fields released for that drive.
 
 ### Administrator
+
 - Admin console with platform analytics and notifications.
 
 ---
 
 ## Tech stack
 
-| Layer | Technology |
-|---|---|
-| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI, TanStack Query, react-hook-form and zod, sonner (toasts), lucide-react and simple-icons, GSAP |
-| API | NestJS, Mongoose (MongoDB), Bull queues (Redis), Passport JWT, class-validator, Swagger/OpenAPI, event emitter |
-| Document processing | pdf-parse, tesseract.js (OCR), an optional AI provider for evidence analysis |
-| Shared | `@placecampus/shared-types`: TypeScript types and enums used by both web and API |
-| Infrastructure | MongoDB 7 and Redis 7 through Docker Compose |
-| Tooling | pnpm workspaces, Vitest, ESLint (web), oxlint (API), Prettier, Husky and lint-staged, commitlint, GitHub Actions CI |
+| Layer               | Technology                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web                 | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI, TanStack Query, react-hook-form and zod, sonner (toasts), lucide-react and simple-icons, GSAP |
+| API                 | NestJS, Mongoose (MongoDB), Bull queues (Redis), Passport JWT, class-validator, Swagger/OpenAPI, event emitter                                                          |
+| Document processing | pdf-parse, tesseract.js (OCR), an optional AI provider for evidence analysis                                                                                            |
+| Shared              | `@placecampus/shared-types`: TypeScript types and enums used by both web and API                                                                                        |
+| Infrastructure      | MongoDB 7 and Redis 7 through Docker Compose                                                                                                                            |
+| Tooling             | pnpm workspaces, Vitest, ESLint (web), oxlint (API), Prettier, Husky and lint-staged, commitlint, GitHub Actions CI                                                     |
 
 ---
 
@@ -161,12 +167,12 @@ pnpm run dev:web
 pnpm run dev:api
 ```
 
-| Service | URL |
-|---|---|
-| Web app | http://localhost:3000 |
-| API (base path) | http://localhost:4000/api/v1 |
-| Health check | http://localhost:4000/api/v1/health |
-| Swagger API docs | http://localhost:4000/api/docs |
+| Service          | URL                                 |
+| ---------------- | ----------------------------------- |
+| Web app          | http://localhost:3000               |
+| API (base path)  | http://localhost:4000/api/v1        |
+| Health check     | http://localhost:4000/api/v1/health |
+| Swagger API docs | http://localhost:4000/api/docs      |
 
 The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http://localhost:4000/api/v1`; deployed environments should set it to their API base URL ending in `/api/v1`. The frontend does not fall back to localhost in production.
 
@@ -176,14 +182,14 @@ The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http
 
 All presentation accounts share the value configured in `DEMO_ACCOUNT_PASSWORD`. The login page role shortcuts fill only the account email; type the password from your local environment. The password is not embedded in the web bundle or source code. **Change it in any shared or deployed environment.**
 
-| Role | Email | Sign in at |
-|---|---|---|
-| Student | Abhishek Sharma · `abhishek.sharma@demo.placecampus.local` | `/login` |
-| Faculty | Dr. Kavita Rao · `kavita.rao@demo.placecampus.local` | `/login` |
-| Placement Officer | Ananya Mehta · `ananya.mehta@demo.placecampus.local` | `/login` |
-| Placement Head | Priya Iyer · `priya.iyer@demo.placecampus.local` | `/login` |
-| Administrator | Siddharth Iyer · `siddharth.iyer@demo.placecampus.local` | `/login` |
-| Recruiter | Neha Kapoor · `neha.kapoor@demo.placecampus.local` | `/recruiter/login` |
+| Role              | Email                                                      | Sign in at         |
+| ----------------- | ---------------------------------------------------------- | ------------------ |
+| Student           | Abhishek Sharma · `abhishek.sharma@demo.placecampus.local` | `/login`           |
+| Faculty           | Dr. Kavita Rao · `kavita.rao@demo.placecampus.local`       | `/login`           |
+| Placement Officer | Ananya Mehta · `ananya.mehta@demo.placecampus.local`       | `/login`           |
+| Placement Head    | Priya Iyer · `priya.iyer@demo.placecampus.local`           | `/login`           |
+| Administrator     | Siddharth Iyer · `siddharth.iyer@demo.placecampus.local`   | `/login`           |
+| Recruiter         | Neha Kapoor · `neha.kapoor@demo.placecampus.local`         | `/recruiter/login` |
 
 Dr. Kavita Rao is assigned as Abhishek's mentor, evidence reviewer and mock interviewer. Additional students and faculty use name-based addresses under `@demo.placecampus.local`.
 
@@ -193,29 +199,29 @@ Dr. Kavita Rao is assigned as Abhishek's mentor, evidence reviewer and mock inte
 
 These are the variables the API reads. Everything else in `.env.example` is reserved for planned integrations.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `NODE_ENV` | | `development` or `production` |
-| `PORT` | | API port (default `4000`) |
-| `FRONTEND_URL` | | Primary allowed CORS origin for the web app; set to its exact deployed origin (for example, `https://your-app.vercel.app`) |
-| `FRONTEND_URLS` | | Optional comma-separated additional CORS origins, such as `http://localhost:3000` for a local frontend calling the deployed API |
-| `BACKEND_URL` | | The API's public URL |
-| `MONGODB_URI` | ✓ | MongoDB connection string |
-| `MONGODB_DNS_SERVERS` | | Comma-separated DNS servers to use when resolving `mongodb+srv` (useful on networks that block SRV lookups) |
-| `REDIS_URL` | ✓ | Redis for background queues, such as evidence verification |
-| `CLOUDINARY_URL` | | Cloudinary credentials for authenticated document and student profile photo storage. Required for profile picture uploads in production; local `uploads/` is used in development when unset. |
-| `JWT_SECRET` | ✓ | Signing secret for access tokens |
-| `JWT_REFRESH_SECRET` | ✓ | Secret for refresh tokens |
-| `JWT_EXPIRES_IN` | | Access-token lifetime (default `15m`) |
-| `JWT_REFRESH_EXPIRES_IN` | | Refresh-session lifetime (default `7d`) |
-| `AI_API_KEY` | | Key for AI-assisted evidence analysis. **If unset, a built-in mock analysis is used.** |
-| `AI_PROVIDER`, `AI_MODEL` | | AI provider and model (defaults `openai` and `gpt-4o-mini`) |
-| `RESUME_ANALYZER_ENABLED` | | Set to `false` to turn off the AI Resume Analyzer. It uses the `AI_*` provider above and needs `AI_API_KEY`; without one, analysis requests are refused (no mock scores) |
-| `RESUME_MAX_FILE_MB` | | Resume upload limit in MB (default `5`, ceiling `10`) |
-| `RESUME_ANALYZER_HOURLY_LIMIT` | | Analyses each student may run per hour, per API instance (default `10`) |
-| `DEMO_ACCOUNT_PASSWORD` | | Password given to seeded demo accounts |
-| `ENABLE_DEMO_SEED` | | Must be `true` to allow seeding when `NODE_ENV=production` |
-| `NEXT_PUBLIC_API_URL` | âœ“ in production | (web) Public API base URL, including `/api/v1`; set in Vercel and redeploy after changing it |
+| Variable                       | Required          | Purpose                                                                                                                                                                                      |
+| ------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                     |                   | `development` or `production`                                                                                                                                                                |
+| `PORT`                         |                   | API port (default `4000`)                                                                                                                                                                    |
+| `FRONTEND_URL`                 |                   | Primary allowed CORS origin for the web app; set to its exact deployed origin (for example, `https://your-app.vercel.app`)                                                                   |
+| `FRONTEND_URLS`                |                   | Optional comma-separated additional CORS origins, such as `http://localhost:3000` for a local frontend calling the deployed API                                                              |
+| `BACKEND_URL`                  |                   | The API's public URL                                                                                                                                                                         |
+| `MONGODB_URI`                  | ✓                 | MongoDB connection string                                                                                                                                                                    |
+| `MONGODB_DNS_SERVERS`          |                   | Comma-separated DNS servers to use when resolving `mongodb+srv` (useful on networks that block SRV lookups)                                                                                  |
+| `REDIS_URL`                    | ✓                 | Redis for background queues, such as evidence verification                                                                                                                                   |
+| `CLOUDINARY_URL`               |                   | Cloudinary credentials for authenticated document and student profile photo storage. Required for profile picture uploads in production; local `uploads/` is used in development when unset. |
+| `JWT_SECRET`                   | ✓                 | Signing secret for access tokens                                                                                                                                                             |
+| `JWT_REFRESH_SECRET`           | ✓                 | Secret for refresh tokens                                                                                                                                                                    |
+| `JWT_EXPIRES_IN`               |                   | Access-token lifetime (default `15m`)                                                                                                                                                        |
+| `JWT_REFRESH_EXPIRES_IN`       |                   | Refresh-session lifetime (default `7d`)                                                                                                                                                      |
+| `AI_API_KEY`                   |                   | Key for AI-assisted evidence analysis. **If unset, a built-in mock analysis is used.**                                                                                                       |
+| `AI_PROVIDER`, `AI_MODEL`      |                   | AI provider and model (defaults `openai` and `gpt-4o-mini`)                                                                                                                                  |
+| `RESUME_ANALYZER_ENABLED`      |                   | Set to `false` to turn off the AI Resume Analyzer. It uses the `AI_*` provider above and needs `AI_API_KEY`; without one, analysis requests are refused (no mock scores)                     |
+| `RESUME_MAX_FILE_MB`           |                   | Resume upload limit in MB (default `5`, ceiling `10`)                                                                                                                                        |
+| `RESUME_ANALYZER_HOURLY_LIMIT` |                   | Analyses each student may run per hour, per API instance (default `10`)                                                                                                                      |
+| `DEMO_ACCOUNT_PASSWORD`        |                   | Password given to seeded demo accounts                                                                                                                                                       |
+| `ENABLE_DEMO_SEED`             |                   | Must be `true` to allow seeding when `NODE_ENV=production`                                                                                                                                   |
+| `NEXT_PUBLIC_API_URL`          | âœ“ in production | (web) Public API base URL, including `/api/v1`; set in Vercel and redeploy after changing it                                                                                                 |
 
 Never commit `.env`; it is already listed in `.gitignore`.
 
@@ -227,23 +233,23 @@ Never commit `.env`; it is already listed in `.gitignore`.
 
 **Two separate logins.**
 
-| Login | Page | Endpoint | Who can use it |
-|---|---|---|---|
-| Campus | `/login` | `POST /auth/login` | Student, Faculty, Placement Officer, Placement Head, Administrator |
-| Recruiter | `/recruiter/login` | `POST /recruiter/auth/login` | Recruiters only |
+| Login     | Page               | Endpoint                     | Who can use it                                                     |
+| --------- | ------------------ | ---------------------------- | ------------------------------------------------------------------ |
+| Campus    | `/login`           | `POST /auth/login`           | Student, Faculty, Placement Officer, Placement Head, Administrator |
+| Recruiter | `/recruiter/login` | `POST /recruiter/auth/login` | Recruiters only                                                    |
 
 A recruiter who tries the campus login, or a campus user who tries the recruiter login, is told which page to use and is not signed in.
 
 **Redirect after login** is based on the role the API returns:
 
-| Role | Dashboard |
-|---|---|
-| `student` | `/student/dashboard` |
-| `faculty` | `/faculty/dashboard` |
-| `placement_officer` | `/placement/dashboard` |
-| `placement_head` | `/placement-head/dashboard` |
-| `recruiter` | `/recruiter/dashboard` |
-| `admin` | `/admin/dashboard` |
+| Role                | Dashboard                   |
+| ------------------- | --------------------------- |
+| `student`           | `/student/dashboard`        |
+| `faculty`           | `/faculty/dashboard`        |
+| `placement_officer` | `/placement/dashboard`      |
+| `placement_head`    | `/placement-head/dashboard` |
+| `recruiter`         | `/recruiter/dashboard`      |
+| `admin`             | `/admin/dashboard`          |
 
 **Multiple roles.** A person can hold more than one campus role, for example Faculty and Placement Officer: the primary role is stored in `role` on the user and any extra ones in `roles`. For such users the login response has `requiresRoleSelection: true`. The session has no permissions until they choose a role on `/select-role`, which calls `POST /auth/active-role`. Switching roles replaces the session and writes an audit entry. A "Switch role" link appears in the portal for these users. Recruiters can never hold campus roles.
 
@@ -253,15 +259,15 @@ A recruiter who tries the campus login, or a campus user who tries the recruiter
 
 ## Web routes
 
-| Area | Routes |
-|---|---|
-| Public | `/` (landing page), `/login`, `/recruiter/login`, `/forgot-password`, `/select-role` |
-| Student | `/student/dashboard`, `/student/profile`, `/student/resume-analyzer`, `/student/evidence` (and `/new`, `/[id]`), `/student/skills`, `/student/assessments` (and `/[id]/attempt`), `/student/interviews`, `/student/readiness`, `/student/drives` (and `/[id]`), `/student/applications` (and `/[id]`), `/student/preparation` (and `/[id]`), `/student/notifications` |
-| Faculty | `/faculty/dashboard`, `/faculty/reviews` (and `/[id]`), `/faculty/interviews` (and `/[id]`), `/faculty/notifications` |
-| Placement Officer | `/placement/dashboard`, `/placement/drives` (and `/new`, `/[id]`), `/placement/applications` (and `/[id]`), `/placement/notifications` |
-| Placement Head | `/placement-head/dashboard`, `/placement-head/analytics`, `/placement-head/notifications` |
-| Recruiter | `/recruiter/dashboard`, `/recruiter/drives`, `/recruiter/drives/[id]/candidates` (and `/[applicationId]`), `/recruiter/notifications` |
-| Admin | `/admin/dashboard`, `/admin/analytics`, `/admin/notifications` |
+| Area              | Routes                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public            | `/` (landing page), `/login`, `/recruiter/login`, `/forgot-password`, `/select-role`                                                                                                                                                                                                                                                                                  |
+| Student           | `/student/dashboard`, `/student/profile`, `/student/resume-analyzer`, `/student/evidence` (and `/new`, `/[id]`), `/student/skills`, `/student/assessments` (and `/[id]/attempt`), `/student/interviews`, `/student/readiness`, `/student/drives` (and `/[id]`), `/student/applications` (and `/[id]`), `/student/preparation` (and `/[id]`), `/student/notifications` |
+| Faculty           | `/faculty/dashboard`, `/faculty/reviews` (and `/[id]`), `/faculty/interviews` (and `/[id]`), `/faculty/notifications`                                                                                                                                                                                                                                                 |
+| Placement Officer | `/placement/dashboard`, `/placement/drives` (and `/new`, `/[id]`), `/placement/applications` (and `/[id]`), `/placement/notifications`                                                                                                                                                                                                                                |
+| Placement Head    | `/placement-head/dashboard`, `/placement-head/analytics`, `/placement-head/notifications`                                                                                                                                                                                                                                                                             |
+| Recruiter         | `/recruiter/dashboard`, `/recruiter/drives`, `/recruiter/drives/[id]/candidates` (and `/[applicationId]`), `/recruiter/notifications`                                                                                                                                                                                                                                 |
+| Admin             | `/admin/dashboard`, `/admin/analytics`, `/admin/notifications`                                                                                                                                                                                                                                                                                                        |
 
 The auth pages are full-screen: an animated illustration on the left, the form on the right, and no site header or footer. `/faculty-login` redirects to `/login`.
 
@@ -271,26 +277,26 @@ The auth pages are full-screen: an animated illustration on the left, the form o
 
 All routes are under `/api/v1`. Full request and response schemas are in **Swagger** at `/api/docs`.
 
-| Group | Main endpoints |
-|---|---|
-| Auth | `POST /auth/login`, `POST /recruiter/auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/active-role`, `POST /auth/forgot-password` |
-| Students | `GET/PATCH /students/me/profile` |
-| Resume analyzer | `GET/POST/DELETE /resume-analyzer/resume` (multipart `file`), `POST /resume-analyzer/analyses` (optional `targetRole`, `jobDescription`, `jobTitle`), `GET /resume-analyzer/analyses`, `GET/DELETE /resume-analyzer/analyses/:id`, `GET /resume-analyzer/limits` (student only, scoped to the signed-in student) |
-| Evidence | `POST /evidence`, `GET /evidence/me`, `GET/PATCH/DELETE /evidence/:id`, `POST /evidence/:id/document`, `GET /evidence/:id/document/download`, `/evidence/:evidenceId/verification` |
-| Faculty reviews | `GET /faculty/reviews`, `GET /faculty/reviews/:id`, `PATCH /faculty/reviews/:id/approve` / `reject` / `request-resubmission` |
-| Skills | `GET /skills/taxonomy`, `GET /skills/clusters`, `GET /student/skills` |
-| Assessments | `GET /assessments`, `POST /assessments/:id/start`, `POST /student/assessments/:attemptId/submit`, `GET /student/assessments` |
-| Interviews | Student: `GET /student/interview-slots`, `POST /student/interview-slots/:id/book`, `GET /student/interviews`, `POST /student/interviews/:id/cancel`. Faculty: `GET/POST /faculty/interview-slots`, `GET /faculty/interviews`, `POST /faculty/interviews/:id/start` / `no-show` / `evaluate` |
-| Readiness | `GET /student/readiness`, `GET /student/readiness/history` |
-| Drives | `/placement/drives` (create, update, publish, close), `GET /student/drives`, `GET /student/drives/:id` |
-| Eligibility and matching | `GET /student/drives/:id/eligibility`, `GET /student/drives/:id/match`, `GET /placement/drives/:id/matching-summary` |
-| Applications | `POST /drives/:driveId/applications`, `GET /applications/me`, `PATCH /applications/:id/withdraw`, `GET /placement/drives/:driveId/applications`, `PATCH /placement/applications/:id/review` |
-| Preparation | `POST /preparation/plans/drive/:driveId`, `GET /preparation/plans/me`, `GET /preparation/plans/:id`, `PATCH /preparation/plans/:id/items/:itemId/status`, `POST /preparation/plans/:id/regenerate` |
-| Recruiter | `GET /recruiter/drives`, `GET /recruiter/drives/:driveId/candidates`, `GET /recruiter/drives/:driveId/candidates/:applicationId` (grant-scoped) |
-| Recruiter access | `/placement/drives/:driveId/recruiter-access`, `/placement/recruiter-access` |
-| Notifications | `GET /notifications/me`, `GET /notifications/me/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/me/read-all` |
-| Analytics | `GET /analytics/overview`, `/readiness`, `/skills`, `/placements`, `/evidence`, `/preparation` |
-| Health | `GET /health` |
+| Group                    | Main endpoints                                                                                                                                                                                                                                                                                                   |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth                     | `POST /auth/login`, `POST /recruiter/auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/active-role`, `POST /auth/forgot-password`                                                                                                                                              |
+| Students                 | `GET/PATCH /students/me/profile`                                                                                                                                                                                                                                                                                 |
+| Resume analyzer          | `GET/POST/DELETE /resume-analyzer/resume` (multipart `file`), `POST /resume-analyzer/analyses` (optional `targetRole`, `jobDescription`, `jobTitle`), `GET /resume-analyzer/analyses`, `GET/DELETE /resume-analyzer/analyses/:id`, `GET /resume-analyzer/limits` (student only, scoped to the signed-in student) |
+| Evidence                 | `POST /evidence`, `GET /evidence/me`, `GET/PATCH/DELETE /evidence/:id`, `POST /evidence/:id/document`, `GET /evidence/:id/document/download`, `/evidence/:evidenceId/verification`                                                                                                                               |
+| Faculty reviews          | `GET /faculty/reviews`, `GET /faculty/reviews/:id`, `PATCH /faculty/reviews/:id/approve` / `reject` / `request-resubmission`                                                                                                                                                                                     |
+| Skills                   | `GET /skills/taxonomy`, `GET /skills/clusters`, `GET /student/skills`                                                                                                                                                                                                                                            |
+| Assessments              | `GET /assessments`, `POST /assessments/:id/start`, `POST /student/assessments/:attemptId/submit`, `GET /student/assessments`                                                                                                                                                                                     |
+| Interviews               | Student: `GET /student/interview-slots`, `POST /student/interview-slots/:id/book`, `GET /student/interviews`, `POST /student/interviews/:id/cancel`. Faculty: `GET/POST /faculty/interview-slots`, `GET /faculty/interviews`, `POST /faculty/interviews/:id/start` / `no-show` / `evaluate`                      |
+| Readiness                | `GET /student/readiness`, `GET /student/readiness/history`                                                                                                                                                                                                                                                       |
+| Drives                   | `/placement/drives` (create, update, publish, close), `GET /student/drives`, `GET /student/drives/:id`                                                                                                                                                                                                           |
+| Eligibility and matching | `GET /student/drives/:id/eligibility`, `GET /student/drives/:id/match`, `GET /placement/drives/:id/matching-summary`                                                                                                                                                                                             |
+| Applications             | `POST /drives/:driveId/applications`, `GET /applications/me`, `PATCH /applications/:id/withdraw`, `GET /placement/drives/:driveId/applications`, `PATCH /placement/applications/:id/review`                                                                                                                      |
+| Preparation              | `POST /preparation/plans/drive/:driveId`, `GET /preparation/plans/me`, `GET /preparation/plans/:id`, `PATCH /preparation/plans/:id/items/:itemId/status`, `POST /preparation/plans/:id/regenerate`                                                                                                               |
+| Recruiter                | `GET /recruiter/drives`, `GET /recruiter/drives/:driveId/candidates`, `GET /recruiter/drives/:driveId/candidates/:applicationId` (grant-scoped)                                                                                                                                                                  |
+| Recruiter access         | `/placement/drives/:driveId/recruiter-access`, `/placement/recruiter-access`                                                                                                                                                                                                                                     |
+| Notifications            | `GET /notifications/me`, `GET /notifications/me/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/me/read-all`                                                                                                                                                                               |
+| Analytics                | `GET /analytics/overview`, `/readiness`, `/skills`, `/placements`, `/evidence`, `/preparation`                                                                                                                                                                                                                   |
+| Health                   | `GET /health`                                                                                                                                                                                                                                                                                                    |
 
 Domain events, such as an application being submitted, an interview being booked or evaluated, or evidence being verified, trigger notifications and readiness recalculation through the event emitter. Evidence verification runs on a Bull queue backed by Redis.
 
@@ -327,13 +333,14 @@ See [docs/git-workflow.md](docs/git-workflow.md) for branch naming, pull-request
 
 ## Project documents
 
-| Document | Description |
-|---|---|
+| Document                                                                                                               | Description                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [docs/evaluation/PLACECAMPUS_MASTER_IMPLEMENTATION_PLAN.md](docs/evaluation/PLACECAMPUS_MASTER_IMPLEMENTATION_PLAN.md) | The full product and technical specification: roles, data model, verification, readiness, drives, recruiter access and APIs. **The source of truth.** |
-| [docs/architecture.md](docs/architecture.md) | System architecture overview |
-| [docs/git-workflow.md](docs/git-workflow.md) | Branching and contribution workflow |
-| `docs/evaluation/` | Evaluation rubric and the official project statement |
-| `apps/api/README.md`, `apps/web/README.md` | Notes specific to each app |
+| [docs/architecture.md](docs/architecture.md)                                                                           | System architecture overview                                                                                                                          |
+| [docs/presentation-guide.md](docs/presentation-guide.md)                                                               | Presentation walkthrough, workflows, integrations and technical talking points                                                                        |
+| [docs/git-workflow.md](docs/git-workflow.md)                                                                           | Branching and contribution workflow                                                                                                                   |
+| `docs/evaluation/`                                                                                                     | Evaluation rubric and the official project statement                                                                                                  |
+| `apps/api/README.md`, `apps/web/README.md`                                                                             | Notes specific to each app                                                                                                                            |
 
 ---
 
@@ -351,4 +358,4 @@ These are known gaps between the current code and the master implementation plan
 
 ---
 
-*PlaceCampus is a private academic project. All rights reserved.*
+_PlaceCampus is a private academic project. All rights reserved._
