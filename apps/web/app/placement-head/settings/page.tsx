@@ -1,62 +1,41 @@
 "use client";
 
-import * as React from "react";
-import Link from "next/link";
-import { Bell, KeyRound, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { ChangePasswordForm } from "@/features/settings/components/change-password-form";
-import { NAVY, PageHero, Panel } from "@/features/placement-head/components/head-ui";
+import {
+  SettingsAccountProfile,
+  SettingsPageHeader,
+  SettingsSectionNav,
+  SettingsNotificationLinkSection,
+} from "@/features/settings/components/settings-ui";
+import { SharedPasswordSettings } from "@/features/settings/components/shared-password-settings";
+
+const sections = [
+  { id: "account", label: "Account Profile" },
+  { id: "password-security", label: "Security & Password" },
+  { id: "notifications", label: "Notifications" },
+];
 
 export default function PlacementHeadSettingsPage() {
   const { user } = useAuth();
-  const [changingPassword, setChangingPassword] = React.useState(false);
-  const fields = [
-    ["Full name", user?.fullName],
-    ["Email address", user?.email],
-    ["Role", "Placement Head"],
-    ["Department", user?.department],
-    ["Designation", user?.designation],
-  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-5">
-      <PageHero eyebrow="Account" title="Account" highlight="Settings" icon={Settings}
-        description="View your account details and manage your password." />
-
-      <Panel title="Account information" description="Managed by your institution" icon={UserRound}>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-slate-50/70 px-4 py-3">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-              <dd className="mt-1 truncate text-sm font-semibold" style={{ color: NAVY }} title={value}>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
-
-      <Panel title="Password and security" description="Use a strong password to keep your account secure." icon={KeyRound}>
-        {changingPassword ? (
-          <ChangePasswordForm onDone={() => setChangingPassword(false)} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setChangingPassword(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#E25A00]"
-            style={{ color: NAVY }}
-          >
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Change password
-          </button>
-        )}
-      </Panel>
-
-      <Panel title="Notifications" description="Placement updates and alerts sent to you" icon={Bell}>
-        <p className="text-sm text-slate-600">
-          Your notifications are available from the bell in the top bar.{" "}
-          <Link href="/placement-head/notifications" className="font-semibold text-[#E25A00] hover:underline">
-            Open notifications
-          </Link>
-        </p>
-      </Panel>
+    <div className="mx-auto w-full max-w-[1200px] space-y-6 pb-8">
+      <SettingsPageHeader description="Review your placement leadership profile and manage your account security." />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-7">
+        <SettingsSectionNav items={sections} />
+        <div className="min-w-0 space-y-5">
+          <SettingsAccountProfile
+            fullName={user?.fullName}
+            email={user?.email}
+            role="Placement Head"
+            designation={user?.designation}
+            department={user?.department}
+            managedNote="Your placement leadership role and account details are managed by your institution. Contact an administrator to request a correction."
+          />
+          <SharedPasswordSettings />
+          <SettingsNotificationLinkSection href="/placement-head/notifications" description="Placement activity, approvals and important operational alerts are available in your notification inbox." />
+        </div>
+      </div>
     </div>
   );
 }

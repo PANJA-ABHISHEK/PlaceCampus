@@ -41,4 +41,14 @@ describe('NotificationsListener', () => {
     await listener.applicationCreated({ application: { _id: 'app-1' } });
     expect(createFromEvent).toHaveBeenCalledWith(expect.objectContaining({ recipientId: undefined }));
   });
+
+  it('uses stable assignment keys so duplicate event delivery does not create duplicate records', async () => {
+    const createFromEvent = vi.fn().mockResolvedValue({});
+    const listener = new NotificationsListener({ createFromEvent } as any);
+    const event = { assignmentId: 'assignment-1', studentId: 'student-1', studentName: 'Sam Student', newFacultyId: 'faculty-1', newFacultyName: 'Pat Faculty', purposes: ['MENTOR'] };
+    await listener.assignmentChanged(event);
+    await listener.assignmentChanged(event);
+    const keys = createFromEvent.mock.calls.map(([notice]) => notice.idempotencyKey);
+    expect(keys).toEqual(['assignment:student:assignment-1', 'assignment:new:assignment-1', 'assignment:student:assignment-1', 'assignment:new:assignment-1']);
+  });
 });

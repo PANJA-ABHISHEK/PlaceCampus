@@ -73,11 +73,12 @@ export class NotificationsService {
     }
   }
 
-  async listForUser(recipientId: string, query: { page?: number; limit?: number; unread?: boolean; type?: NotificationType } = {}) {
+  async listForUser(recipientId: string, query: { page?: number; limit?: number; unread?: boolean; read?: boolean; type?: NotificationType } = {}) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const filter: Record<string, unknown> = { recipientId };
     if (query.unread) filter.readAt = null;
+    else if (query.read) filter.readAt = { $ne: null };
     if (query.type) filter.type = query.type;
     const [items, total] = await Promise.all([
       this.notificationModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean().exec(),
@@ -98,6 +99,12 @@ export class NotificationsService {
   async markAllRead(recipientId: string) {
     const result = await this.notificationModel.updateMany({ recipientId, readAt: null }, { $set: { readAt: new Date() } }).exec();
     return { updated: result.modifiedCount };
+  }
+
+  /** Deletes a notification only when it belongs to the authenticated user. */
+  async dismiss(id: string, recipientId: string) {
+    const deleted = await this.notificationModel.findOneAndDelete({ _id: id, recipientId }).lean().exec();
+    return Boolean(deleted);
   }
 
   private isSafeRoute(url: string) {

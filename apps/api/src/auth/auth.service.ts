@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +20,9 @@ import {
   RefreshSessionDocument,
 } from './schemas/refresh-session.schema.js';
 import * as crypto from 'crypto';
+import { PasswordResetToken, PasswordResetTokenDocument } from './schemas/password-reset-token.schema.js';
+import { PasswordResetRateLimit, PasswordResetRateLimitDocument } from './schemas/password-reset-rate-limit.schema.js';
+import { AuthEmailService } from './email.service.js';
 
 export type AuthAudience = 'CAMPUS' | 'RECRUITER';
 
@@ -34,6 +38,11 @@ export class AuthService {
     private auditService: AuditService,
     @InjectModel(RefreshSession.name)
     private refreshSessionModel: Model<RefreshSessionDocument>,
+    @InjectModel(PasswordResetToken.name)
+    private passwordResetTokenModel: Model<PasswordResetTokenDocument>,
+    @InjectModel(PasswordResetRateLimit.name)
+    private passwordResetRateLimitModel: Model<PasswordResetRateLimitDocument>,
+    private emailService: AuthEmailService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -219,13 +228,8 @@ export class AuthService {
     if (!user || !user.isActive) throw new UnauthorizedException('User no longer active');
     const matches = await bcrypt.compare(currentPassword, user.passwordHash).catch(() => false);
     if (!matches) throw new BadRequestException('Your current password is incorrect.');
-    if (newPassword.length < 12 || newPassword.length > 128) {
-      throw new BadRequestException('Choose a password of 12 to 128 characters.');
-    }
-    if (newPassword === currentPassword) throw new BadRequestException('Choose a password different from the temporary one.');
-    if (newPassword.toLowerCase().includes(user.email.split('@')[0].toLowerCase())) {
-      throw new BadRequestException('Your password must not contain your email name.');
-    }
+    if (newPassword === currentPassword) throw new BadRequestException('Choose a password different from your current one.');
+    this.validateNewPassword(newPassword, user.email);
 
     user.passwordHash = await bcrypt.hash(newPassword, await bcrypt.genSalt());
     user.mustChangePassword = false;
@@ -246,6 +250,120 @@ export class AuthService {
       rotatedFrom: session?.id,
       mustChangePassword: false,
     });
+  }
+
+  async requestPasswordReset(email: string, requesterIp: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const allowed = await this.allowPasswordResetRequest(normalizedEmail, requesterIp || 'unknown');
+    if (!allowed) return { message: 'If an account exists, reset instructions will be sent.' };
+    if (!this.emailService.isConfigured()) {
+      throw new ServiceUnavailableException('Password recovery is temporarily unavailable. Please try again later.');
+    }
+
+    const user = await this.usersService.findByEmail(normalizedEmail);
+    if (!user || !user.isActive || user.emailStatus !== 'VERIFIED') {
+      return { message: 'If an account exists, reset instructions will be sent.' };
+    }
+
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    await this.passwordResetTokenModel.deleteMany({ userId: user._id }).exec();
+    await this.passwordResetTokenModel.create({
+      userId: user._id,
+      tokenHash,
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      usedAt: null,
+    });
+
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000');
+    const resetUrl = new URL('/reset-password', frontendUrl);
+    // URL fragments are not sent to web servers or included in HTTP access logs.
+    resetUrl.hash = new URLSearchParams({ token }).toString();
+    try {
+      await this.emailService.sendPasswordReset(user.email, user.fullName, resetUrl.toString());
+    } catch {
+      await this.passwordResetTokenModel.deleteOne({ tokenHash }).exec();
+      throw new ServiceUnavailableException('Password recovery is temporarily unavailable. Please try again later.');
+    }
+    return { message: 'If an account exists, reset instructions will be sent.' };
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const reset = await this.passwordResetTokenModel.findOne({ tokenHash, expiresAt: { $gt: new Date() }, usedAt: null }).exec();
+    if (!reset) throw new BadRequestException('This password reset link is invalid or expired. Request a new link.');
+
+    const user = await this.usersService.findById(String(reset.userId));
+    if (!user || !user.isActive || user.emailStatus !== 'VERIFIED') {
+      throw new BadRequestException('This password reset link is invalid or expired. Request a new link.');
+    }
+    this.validateNewPassword(newPassword, user.email);
+    if (await bcrypt.compare(newPassword, user.passwordHash).catch(() => false)) {
+      throw new BadRequestException('Choose a password different from your current password.');
+    }
+
+    // Atomically consume after validation so a typo or weak password does not burn the link.
+    const consumed = await this.passwordResetTokenModel.findOneAndUpdate(
+      { _id: reset._id, expiresAt: { $gt: new Date() }, usedAt: null },
+      { $set: { usedAt: new Date() } },
+      { new: true },
+    ).exec();
+    if (!consumed) throw new BadRequestException('This password reset link is invalid or expired. Request a new link.');
+
+    user.passwordHash = await bcrypt.hash(newPassword, await bcrypt.genSalt());
+    user.mustChangePassword = false;
+    user.temporaryPasswordIssuedAt = undefined;
+    await user.save();
+    await Promise.all([
+      this.refreshSessionModel.updateMany(
+        { userId: new Types.ObjectId(user.id), revokedAt: { $exists: false } },
+        { $set: { revokedAt: new Date() } },
+      ).exec(),
+      this.passwordResetTokenModel.deleteMany({ userId: user._id }).exec(),
+      this.auditService.logAction({ actorId: user.id, actorRole: user.role, action: 'AUTH_PASSWORD_RESET', resourceType: 'USER', resourceId: user.id }),
+    ]);
+    return { message: 'Password reset successfully. You can now sign in with your new password.' };
+  }
+
+  private validateNewPassword(password: string, email: string) {
+    if (password.length < 12 || password.length > 128) throw new BadRequestException('Choose a password between 12 and 128 characters.');
+    if (!/[A-Z]/.test(password)) throw new BadRequestException('Password must contain an uppercase letter.');
+    if (!/[a-z]/.test(password)) throw new BadRequestException('Password must contain a lowercase letter.');
+    if (!/[0-9]/.test(password)) throw new BadRequestException('Password must contain a number.');
+    if (!/[^A-Za-z0-9]/.test(password)) throw new BadRequestException('Password must contain a special character.');
+    const emailName = email.split('@')[0]?.toLowerCase();
+    if (emailName && password.toLowerCase().includes(emailName)) throw new BadRequestException('Your password must not contain the name part of your email address.');
+  }
+
+  private async allowPasswordResetRequest(email: string, requesterIp: string) {
+    const secret = this.configService.get<string>('JWT_SECRET', 'development-reset-rate-key');
+    const emailKey = crypto.createHmac('sha256', secret).update(`email:${email}`).digest('hex');
+    const ipKey = crypto.createHmac('sha256', secret).update(`ip:${requesterIp}`).digest('hex');
+    const emailAllowed = await this.consumeResetLimit(emailKey);
+    const ipAllowed = await this.consumeResetLimit(ipKey);
+    return emailAllowed && ipAllowed;
+  }
+
+  private async consumeResetLimit(key: string) {
+    const now = new Date();
+    const active = await this.passwordResetRateLimitModel.findOneAndUpdate(
+      { _id: key, windowEndsAt: { $gt: now }, requests: { $lt: 5 } },
+      { $inc: { requests: 1 } },
+      { new: true },
+    ).exec();
+    if (active) return true;
+
+    try {
+      const reset = await this.passwordResetRateLimitModel.findOneAndUpdate(
+        { _id: key, $or: [{ windowEndsAt: { $lte: now } }, { windowEndsAt: { $exists: false } }] },
+        { $set: { requests: 1, windowEndsAt: new Date(now.getTime() + 15 * 60 * 1000) } },
+        { new: true, upsert: true },
+      ).exec();
+      return Boolean(reset);
+    } catch (error: any) {
+      if (error?.code === 11000) return false;
+      throw error;
+    }
   }
 
   /** Role state of the current access token, for `/auth/me`. */

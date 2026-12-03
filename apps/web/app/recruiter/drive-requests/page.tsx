@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, BriefcaseBusiness, Clock3, FileText, Plus, Search } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, ClipboardList, Clock3, FileText, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { DriveRequestStatus, type DriveRequest } from "@placecampus/shared-types";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { useRecruiterDriveRequests } from "@/features/drive-requests/hooks/use-drive-requests";
+import { RecruiterPageHeader } from "@/features/recruiter/components/recruiter-page-header";
 
 const statusLabel: Record<DriveRequestStatus, string> = {
   PENDING_REVIEW: "Pending review", UNDER_CLARIFICATION: "Needs your response", APPROVED: "Approved", REJECTED: "Rejected",
@@ -28,10 +29,7 @@ export default function RecruiterDriveRequestsPage() {
   if (query.isError) return <ErrorState title="Could not load drive requests" description="The server did not return your request history." onRetry={() => void query.refetch()} />;
 
   return <div className="mx-auto max-w-6xl space-y-6">
-    <header className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-7">
-      <div><p className="text-xs font-bold uppercase tracking-[.16em] text-orange-700">Recruiter workspace · approvals</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#10264A]">Drive requests</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Submit a campus hiring request and follow institutional review, questions, and approval in one place.</p></div>
-      <Button asChild className="h-11 rounded-xl bg-[#FF6500] text-white hover:bg-orange-700"><Link href="/recruiter/drive-requests/new"><Plus className="mr-2 h-4 w-4" />Submit a drive request</Link></Button>
-    </header>
+    <RecruiterPageHeader eyebrow="Recruiter / Approvals" title="Drive" highlight="requests" description="Submit a campus hiring request and follow institutional review, questions, and approval in one place." icon={ClipboardList} action={<Button asChild className="h-11 rounded-xl bg-[#FF6500] text-white hover:bg-orange-700"><Link href="/recruiter/drive-requests/new"><Plus className="mr-2 h-4 w-4" />Submit a drive request</Link></Button>} />
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#10264A]">Your submissions</h2><p className="mt-1 text-xs text-slate-500">{requests.length} request{requests.length === 1 ? "" : "s"}</p></div><label className="relative"><span className="sr-only">Search requests</span><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search company, job or ID" className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-orange-400 sm:w-72" /></label></div>
       {!requests.length ? <div className="p-6"><EmptyState icon={<BriefcaseBusiness className="h-8 w-8" />} title={search ? "No matching requests" : "No drive requests yet"} description={search ? "Try another company, role, or request ID." : "Submit your first hiring request to begin the Placement Head review process."} /></div> : <div className="divide-y divide-slate-100">{requests.map((request) => <RequestRow key={request.id} request={request} />)}</div>}

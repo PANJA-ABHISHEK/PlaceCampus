@@ -10,6 +10,7 @@ import { LoadingState } from '@/components/ui/loading-state';
 import { useRecruiterDashboardSummary } from '@/features/recruiter/hooks/use-recruiter-portal';
 import type { RecruiterDashboardDrive, RecruiterDriveLifecycle } from '@/features/recruiter/hooks/use-recruiter-portal';
 import { BriefcaseBusiness, Building2, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, GraduationCap, MapPin, Search, SlidersHorizontal, Star, UsersRound, Wallet } from 'lucide-react';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 
 type DriveGroup = 'Active' | 'Upcoming' | 'Completed' | 'Expired';
 const PAGE_SIZE = 6;
@@ -50,10 +51,7 @@ export default function RecruiterDrivesPage() {
   if (summaryQuery.isError) return <ErrorState title="Could not load assigned drives" description="The drive list and counts could not be retrieved." onRetry={() => void summaryQuery.refetch()} />;
 
   return <div className="mx-auto max-w-[1440px] space-y-6">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">Recruiter workspace</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#142b4d]">Assigned drives</h1><p className="mt-1 text-sm text-slate-600">Review roles, deadlines, and applicant volume for drives shared with you.</p></div>
-      <Link href="/recruiter/candidates" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#ff6b1a] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e95b0c]">Open candidate directory<ChevronRight className="h-4 w-4" /></Link>
-    </header>
+    <RecruiterPageHeader eyebrow="Recruiter / Recruitment" title="Assigned" highlight="drives" description="Review roles, deadlines, and applicant volume for drives shared with you." icon={BriefcaseBusiness} action={<Link href="/recruiter/candidates" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#FF6500] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#E25A00]">Open candidate directory<ChevronRight className="h-4 w-4" /></Link>} />
 
     <section aria-label="Drive overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {(['Active', 'Upcoming', 'Completed', 'Expired'] as const).map((label, index) => {

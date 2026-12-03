@@ -336,7 +336,7 @@ export class AssignmentAdminService {
       action: behaviour.auditAction ?? 'ASSIGNMENT_ALLOCATION_COMMITTED', resourceType: 'FACULTY_ASSIGNMENT',
       metadata: { runId, trigger: behaviour.trigger, target: result.target, created, skipped, totals: result.totals, unassignedByReason: result.unassignedByReason, departments: result.departments },
     });
-    if (behaviour.notify && createdPairs.length) await this.notifyAllocated(createdPairs);
+    if (behaviour.notify && createdPairs.length) await this.notifyAllocated(createdPairs, runId);
     const { planned, unassigned, ...summary } = result;
     return { runId, created, skipped, ...summary, unassigned: unassigned.slice(0, 500) };
   }
@@ -356,7 +356,7 @@ export class AssignmentAdminService {
   }
 
   /** Tells each student and mentor about a new allocation (reuses the assignment.changed notifications). */
-  private async notifyAllocated(pairs: PlannedAssignment[]) {
+  private async notifyAllocated(pairs: PlannedAssignment[], runId: string) {
     const ids = [...new Set(pairs.flatMap((p) => [p.studentId, p.facultyUserId]))].filter((id) => Types.ObjectId.isValid(id));
     const people = await this.userModel.find({ _id: { $in: ids } }).select('fullName').lean().exec();
     const name = new Map(people.map((p) => [String(p._id), p.fullName]));
@@ -364,6 +364,7 @@ export class AssignmentAdminService {
       this.events.emit('assignment.changed', {
         studentId: p.studentId, studentName: name.get(p.studentId) ?? 'A student',
         newFacultyId: p.facultyUserId, newFacultyName: name.get(p.facultyUserId) ?? 'A faculty member',
+        assignmentId: `${runId}:${p.studentId}:${p.facultyUserId}`,
         purposes: [FacultyAssignmentPurpose.MENTOR],
       });
     }
@@ -420,7 +421,7 @@ export class AssignmentAdminService {
         actorId: actor.userId, actorRole: actor.role, action: 'ASSIGNMENT_CREATED', resourceType: 'FACULTY_ASSIGNMENT', resourceId: String(created._id),
         studentId: dto.studentId, reason: dto.reason, metadata: { facultyUserId: dto.facultyUserId, purposes: dto.purposes, crossDepartment: faculty.department !== profile.department },
       });
-      this.events.emit('assignment.changed', { studentId: dto.studentId, studentName: student.fullName, newFacultyId: dto.facultyUserId, newFacultyName: faculty.fullName, purposes: dto.purposes });
+      this.events.emit('assignment.changed', { studentId: dto.studentId, studentName: student.fullName, newFacultyId: dto.facultyUserId, newFacultyName: faculty.fullName, assignmentId: String(created._id), purposes: dto.purposes });
       return created.toObject();
     } catch (error: any) {
       if (error?.code === 11000) {
@@ -475,7 +476,7 @@ export class AssignmentAdminService {
     });
     this.events.emit('assignment.changed', {
       studentId: current.studentId, studentName: student.fullName, newFacultyId: dto.facultyUserId, newFacultyName: faculty.fullName,
-      previousFacultyId: current.facultyUserId, previousFacultyName: previousFaculty?.fullName, purposes: current.purposes,
+      previousFacultyId: current.facultyUserId, previousFacultyName: previousFaculty?.fullName, assignmentId: String(replacement._id), purposes: current.purposes,
     });
     return replacement.toObject();
   }

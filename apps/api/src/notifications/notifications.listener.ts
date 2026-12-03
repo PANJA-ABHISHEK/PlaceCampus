@@ -14,25 +14,25 @@ export class NotificationsListener {
   ) {}
 
   @OnEvent('assignment.changed', { async: true })
-  async assignmentChanged(e: { studentId: string; studentName: string; newFacultyId: string; newFacultyName: string; previousFacultyId?: string; previousFacultyName?: string; purposes: string[] }) {
+  async assignmentChanged(e: { studentId: string; studentName: string; newFacultyId: string; newFacultyName: string; assignmentId?: string; previousFacultyId?: string; previousFacultyName?: string; purposes: string[] }) {
     const role = e.purposes.includes('MENTOR') ? 'mentor' : 'assigned faculty member';
-    const stamp = Date.now();
+    const key = e.assignmentId ?? `${e.studentId}:${e.previousFacultyId ?? 'new'}:${e.newFacultyId}:${e.purposes.slice().sort().join(',')}`;
     await this.notificationsService.createFromEvent({
       recipientId: e.studentId, type: NotificationType.MENTOR_ASSIGNED,
       title: e.previousFacultyId ? `Your ${role} has changed` : `Your ${role} has been assigned`,
       message: `${e.newFacultyName} is now your ${role}.`, actionUrl: '/student/profile',
-      entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:${e.studentId}:${e.newFacultyId}:${stamp}`,
+      entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:student:${key}`,
     });
     await this.notificationsService.createFromEvent({
       recipientId: e.newFacultyId, type: NotificationType.MENTOR_ASSIGNED, title: 'New student assigned',
       message: `${e.studentName} has been assigned to you as ${role}.`, actionUrl: `/faculty/students/${e.studentId}`,
-      entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:new:${e.studentId}:${e.newFacultyId}:${stamp}`,
+      entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:new:${key}`,
     });
     if (e.previousFacultyId) {
       await this.notificationsService.createFromEvent({
         recipientId: e.previousFacultyId, type: NotificationType.MENTOR_ASSIGNED, title: 'Student reassigned',
         message: `${e.studentName} has been reassigned to ${e.newFacultyName}.`, actionUrl: '/faculty/students',
-        entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:old:${e.studentId}:${e.previousFacultyId}:${stamp}`,
+        entityType: 'faculty-assignment', entityId: e.studentId, idempotencyKey: `assignment:old:${key}`,
       });
     }
   }

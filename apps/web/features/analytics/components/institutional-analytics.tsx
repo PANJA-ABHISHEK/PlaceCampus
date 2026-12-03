@@ -135,7 +135,7 @@ export function InstitutionalAnalytics({ roleLabel }: { roleLabel: string }) {
   </div>;
   const pageHeader = roleLabel === "Placement Head"
     ? <PageHero eyebrow="Insights & reports" title="Institutional" highlight="Analytics" description="Aggregate readiness, demand, evidence, applications, and preparation signals." icon={BarChart3}>{headerActions}</PageHero>
-    : <PlacementPageHeader section="Insights" context="Institutional Performance" title="Institutional Analytics" description="Aggregate readiness, demand, evidence, applications, and preparation signals." action={headerActions} />;
+    : <PlacementPageHeader section="Insights" context="Recruitment Intelligence" title="Analytics & Reports" highlight="Reports" description="Explore campus readiness, hiring demand, application outcomes and student preparation signals." icon={BarChart3} action={headerActions} />;
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-5 pb-8">

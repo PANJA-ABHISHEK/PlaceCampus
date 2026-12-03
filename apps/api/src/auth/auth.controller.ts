@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
@@ -25,6 +26,7 @@ import {
   LoginDto,
   ForgotPasswordDto,
   ChangePasswordDto,
+  ResetPasswordDto,
   SetActiveRoleDto,
 } from './dto/auth.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
@@ -172,12 +174,20 @@ export class AuthController {
     status: 200,
     description: 'If an account exists, a reset link will be sent',
   })
-  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
-    // For now, return safe generic message. Implement email later.
-    return {
-      message:
-        'If an account exists for this email, reset instructions will be provided.',
-    };
+  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto, @Req() req: Request) {
+    return this.authService.requestPasswordReset(forgotPasswordDto.email, req.ip ?? 'unknown');
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset a password with a one-time email token' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  @ApiResponse({ status: 400, description: 'The reset link is invalid, expired, or the password is invalid' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException('Passwords do not match.');
+    }
+    return this.authService.resetPassword(dto.token, dto.newPassword);
   }
 
   @Get('me')

@@ -5,6 +5,9 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { RefreshSession } from './schemas/refresh-session.schema.js';
+import { PasswordResetToken } from './schemas/password-reset-token.schema.js';
+import { PasswordResetRateLimit } from './schemas/password-reset-rate-limit.schema.js';
+import { AuthEmailService } from './email.service.js';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import * as bcrypt from 'bcrypt';
@@ -21,6 +24,9 @@ describe('AuthService', () => {
   let jwtService: Partial<JwtService>;
   let configService: Partial<ConfigService>;
   let refreshModel: any;
+  let passwordResetTokenModel: any;
+  let passwordResetRateLimitModel: any;
+  let emailService: { isConfigured: ReturnType<typeof vi.fn>; sendPasswordReset: ReturnType<typeof vi.fn> };
   let auditService: { logAction: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
@@ -37,7 +43,7 @@ describe('AuthService', () => {
     };
 
     configService = {
-      get: vi.fn().mockReturnValue(7),
+      get: vi.fn((key: string, fallback?: unknown) => key === 'JWT_REFRESH_EXPIRES_DAYS' ? 7 : fallback),
     };
 
     refreshModel = vi.fn().mockImplementation(function (data: any) {
@@ -51,6 +57,17 @@ describe('AuthService', () => {
     refreshModel.findById = vi.fn();
     refreshModel.findOneAndUpdate = vi.fn();
     refreshModel.updateMany = vi.fn();
+    passwordResetTokenModel = {
+      create: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 0 }) }),
+      deleteOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ deletedCount: 1 }) }),
+      findOne: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(null) }),
+      findOneAndUpdate: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(null) }),
+    };
+    passwordResetRateLimitModel = {
+      findOneAndUpdate: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue({ requests: 1 }) }),
+    };
+    emailService = { isConfigured: vi.fn().mockReturnValue(true), sendPasswordReset: vi.fn().mockResolvedValue(undefined) };
     auditService = { logAction: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -61,6 +78,9 @@ describe('AuthService', () => {
         { provide: ConfigService, useValue: configService },
         { provide: AuditService, useValue: auditService },
         { provide: getModelToken(RefreshSession.name), useValue: refreshModel },
+        { provide: getModelToken(PasswordResetToken.name), useValue: passwordResetTokenModel },
+        { provide: getModelToken(PasswordResetRateLimit.name), useValue: passwordResetRateLimitModel },
+        { provide: AuthEmailService, useValue: emailService },
       ],
     }).compile();
 
@@ -181,6 +201,7 @@ describe('AuthService', () => {
     };
 
     beforeEach(() => {
+      user.save.mockClear();
       vi.spyOn(usersService, 'findById').mockResolvedValue(user as any);
       vi.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
       vi.spyOn(bcrypt, 'genSalt').mockResolvedValue('salt' as never);
@@ -224,6 +245,59 @@ describe('AuthService', () => {
       expect(auditService.logAction).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'AUTH_PASSWORD_CHANGED' }),
       );
+    });
+
+    it('rejects a password that fails the strength policy even if the controller is bypassed', async () => {
+      await expect(service.changePassword(userId, sessionId, 'CurrentPassword!2025', 'plainpassword1234'))
+        .rejects.toThrow('Password must contain an uppercase letter.');
+      expect(user.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects reuse of the current password', async () => {
+      await expect(service.changePassword(userId, sessionId, 'SamePassword!2025', 'SamePassword!2025'))
+        .rejects.toThrow('Choose a password different from your current one.');
+      expect(user.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('password recovery', () => {
+    it('returns the same message for an unknown email and sends no email', async () => {
+      vi.spyOn(usersService, 'findByEmail').mockResolvedValue(null);
+      const response = await service.requestPasswordReset('missing@example.com', '127.0.0.1');
+      expect(response.message).toBe('If an account exists, reset instructions will be sent.');
+      expect(emailService.sendPasswordReset).not.toHaveBeenCalled();
+      expect(passwordResetTokenModel.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects expired or already-used reset tokens', async () => {
+      passwordResetTokenModel.findOne.mockReturnValue({ exec: vi.fn().mockResolvedValue(null) });
+      await expect(service.resetPassword('expired-token', 'SecurePassword~2026'))
+        .rejects.toThrow('This password reset link is invalid or expired. Request a new link.');
+      expect(usersService.findById).not.toHaveBeenCalled();
+    });
+
+    it('hashes and saves a password, consumes the reset token, and revokes all sessions', async () => {
+      const userId = '507f1f77bcf86cd799439011';
+      const user = { id: userId, _id: userId, fullName: 'Faculty User', email: 'faculty@placecampus.local', emailStatus: 'VERIFIED', isActive: true, role: 'faculty', passwordHash: 'old-hash', save: vi.fn().mockResolvedValue(undefined) };
+      vi.spyOn(usersService, 'findById').mockResolvedValue(user as any);
+      vi.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
+      vi.spyOn(bcrypt, 'genSalt').mockResolvedValue('salt' as never);
+      vi.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
+      passwordResetTokenModel.findOne.mockReturnValue({ exec: vi.fn().mockResolvedValue({ _id: 'token-id', userId }) });
+      passwordResetTokenModel.findOneAndUpdate.mockReturnValue({ exec: vi.fn().mockResolvedValue({ _id: 'token-id' }) });
+      refreshModel.updateMany.mockReturnValue({ exec: vi.fn().mockResolvedValue({ modifiedCount: 2 }) });
+
+      const response = await service.resetPassword('single-use-token', 'SecurePassword~2026');
+
+      expect(user.passwordHash).toBe('new-hash');
+      expect(user.save).toHaveBeenCalled();
+      expect(passwordResetTokenModel.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ _id: 'token-id', usedAt: null }), expect.anything(), expect.anything(),
+      );
+      expect(refreshModel.updateMany).toHaveBeenCalledWith(
+        { userId: expect.anything(), revokedAt: { $exists: false } }, expect.anything(),
+      );
+      expect(response.message).toContain('sign in');
     });
   });
 

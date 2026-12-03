@@ -12,6 +12,9 @@ import {
   RefreshSession,
   RefreshSessionSchema,
 } from './schemas/refresh-session.schema.js';
+import { PasswordResetToken, PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
+import { PasswordResetRateLimit, PasswordResetRateLimitSchema } from './schemas/password-reset-rate-limit.schema.js';
+import { AuthEmailService } from './email.service.js';
 
 @Module({
   imports: [
@@ -20,6 +23,8 @@ import {
     PassportModule,
     MongooseModule.forFeature([
       { name: RefreshSession.name, schema: RefreshSessionSchema },
+      { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
+      { name: PasswordResetRateLimit.name, schema: PasswordResetRateLimitSchema },
     ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -36,7 +41,7 @@ import {
     }),
   ],
   controllers: [AuthController, RecruiterAuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, AuthEmailService],
   exports: [AuthService],
 })
 export class AuthModule {}

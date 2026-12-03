@@ -13,6 +13,7 @@ import {
   GitCompareArrows,
   RotateCcw,
   Search,
+  Star,
   UsersRound,
   X,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import {
 import type { RecruiterCandidate, RecruiterCandidateListFilters } from '@/features/recruiter/hooks/use-recruiter-portal';
 import { apiClient } from '@/lib/api-client';
 import { toast } from 'sonner';
+import { RecruiterPageHeader } from '@/features/recruiter/components/recruiter-page-header';
 
 const PAGE_SIZE = 20;
 export const applicationStatuses = [
@@ -139,9 +141,17 @@ export function RecruiterCandidateDirectory({ mode, lockedDriveId }: { mode: 'al
     }
   };
 
-  if (drivesQuery.isLoading) return <LoadingState text="Loading your authorized drives..." />;
-  if (drivesQuery.isError) return <ErrorState title="Could not load your assigned drives" description="Please try again." onRetry={() => void drivesQuery.refetch()} />;
-  if (drives.length === 0) return <EmptyState title="No assigned drives" description="Candidate access appears here after a placement officer grants access to a drive." />;
+  const pageTitle = mode === 'shortlists' ? 'Shortlists' : 'Candidates';
+  const pageDescription = mode === 'shortlists' ? 'Compare shortlisted candidates, keep notes, and move them to the next recruitment stage.' : 'Every applicant on your assigned drives. Only the student details shared for each drive are shown.';
+  const pageHeader = !lockedDriveId && <PageTitle
+    title={pageTitle}
+    description={pageDescription}
+    action={<Button variant="outline" onClick={() => router.push('/recruiter/dashboard')} className="h-10 rounded-xl border-slate-200 bg-white font-semibold text-[#10264A]"><ArrowLeft className="mr-2 h-4 w-4" />Dashboard</Button>}
+  />;
+
+  if (drivesQuery.isLoading) return <div className="space-y-5">{pageHeader}<LoadingState text="Loading your authorized drives..." /></div>;
+  if (drivesQuery.isError) return <div className="space-y-5">{pageHeader}<ErrorState title="Could not load your assigned drives" description="Please try again." onRetry={() => void drivesQuery.refetch()} /></div>;
+  if (drives.length === 0) return <div className="space-y-5">{pageHeader}<EmptyState title="No assigned drives" description="Candidate access appears here after a placement officer grants access to a drive." /></div>;
   if (mode === 'shortlists' && !anyReleases('applicationStatus')) {
     return <div className="space-y-5"><PageTitle title="Shortlists" description="Review candidates shortlisted on your assigned drives." /><EmptyState title="Shortlist data is unavailable" description="No assigned drive currently shares application-status information with your recruiter account." /></div>;
   }
@@ -151,13 +161,7 @@ export function RecruiterCandidateDirectory({ mode, lockedDriveId }: { mode: 'al
 
   return (
     <div className="space-y-5">
-      {!lockedDriveId && <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" aria-label="Back to recruiter dashboard" onClick={() => router.push('/recruiter/dashboard')} className="rounded-xl text-slate-500 hover:bg-white"><ArrowLeft className="h-4 w-4" /></Button>
-        <PageTitle
-          title={mode === 'shortlists' ? 'Shortlists' : 'Candidates'}
-          description={mode === 'shortlists' ? 'Compare shortlisted candidates, keep notes, and move them to the next recruitment stage.' : 'Every applicant on your assigned drives. Only the student details shared for each drive are shown.'}
-        />
-      </div>}
+      {pageHeader}
 
       <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_repeat(3,minmax(150px,1fr))]">
@@ -322,6 +326,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block min-w-0 text-xs font-semibold text-slate-600">{label}<span className="mt-1.5 block">{children}</span></label>;
 }
 
-function PageTitle({ title, description }: { title: string; description: string }) {
-  return <div><h1 className="text-2xl font-bold text-[#142b4d] sm:text-3xl">{title}</h1><p className="mt-1 text-sm text-slate-600">{description}</p></div>;
+function PageTitle({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
+  const isShortlist = title === 'Shortlists';
+  return <RecruiterPageHeader eyebrow={`Recruiter / ${isShortlist ? 'Selection' : 'Candidates'}`} title={isShortlist ? 'Your' : 'Candidate'} highlight={isShortlist ? 'shortlists' : 'directory'} description={description} icon={isShortlist ? Star : UsersRound} action={action} />;
 }

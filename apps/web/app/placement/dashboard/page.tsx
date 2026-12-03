@@ -73,7 +73,7 @@ export default function PlacementDashboardPage() {
 
   return (
     <div className="space-y-7 pb-6">
-      <PlacementPageHeader section="Overview" context="Placement Operations" title="Placement Operations" description="Manage recruitment drives, eligibility, applications and placement activity." icon={BriefcaseBusiness} action={<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+      <PlacementPageHeader section="Overview" context="Placement Operations" title="Placement Officer Dashboard" highlight="Dashboard" description="Track recruitment activity, student readiness and hiring outcomes across your campus." icon={BriefcaseBusiness} action={<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <span className="mr-auto inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 sm:mr-1"><CalendarDays className="h-4 w-4 text-[#E85C18]" />{today}</span>
           <Button asChild variant="outline" className="h-10 rounded-xl border-slate-200 bg-white px-4 font-semibold text-[#10264A]"><Link href="/placement/drives">Manage Drives</Link></Button>
           <Button asChild className="h-10 rounded-xl bg-[#F15A24] px-4 font-semibold text-white hover:bg-[#D94712]"><Link href="/placement/drives/new"><Plus className="mr-2 h-4 w-4" />Create Drive</Link></Button>

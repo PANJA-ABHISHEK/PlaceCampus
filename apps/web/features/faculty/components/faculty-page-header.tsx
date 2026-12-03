@@ -70,14 +70,14 @@ export function FacultyPageHeader({
 
   return (
     <header className={cn(
-      'relative isolate overflow-hidden rounded-[24px] border border-[#FFD8C4] bg-[linear-gradient(112deg,#FFFCFA_0%,#FFF7F2_45%,#FFE5D3_100%)] px-5 py-5 shadow-[0_12px_30px_-22px_rgba(226,90,0,0.42)] sm:px-7 sm:py-6 lg:px-10',
+      'relative isolate overflow-hidden rounded-[24px] border border-[#FFD8C4] bg-[linear-gradient(112deg,#FFFCFA_0%,#FFF7F2_45%,#FFE5D3_100%)] px-5 py-4 shadow-[0_8px_24px_-20px_rgba(226,90,0,0.38)] sm:px-7 sm:py-5 lg:px-8',
       className,
     )}>
       <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-24 -z-10 h-56 w-56 rounded-full bg-white/60 blur-2xl" />
-      <div className="relative flex min-h-[132px] flex-col justify-center gap-5 sm:min-h-[142px] sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+      <div className="relative flex min-w-0 flex-col justify-center gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#FFE7D8] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#C54D08]">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#FFE7D8] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#C54D08] sm:text-[11px]">
               <GraduationCap className="h-4 w-4" aria-hidden="true" />{section}
             </span>
             {demo && process.env.NODE_ENV !== 'production' && (
@@ -86,15 +86,15 @@ export function FacultyPageHeader({
               </span>
             )}
           </div>
-          <h1 className="mt-3 text-[28px] font-extrabold leading-[1.08] tracking-[-0.035em] text-[#10264A] sm:text-[34px] lg:text-[38px]">
+          <h1 className="mt-2 text-[26px] font-extrabold leading-[1.08] tracking-[-0.035em] text-[#10264A] sm:text-[30px] lg:text-[34px]">
             {start >= 0 ? <>{title.slice(0, start)}<span className="text-[#F45B0B]">{title.slice(start, start + highlight.length)}</span>{title.slice(start + highlight.length)}</> : <>{title}{highlight && <span className="text-[#F45B0B]"> {highlight}</span>}</>}
           </h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#53657E] sm:text-[15px]">{description}</p>
-          {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[#52647D]">{meta}</div>}
+          <p className="mt-1.5 max-w-3xl text-[13px] leading-5 text-[#53657E] sm:text-sm">{description}</p>
+          {meta && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[#52647D]">{meta}</div>}
         </div>
 
-        <div className="flex flex-col items-start gap-4 sm:items-end">
-          {action}
+        <div className="flex min-w-0 flex-row items-center justify-between gap-3 2xl:shrink-0 2xl:justify-end">
+          {action && <div className="min-w-0 flex-1 2xl:flex-none">{action}</div>}
           <HeaderIllustration icon={Icon} label={preset.artLabel} />
         </div>
       </div>
@@ -104,23 +104,23 @@ export function FacultyPageHeader({
 
 function HeaderIllustration({ icon: Icon, label }: { icon: ElementType; label: string }) {
   return (
-    <div aria-label={label} role="img" className="relative flex h-[112px] w-[210px] max-w-full shrink-0 items-center justify-center lg:mr-2 lg:h-[126px] lg:w-[238px]">
-      <span aria-hidden="true" className="absolute bottom-2 left-5 right-2 h-5 rounded-full bg-[#F57536]/15 blur-md" />
-      <div aria-hidden="true" className="absolute bottom-3 left-7 h-3 w-32 rounded-md bg-[#F27A32]" />
-      <div aria-hidden="true" className="absolute bottom-6 left-12 h-2 w-24 rounded-md bg-[#FFD0AE]" />
-      <div aria-hidden="true" className="absolute right-5 top-2 h-20 w-20 rounded-full bg-[#FFD4BD]/70" />
-      <div className="relative z-10 flex h-[82px] w-[132px] items-center justify-center rounded-[18px] border-[5px] border-[#345DCC] bg-white shadow-[0_10px_20px_-12px_rgba(16,38,74,0.45)] lg:h-[90px] lg:w-[144px]">
-        <div className="absolute left-3 top-3 space-y-2" aria-hidden="true">
-          <span className="block h-1.5 w-9 rounded-full bg-[#C8D5E8]" />
-          <span className="block h-1.5 w-14 rounded-full bg-[#DFE7F2]" />
-          <span className="block h-1.5 w-11 rounded-full bg-[#DFE7F2]" />
+    <div aria-label={label} role="img" className="relative hidden h-[78px] w-[150px] shrink-0 items-center justify-center xl:flex 2xl:h-[86px] 2xl:w-[168px]">
+      <span aria-hidden="true" className="absolute bottom-1 left-3 right-1 h-3 rounded-full bg-[#F57536]/15 blur-md" />
+      <div aria-hidden="true" className="absolute bottom-2 left-5 h-2 w-24 rounded-md bg-[#F27A32]" />
+      <div aria-hidden="true" className="absolute bottom-4 left-8 h-1.5 w-16 rounded-md bg-[#FFD0AE]" />
+      <div aria-hidden="true" className="absolute right-3 top-1 h-14 w-14 rounded-full bg-[#FFD4BD]/70" />
+      <div className="relative z-10 flex h-[60px] w-[98px] items-center justify-center rounded-[14px] border-[4px] border-[#345DCC] bg-white shadow-[0_8px_16px_-12px_rgba(16,38,74,0.45)] 2xl:h-[66px] 2xl:w-[108px]">
+        <div className="absolute left-2 top-2 space-y-1.5" aria-hidden="true">
+          <span className="block h-1 w-7 rounded-full bg-[#C8D5E8]" />
+          <span className="block h-1 w-10 rounded-full bg-[#DFE7F2]" />
+          <span className="block h-1 w-8 rounded-full bg-[#DFE7F2]" />
         </div>
-        <span className="ml-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF3FF] text-[#315ABF] ring-1 ring-blue-100 lg:h-14 lg:w-14">
-          <Icon className="h-7 w-7 lg:h-8 lg:w-8" strokeWidth={1.8} aria-hidden="true" />
+        <span className="ml-6 flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF3FF] text-[#315ABF] ring-1 ring-blue-100 2xl:h-10 2xl:w-10">
+          <Icon className="h-5 w-5 2xl:h-6 2xl:w-6" strokeWidth={1.8} aria-hidden="true" />
         </span>
       </div>
-      <span aria-hidden="true" className="absolute right-4 top-5 flex h-9 w-9 items-center justify-center rounded-full border-[5px] border-[#FF6500] bg-white/90 shadow-sm">
-        <span className="h-2.5 w-2.5 rounded-full bg-[#FF6500]/20" />
+      <span aria-hidden="true" className="absolute right-2 top-3 flex h-7 w-7 items-center justify-center rounded-full border-[4px] border-[#FF6500] bg-white/90 shadow-sm">
+        <span className="h-2 w-2 rounded-full bg-[#FF6500]/20" />
       </span>
     </div>
   );

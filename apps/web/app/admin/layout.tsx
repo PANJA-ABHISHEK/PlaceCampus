@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, ClipboardCheck, FileSpreadsheet, LayoutDashboard, LineChart, LogOut, Menu, ShieldAlert, Tags, UserCog, Users, X } from "lucide-react";
+import { ChevronDown, ClipboardCheck, FileSpreadsheet, LayoutDashboard, LineChart, LogOut, Menu, Settings, ShieldAlert, Tags, UserCog, Users, X } from "lucide-react";
 import { SwitchRoleLink } from "@/features/auth/components/switch-role-link";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,6 +21,7 @@ const navigation = [
   { name: "User Management", href: "/admin/users", icon: Users },
   { name: "Skills Taxonomy", href: "/admin/taxonomy", icon: Tags },
   { name: "Audit Logs", href: "/admin/logs", icon: ShieldAlert },
+  { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

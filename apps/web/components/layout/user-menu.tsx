@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, LogOut, Repeat, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Repeat, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +22,6 @@ interface UserMenuProps {
   avatarSrc?: string | null;
   /** Avatar and chevron only: the name is shown elsewhere (e.g. in the sidebar). */
   compact?: boolean;
-  /** Omit while the settings page is not available; the item renders disabled. */
-  settingsHref?: string;
   /** Shown only for users holding more than one role. */
   switchRoleHref?: string;
   onLogout: () => void | Promise<void>;
@@ -50,7 +48,6 @@ export function UserMenu({
   profileHref,
   profileLabel = "Profile",
   avatarSrc,
-  settingsHref,
   switchRoleHref,
   compact = false,
   onLogout,
@@ -117,23 +114,6 @@ export function UserMenu({
               <UserRound />
               {profileLabel}
             </Link>
-          </DropdownMenuItem>
-        )}
-
-        {settingsHref ? (
-          <DropdownMenuItem asChild className={itemClassName}>
-            <Link href={settingsHref}>
-              <Settings />
-              Settings
-            </Link>
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem disabled className={itemClassName}>
-            <Settings />
-            Settings
-            <span className="ml-auto rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-semibold text-[hsl(var(--muted-foreground))]">
-              Soon
-            </span>
           </DropdownMenuItem>
         )}
 
