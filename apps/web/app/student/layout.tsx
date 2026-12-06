@@ -14,7 +14,6 @@ import {
   Briefcase,
   ChartNoAxesCombined,
   ChevronDown,
-  ClipboardCheck,
   ClipboardList,
   FileCheck2,
   LayoutDashboard,
@@ -60,7 +59,6 @@ const navigationGroups = [
       { name: 'Skill Gaps', href: '/student/gaps', icon: AlertCircle },
       { name: 'AI Resume Analyzer', href: '/student/resume-analyzer', icon: ScanText },
       { name: 'Preparation', href: '/student/preparation', icon: BookOpen },
-      { name: 'Assignments', href: '/student/assignments', icon: ClipboardCheck },
     ],
   },
   {
@@ -99,7 +97,6 @@ const PAGE_TITLES: [string, string][] = [
   ['/student/applications', 'Applications'],
   ['/student/offers', 'Offers & Joining'],
   ['/student/preparation', 'Preparation'],
-  ['/student/assignments', 'Assignments'],
   ['/student/notifications', 'Notifications'],
   ['/student/messages', 'Messages'],
   ['/student/settings', 'Settings'],

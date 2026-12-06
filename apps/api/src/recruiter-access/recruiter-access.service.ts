@@ -7,6 +7,7 @@ import { GrantStatus, UserRole } from '@placecampus/shared-types';
 import { AuditService } from '../audit/audit.service.js';
 import { DrivesService } from '../drives/drives.service.js';
 import { UsersService } from '../users/users.service.js';
+import { RecruiterProfile, RecruiterProfileDocument } from '../recruiter/schemas/recruiter-profile.schema.js';
 
 export const ALLOWED_RELEASE_FIELDS = [
   'studentName',
@@ -34,6 +35,7 @@ export class RecruiterAccessService {
     private readonly auditService: AuditService,
     private readonly drivesService: DrivesService,
     private readonly usersService: UsersService,
+    @InjectModel(RecruiterProfile.name) private readonly recruiterProfiles: Model<RecruiterProfileDocument>,
   ) {}
 
   private validateFields(fields: string[]) {
@@ -52,6 +54,10 @@ export class RecruiterAccessService {
     if (!recruiter || recruiter.role !== UserRole.RECRUITER) {
       throw new BadRequestException('Target user is not a valid recruiter');
     }
+    const profile = await this.recruiterProfiles.findOne({ recruiterId: dto.recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
+    if (!recruiter.isDemoData && !profile) throw new ForbiddenException('Recruiter must be approved before drive access can be granted');
+    const drive = await this.drivesService.findOne(driveId);
+    if (profile && String(profile.companyId) !== String(drive.companyId)) throw new ForbiddenException('Recruiter and drive must belong to the same company');
 
     // 3. Cannot grant access to self
     if (grantedBy === dto.recruiterId) {
@@ -183,6 +189,12 @@ export class RecruiterAccessService {
 
   async getActiveGrant(driveId: string, recruiterId: string): Promise<RecruiterAccessGrantDocument | null> {
     const recruiter = await this.usersService.findById(recruiterId);
+    if (!recruiter?.isDemoData) {
+      const profile = await this.recruiterProfiles.findOne({ recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
+      if (!profile) return null;
+      const drive = await this.drivesService.findOne(driveId).catch(() => null);
+      if (!drive?.companyId || String(profile.companyId) !== String(drive.companyId)) return null;
+    }
     return this.grantModel.findOne({
       driveId,
       recruiterId,
@@ -194,11 +206,15 @@ export class RecruiterAccessService {
 
   async getMyActiveGrants(recruiterId: string): Promise<RecruiterAccessGrantDocument[]> {
     const recruiter = await this.usersService.findById(recruiterId);
-    return this.grantModel.find({
+    const rows = await this.grantModel.find({
       recruiterId,
       ...(recruiter?.isDemoData ? { isDemoData: true } : { isDemoData: { $ne: true } }),
       status: GrantStatus.ACTIVE,
       expiresAt: { $gt: new Date() },
-    }).populate('driveId', 'companyName roleTitle description status applicationStart applicationDeadline driveDate createdAt location workMode package requirements companyLogo companyIndustry companyDescription employmentType demoLifecycleStatus').exec();
+    }).populate('driveId', 'companyId companyName roleTitle description status applicationStart applicationDeadline driveDate createdAt location workMode package requirements companyLogo companyIndustry companyDescription employmentType demoLifecycleStatus').exec();
+    if (recruiter?.isDemoData) return rows;
+    const profile = await this.recruiterProfiles.findOne({ recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
+    if (!profile) return [];
+    return rows.filter((grant: any) => grant.driveId?.companyId && String(grant.driveId.companyId) === String(profile.companyId));
   }
 }

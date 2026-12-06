@@ -110,6 +110,7 @@ export const CHECK_LABEL: Record<EligibilityCheckResult["type"], string> = {
   BACKLOGS: "Maximum active backlogs",
   GRADUATION_YEAR: "Graduation year",
   DEPARTMENT: "Allowed departments",
+  PROGRAM: "Eligible degree programmes",
   SKILL: "Skill",
 };
 
@@ -151,6 +152,7 @@ export function summarizeEligibility(
     BACKLOGS: "backlog count",
     GRADUATION_YEAR: "graduation year",
     DEPARTMENT: "department",
+    PROGRAM: "degree programme",
     SKILL: "skills",
   };
   const missing = result.checks

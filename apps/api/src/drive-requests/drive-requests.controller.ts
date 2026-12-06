@@ -30,6 +30,9 @@ export class RecruiterDriveRequestsController {
   @Post(':id/clarifications')
   reply(@Param('id') id: string, @Body() dto: DriveRequestMessageDto, @CurrentUser() user: any) { return this.requests.replyToClarification(id, user.userId, dto.message); }
 
+  @Post(':id/resubmit')
+  resubmit(@Param('id') id: string, @Body() dto: CreateDriveRequestDto, @CurrentUser() user: any) { return this.requests.resubmit(id, user.userId, dto); }
+
   @Post(':id/documents')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', {
@@ -62,7 +65,7 @@ export class RecruiterDriveRequestsController {
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('placement-head/requests')
-@Roles(UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
+@Roles(UserRole.PLACEMENT_HEAD)
 export class PlacementHeadDriveRequestsController {
   constructor(private readonly requests: DriveRequestsService) {}
 

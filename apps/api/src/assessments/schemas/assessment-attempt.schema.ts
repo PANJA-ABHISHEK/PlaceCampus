@@ -44,6 +44,15 @@ export class AssessmentAttempt implements Omit<IAssessmentAttempt, 'id'> {
   @Prop()
   durationSeconds?: number;
 
+  @Prop({ type: Number, min: 1, default: 1 })
+  attemptNumber?: number;
+
+  @Prop({ type: String, trim: true, maxlength: 4000 })
+  facultyFeedback?: string;
+
+  @Prop({ type: String, enum: ['AUTO_EVALUATED', 'PENDING_REVIEW', 'REVIEWED'] })
+  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'REVIEWED';
+
   @Prop({ default: false, index: true })
   isDemoData: boolean;
 

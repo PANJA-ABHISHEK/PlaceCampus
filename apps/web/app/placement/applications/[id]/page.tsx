@@ -44,6 +44,16 @@ export default function PlacementApplicationReviewPage() {
     );
   }
 
+  const matchSnapshot = application.matchSnapshot;
+  const matchSkills = Array.isArray(matchSnapshot?.skills) ? matchSnapshot.skills : [];
+  const gapSkills = matchSkills.filter((skill) => skill.status !== "SATISFIED");
+  const coverage = typeof matchSnapshot?.requiredSkillCoverage === "number"
+    ? `${matchSnapshot.requiredSkillCoverage}%`
+    : "Not recorded";
+  const readinessScore = typeof application.readinessSnapshot?.overallScore === "number"
+    ? `${Math.round(application.readinessSnapshot.overallScore)}/100`
+    : "Not recorded";
+
   const handleReview = async (status: ReviewApplicationDto["status"]) => {
     if (status === "REJECTED" && !rejectionReason.trim()) {
       alert("Please provide a rejection reason.");
@@ -118,18 +128,16 @@ export default function PlacementApplicationReviewPage() {
                     Required Skill Coverage
                   </span>
                   <span className="text-xl font-bold text-blue-700">
-                    {application.matchSnapshot.requiredSkillCoverage}%
+                    {coverage}
                   </span>
                 </div>
 
-                {application.matchSnapshot.skills.length > 0 && (
+                {matchSkills.length > 0 ? (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase">
                       Priority Gaps Identified
                     </p>
-                    {application.matchSnapshot.skills
-                      .filter((s) => s.status !== "SATISFIED")
-                      .map((skill, idx) => (
+                    {gapSkills.map((skill, idx) => (
                         <div
                           key={idx}
                           className="p-3 border border-red-100 bg-red-50 rounded-lg flex justify-between items-center text-sm"
@@ -142,15 +150,15 @@ export default function PlacementApplicationReviewPage() {
                           </span>
                         </div>
                       ))}
-                    {application.matchSnapshot.skills.filter(
-                      (s) => s.status !== "SATISFIED",
-                    ).length === 0 && (
+                    {gapSkills.length === 0 && (
                       <div className="p-3 border border-green-100 bg-green-50 rounded-lg flex items-center gap-2 text-sm text-green-800">
                         <CheckCircle className="w-4 h-4" /> All required skills
                         satisfied at time of application
                       </div>
                     )}
                   </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Skill match details were not saved with this application.</p>
                 )}
               </div>
 
@@ -163,10 +171,7 @@ export default function PlacementApplicationReviewPage() {
                     Overall Score
                   </span>
                   <span className="text-xl font-bold text-orange-700">
-                    {Math.round(
-                      application.readinessSnapshot?.overallScore || 0,
-                    )}
-                    /100
+                    {readinessScore}
                   </span>
                 </div>
               </div>

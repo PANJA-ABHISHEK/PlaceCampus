@@ -22,7 +22,11 @@ import {
 } from "lucide-react";
 import type { Application, PlacementDrive } from "@placecampus/shared-types";
 import { useDrives, useDrivesEligibility } from "@/features/drives/hooks/use-drives";
-import { useMyApplications } from "@/features/applications/hooks/use-applications";
+import {
+  useApplyToDrive,
+  useMyApplications,
+  useWithdrawApplication,
+} from "@/features/applications/hooks/use-applications";
 import { useTaxonomy } from "@/features/skills/hooks/use-skills";
 import { useNow } from "@/features/interviews/hooks/use-now";
 import {
@@ -38,6 +42,8 @@ import { DriveCard, DrivesHero } from "@/features/drives/components/drive-ui";
 import { EligibilityModal } from "@/features/drives/components/eligibility-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { ApiError } from "@/lib/api-client";
 
 type Tab = "ALL" | "ELIGIBLE" | "NOT_ELIGIBLE" | "APPLIED";
 type EligibilityFilter = "ALL" | "ELIGIBLE" | "NOT_ELIGIBLE" | "MISSING_INFO";
@@ -81,6 +87,8 @@ function StatCard({ label, value, hint, icon: Icon, tile, delay }: { label: stri
 export default function StudentDrivesPage() {
   const drivesQuery = useDrives();
   const appsQuery = useMyApplications();
+  const applyMutation = useApplyToDrive();
+  const withdrawMutation = useWithdrawApplication();
   const { data: taxonomy } = useTaxonomy();
   const now = useNow(60_000);
 
@@ -107,11 +115,12 @@ export default function StudentDrivesPage() {
     [drives, taxonomy],
   );
 
-  // Live (not withdrawn) application per drive.
+  // Keep withdrawn applications in the map so their unique application record
+  // isn't mistaken for a drive the student has never registered for.
   const applicationByDrive = React.useMemo(() => {
     const map = new Map<string, Application>();
     for (const app of appsQuery.data ?? []) {
-      if (app.status !== "WITHDRAWN") map.set(String(app.driveId), app);
+      map.set(String(app.driveId), app);
     }
     return map;
   }, [appsQuery.data]);
@@ -135,14 +144,39 @@ export default function StudentDrivesPage() {
   );
 
   const isNotEligible = (s: EligibilityState) => s === "NOT_ELIGIBLE" || s === "MISSING_INFO";
+  const isRegistered = (application?: Application) => !!application && application.status !== "WITHDRAWN";
   const counts = {
     ALL: rows.length,
     ELIGIBLE: rows.filter((r) => r.state === "ELIGIBLE").length,
     NOT_ELIGIBLE: rows.filter((r) => isNotEligible(r.state)).length,
-    APPLIED: rows.filter((r) => r.application).length,
+    APPLIED: rows.filter((r) => isRegistered(r.application)).length,
   };
   const activeCount = rows.filter((r) => r.windowState !== "CLOSED").length;
-  const upcomingCount = rows.filter((r) => !r.application && hasUpcomingDeadline(r.drive, now)).length;
+  const upcomingCount = rows.filter((r) => !isRegistered(r.application) && hasUpcomingDeadline(r.drive, now)).length;
+
+  const handleRegister = async (driveId: string) => {
+    if (!window.confirm("Register for this placement drive?")) return;
+    try {
+      await applyMutation.mutateAsync(driveId);
+      toast.success("Registration submitted", { description: "You can track the application from your Applications page." });
+    } catch (error: unknown) {
+      toast.error("Could not register for this drive", {
+        description: error instanceof ApiError ? error.message : "Please try again.",
+      });
+    }
+  };
+
+  const handleCancelRegistration = async (application: Application) => {
+    if (!window.confirm("Cancel your registration for this drive? This will withdraw your application.")) return;
+    try {
+      await withdrawMutation.mutateAsync(application.id);
+      toast.success("Registration cancelled", { description: "Your application has been withdrawn." });
+    } catch (error: unknown) {
+      toast.error("Could not cancel your registration", {
+        description: error instanceof ApiError ? error.message : "Please try again.",
+      });
+    }
+  };
 
   const locations = React.useMemo(
     () => [...new Set(drives.map((d) => d.location?.trim()).filter((v): v is string => !!v))].sort(),
@@ -160,7 +194,7 @@ export default function StudentDrivesPage() {
     const deadline = (d: PlacementDrive) => getApplicationWindow(d).closesAt ?? Number.POSITIVE_INFINITY;
     return rows
       .filter((r) =>
-        tab === "ALL" ? true : tab === "ELIGIBLE" ? r.state === "ELIGIBLE" : tab === "NOT_ELIGIBLE" ? isNotEligible(r.state) : !!r.application,
+        tab === "ALL" ? true : tab === "ELIGIBLE" ? r.state === "ELIGIBLE" : tab === "NOT_ELIGIBLE" ? isNotEligible(r.state) : isRegistered(r.application),
       )
       .filter((r) => !q || r.drive.companyName.toLowerCase().includes(q) || r.drive.roleTitle.toLowerCase().includes(q))
       .filter((r) => matchValue(r.drive.location, location) && matchValue(r.drive.workMode, workMode))
@@ -326,6 +360,12 @@ export default function StudentDrivesPage() {
                       windowState={row.windowState}
                       application={row.application}
                       onCheck={() => setModalId(row.drive.id)}
+                      onRegister={() => void handleRegister(row.drive.id)}
+                      onCancelRegistration={() => row.application && void handleCancelRegistration(row.application)}
+                      registrationReady={!appsQuery.isLoading && !appsQuery.isError}
+                      registrationCheckFailed={appsQuery.isError}
+                      registerPending={applyMutation.isPending && applyMutation.variables === row.drive.id}
+                      cancelPending={withdrawMutation.isPending && withdrawMutation.variables === row.application?.id}
                       style={{ "--pc-delay": `${Math.min(index, 6) * 50}ms` } as React.CSSProperties}
                     />
                   ))}

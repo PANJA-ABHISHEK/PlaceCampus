@@ -797,6 +797,7 @@ async function run() {
   const driveIds = new Map<string, string>();
   for (const dr of DRIVES) {
     const payload: any = {
+      isDemoData: true,
       companyName: dr.companyName,
       roleTitle: dr.roleTitle,
       description: dr.description,
@@ -826,7 +827,7 @@ async function run() {
       await drive.save();
     } else {
       drive = await drives.create(payload, officerId);
-      drive = await drives.publish(drive.id);
+      drive = await drives.publish(drive.id, officerId);
     }
     driveIds.set(dr.key, drive.id);
     await M.drive.collection.updateOne(

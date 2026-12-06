@@ -16,9 +16,11 @@ import {
   CreatePlacementDriveDto,
   UpdatePlacementDriveDto,
 } from './dto/placement-drive.dto.js';
-import { DriveStatus } from '@placecampus/shared-types';
-import { DriveRequestStatus } from '@placecampus/shared-types';
+import { DriveStatus, DriveRequestStatus, UserRole } from '@placecampus/shared-types';
 import { DriveRequest, DriveRequestDocument } from '../drive-requests/schemas/drive-request.schema.js';
+import { StudentProfile, StudentProfileDocument } from '../students/schemas/student-profile.schema.js';
+import { StudentSkillProfile, StudentSkillProfileDocument } from '../skills/schemas/student-skill-profile.schema.js';
+import { AuditService } from '../audit/audit.service.js';
 
 @Injectable()
 export class DrivesService {
@@ -28,6 +30,11 @@ export class DrivesService {
     @InjectModel(DriveRequest.name)
     private readonly driveRequestModel: Model<DriveRequestDocument>,
     @Optional() private readonly eventEmitter?: EventEmitter2,
+    @Optional() @InjectModel(StudentProfile.name)
+    private readonly studentProfileModel?: Model<StudentProfileDocument>,
+    @Optional() @InjectModel(StudentSkillProfile.name)
+    private readonly studentSkillsModel?: Model<StudentSkillProfileDocument>,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   async create(
@@ -43,11 +50,16 @@ export class DrivesService {
     return drive.save();
   }
 
-  async findAllForStudent(): Promise<PlacementDriveDocument[]> {
-    return this.placementDriveModel
+  async findAllForStudent(userId?: string): Promise<PlacementDriveDocument[]> {
+    if (!userId || !this.studentProfileModel) return this.placementDriveModel.find({ status: DriveStatus.PUBLISHED }).sort({ createdAt: -1 }).exec();
+    const profile = await this.studentProfileModel.findOne({ userId }).lean().exec();
+    if (!profile) return [];
+    const skillProfile = this.studentSkillsModel ? await this.studentSkillsModel.findOne({ studentId: { $in: [userId, String(profile._id)] } }).lean().exec() : null;
+    const drives = await this.placementDriveModel
       .find({ status: DriveStatus.PUBLISHED })
       .sort({ createdAt: -1 })
       .exec();
+    return drives.filter((drive) => this.meetsAcademicCriteria(profile as any, drive.requirements as any, skillProfile as any));
   }
 
   async findAllForPlacementOfficer(): Promise<PlacementDriveDocument[]> {
@@ -62,10 +74,17 @@ export class DrivesService {
     return drive;
   }
 
-  async findOnePublished(id: string): Promise<PlacementDriveDocument> {
+  async findOnePublished(id: string, userId?: string): Promise<PlacementDriveDocument> {
     const drive = await this.findOne(id);
     if (drive.status !== DriveStatus.PUBLISHED) {
       throw new ForbiddenException('This drive is not currently published');
+    }
+    if (userId) {
+      const profile = this.studentProfileModel ? await this.studentProfileModel.findOne({ userId }).lean().exec() : null;
+      const skillProfile = profile && this.studentSkillsModel ? await this.studentSkillsModel.findOne({ studentId: { $in: [userId, String(profile._id)] } }).lean().exec() : null;
+      if (!profile || !this.meetsAcademicCriteria(profile as any, drive.requirements as any, skillProfile as any)) {
+        throw new ForbiddenException('You do not meet the academic eligibility requirements for this drive');
+      }
     }
     return drive;
   }
@@ -73,6 +92,7 @@ export class DrivesService {
   async update(
     id: string,
     updateDto: UpdatePlacementDriveDto,
+    actorId?: string,
   ): Promise<PlacementDriveDocument> {
     const drive = await this.findOne(id);
 
@@ -80,22 +100,44 @@ export class DrivesService {
       throw new ForbiddenException('Only draft drives can be fully edited');
     }
 
+    if (drive.driveRequestId) {
+      const request = await this.driveRequestModel.findById(drive.driveRequestId).select('status').lean().exec();
+      if (!request || request.status !== DriveRequestStatus.APPROVED) throw new ForbiddenException('Only drives from an approved Placement Head request can be configured');
+      const allowed = new Set(['applicationStart', 'applicationDeadline', 'driveDate', 'prePlacementTalkDate', 'resultDate', 'interviewMode', 'publicationInstructions']);
+      const changedFields = Object.keys(updateDto).filter((key) => (updateDto as any)[key] !== undefined);
+      const changedCriteria = changedFields.filter((key) => !allowed.has(key) && JSON.stringify((updateDto as any)[key]) !== JSON.stringify((drive as any)[key]));
+      if (changedCriteria.length) throw new ForbiddenException('Recruiter supplied job and eligibility criteria are locked after approval');
+      for (const field of ['applicationStart', 'applicationDeadline', 'driveDate', 'prePlacementTalkDate', 'resultDate'] as const) {
+        const value = updateDto[field];
+        if (value && Number.isNaN(Date.parse(value))) throw new BadRequestException(`${field} must be a valid date`);
+      }
+      if (updateDto.applicationStart && updateDto.applicationDeadline && Date.parse(updateDto.applicationStart) > Date.parse(updateDto.applicationDeadline)) {
+        throw new BadRequestException('Application opening must be before the deadline');
+      }
+    }
+
+    const update = drive.driveRequestId
+      ? Object.fromEntries(Object.entries(updateDto).filter(([key, value]) => value !== undefined && ['applicationStart', 'applicationDeadline', 'driveDate', 'prePlacementTalkDate', 'resultDate', 'interviewMode', 'publicationInstructions'].includes(key)))
+      : updateDto;
     const updated = await this.placementDriveModel
-      .findByIdAndUpdate(id, updateDto, { new: true })
+      .findByIdAndUpdate(id, update, { new: true })
       .exec();
 
     if (!updated) {
       throw new NotFoundException('Placement drive not found');
     }
+    if (actorId) await this.audit?.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'DRIVE_PUBLICATION_DETAILS_UPDATED', resourceType: 'PlacementDrive', resourceId: id, driveId: id, metadata: { fields: Object.keys(update) } });
     return updated;
   }
 
-  async publish(id: string): Promise<PlacementDriveDocument> {
+  async publish(id: string, actorId = 'system'): Promise<PlacementDriveDocument> {
     const drive = await this.findOne(id);
 
+    if (!drive.driveRequestId && !drive.isDemoData) throw new ForbiddenException('Only a Placement Head approved recruiter request can be published');
     if (drive.driveRequestId) {
-      const request = await this.driveRequestModel.findById(drive.driveRequestId).select('status placementDriveId').lean().exec();
-      if (!request || request.status !== DriveRequestStatus.APPROVED || String(request.placementDriveId) !== String(drive._id)) {
+      const request = await this.driveRequestModel.findById(drive.driveRequestId).select('status placementDriveId placementDriveIds').lean().exec();
+      const linkedDriveIds = (request?.placementDriveIds ?? []).map((id: any) => String(id));
+      if (!request || request.status !== DriveRequestStatus.APPROVED || (!linkedDriveIds.includes(String(drive._id)) && String(request.placementDriveId) !== String(drive._id))) {
         throw new ForbiddenException('A recruiter drive must have an approved, linked request before publication');
       }
     }
@@ -114,13 +156,32 @@ export class DrivesService {
     }
 
     drive.status = DriveStatus.PUBLISHED;
+    drive.publishedBy = actorId;
+    drive.publishedAt = new Date();
     const saved = await drive.save();
+    await this.audit?.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'DRIVE_PUBLISHED', resourceType: 'PlacementDrive', resourceId: id, driveId: id, metadata: { companyId: String(drive.companyId ?? ''), publishedAt: drive.publishedAt } });
     // Announces the drive to students (each one's notification preferences apply).
     this.eventEmitter?.emit('drive.published', { drive: saved });
     return saved;
   }
 
-  async close(id: string): Promise<PlacementDriveDocument> {
+  private meetsAcademicCriteria(profile: any, requirements: any = {}, skillProfile?: any) {
+    if (requirements.minimumCGPA != null && (profile.cgpa == null || profile.cgpa < requirements.minimumCGPA)) return false;
+    if (requirements.maximumBacklogs != null && (profile.backlogs == null || profile.backlogs > requirements.maximumBacklogs)) return false;
+    if (requirements.graduationYear != null && profile.graduationYear !== requirements.graduationYear) return false;
+    if (requirements.allowedDepartments?.length && (!profile.department || !requirements.allowedDepartments.includes(profile.department))) return false;
+    if (requirements.allowedPrograms?.length && (!profile.program || !requirements.allowedPrograms.includes(profile.program))) return false;
+    if (requirements.minimumPercentage != null && (!profile.academicPercentageVerifiedAt || profile.academicPercentage == null || profile.academicPercentage < requirements.minimumPercentage)) return false;
+    for (const required of requirements.skills ?? []) {
+      if (required.isOptional) continue;
+      const normalize = (value?: string) => (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+      const match = skillProfile?.skills?.find((skill: any) => (String(skill.skillId) === String(required.skillId) || (!!required.skillName && normalize(skill.canonicalName) === normalize(required.skillName))) && skill.verificationStatus === 'VERIFIED' && skill.level >= required.minimumLevel);
+      if (!match) return false;
+    }
+    return true;
+  }
+
+  async close(id: string, actorId?: string): Promise<PlacementDriveDocument> {
     const drive = await this.findOne(id);
 
     if (drive.status !== DriveStatus.PUBLISHED) {
@@ -128,6 +189,8 @@ export class DrivesService {
     }
 
     drive.status = DriveStatus.CLOSED;
-    return drive.save();
+    const saved = await drive.save();
+    if (actorId) await this.audit?.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'DRIVE_CLOSED', resourceType: 'PlacementDrive', resourceId: id, driveId: id });
+    return saved;
   }
 }

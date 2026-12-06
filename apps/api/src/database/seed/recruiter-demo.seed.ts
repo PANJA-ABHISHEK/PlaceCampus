@@ -42,6 +42,7 @@ import { DriveRequestSchema } from '../../drive-requests/schemas/drive-request.s
 import { PlacementInterviewSchema } from '../../placement-operations/schemas/placement-interview.schema.js';
 import { PlacementOfferSchema } from '../../placement-operations/schemas/placement-offer.schema.js';
 import { PlacementCompanySchema } from '../../placement-operations/schemas/company.schema.js';
+import { RecruiterProfileSchema } from '../../recruiter/schemas/recruiter-profile.schema.js';
 import { VerificationRecordSchema } from '../../verification/schemas/verification-record.schema.js';
 import { StorageService } from '../../storage/storage.service.js';
 import { assertSafeDemoSeedTarget } from './seed-safety.js';
@@ -171,6 +172,13 @@ const driveDefinitions: {
   // their academic profile. With no configured criteria, the eligibility
   // engine correctly treats every student as eligible.
   { company: 'Campus Launchpad', industry: 'Graduate Careers', about: 'A fictional early-career program introducing graduates to mentored project work.', location: 'Remote', workMode: 'REMOTE', role: 'Graduate Associate', packageLabel: '₹5–7 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
+  // Fictional demo company with an active pending offer for the primary student,
+  // allowing the accept/reject flow to be exercised without touching real data.
+  { company: 'Solstice Harbor Technologies', industry: 'Software Products', about: 'A fictional product studio building workflow tools for growing teams.', location: 'Bengaluru', workMode: 'HYBRID', role: 'Associate Software Engineer', packageLabel: '₹9–12 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: ['Java', 'SQL'], target: 1 },
+  { company: 'Bluejay Robotics', industry: 'Robotics & Automation', about: 'A fictional robotics company building automation tools for logistics and manufacturing teams.', location: 'Pune', workMode: 'HYBRID', role: 'Robotics Software Engineer', packageLabel: '₹10–14 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
+  { company: 'Evermint Financial', industry: 'Financial Technology', about: 'A fictional fintech team creating secure digital banking and payments products.', location: 'Mumbai', workMode: 'ONSITE', role: 'Graduate Technology Analyst', packageLabel: '₹8–11 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
+  { company: 'Kairova Cloud', industry: 'Cloud Infrastructure', about: 'A fictional cloud platform company helping businesses ship reliable software.', location: 'Remote', workMode: 'REMOTE', role: 'Cloud Support Engineer', packageLabel: '₹7–10 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
+  { company: 'PixelForge Studio', industry: 'Digital Products', about: 'A fictional digital studio designing and building products for global clients.', location: 'Bengaluru', workMode: 'HYBRID', role: 'Frontend Developer', packageLabel: '₹9–13 LPA', employmentType: 'Full-time', lifecycle: 'ACTIVE', branches: ALL_BRANCHES, minCgpa: 0, skills: [], target: 0, openEligibility: true },
 ];
 
 const S = ApplicationStatus;
@@ -230,6 +238,7 @@ async function getModels() {
     placementInterviews: conn.model('PlacementInterview', PlacementInterviewSchema) as Model<any>,
     placementOffers: conn.model('PlacementOffer', PlacementOfferSchema) as Model<any>,
     companies: conn.model('PlacementCompany', PlacementCompanySchema) as Model<any>,
+    recruiterProfiles: conn.model('RecruiterProfile', RecruiterProfileSchema) as Model<any>,
     verificationRecords: conn.model('VerificationRecord', VerificationRecordSchema) as Model<any>,
   };
 }
@@ -317,7 +326,7 @@ async function seed() {
     const serial = String(i + 1).padStart(3, '0');
     const registrationNumber = `DEMO-${graduationYear}-${code}-${serial}`;
     return {
-      fullName: i === 0 ? 'Abhishek Sharma' : `${first} ${last}`,
+      fullName: i === 0 ? 'Abhishek' : `${first} ${last}`,
       email: i === 0 ? PRIMARY_STUDENT_EMAIL : `${first}.${last}.${serial}@demo.placecampus.local`.toLowerCase(),
       branch, graduationYear, cgpa, skills: studentSkills, registrationNumber,
       projects: shuffle([...projectTemplates[branch]]).slice(0, intBetween(2, 3)),
@@ -431,6 +440,36 @@ async function seed() {
       write,
     );
   }
+
+  // Recruiter portal endpoints require an approved profile; the demo account
+  // must satisfy the same contract as an approved real recruiter.
+  const recruiterCompany: any = await models.companies.findOne({ name: 'Northstar Digital Labs', demoDatasetId: DATASET }).lean().exec();
+  if (!recruiterCompany) throw new Error('Northstar Digital Labs demo company was not created.');
+  const reviewedAt = new Date(now - 120 * DAY);
+  await models.recruiterProfiles.findOneAndUpdate(
+    { recruiterId: recruiter._id },
+    { $set: {
+      recruiterId: recruiter._id,
+      companyId: recruiterCompany._id,
+      companyName: 'Northstar Digital Labs',
+      fullName: 'Neha Kapoor',
+      workEmail: RECRUITER_EMAIL,
+      contactPhone: '+91 80000 00001',
+      designation: 'University Relations Partner',
+      companyWebsite: recruiterCompany.website,
+      companyAddress: recruiterCompany.location,
+      status: 'APPROVED',
+      reviewedBy: placementHead._id,
+      reviewedAt,
+      approvalHistory: [
+        { action: 'REGISTERED', occurredAt: reviewedAt },
+        { action: 'APPROVED', actorId: placementHead._id, occurredAt: reviewedAt },
+      ],
+      isDemoData: true,
+      demoDatasetId: DATASET,
+    } },
+    write,
+  );
 
   const studentRecords: { userId: string; data: (typeof students)[number] }[] = [];
   for (const student of students) {
@@ -593,33 +632,33 @@ async function seed() {
   const primaryReviewerId = facultyForStudent.get(primary.userId)!;
   const primaryEvidence = [
     {
-      title: 'Abhishek Sharma - Resume', type: EvidenceType.OTHER, status: EvidenceStatus.VERIFIED,
+      title: 'Abhishek - Resume', type: EvidenceType.OTHER, status: EvidenceStatus.VERIFIED,
       issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-sharma-resume.pdf',
-      lines: ['Abhishek Sharma | B.Tech Computer Science Engineering', 'CGPA 8.62 / 10 | Graduation: 2027', 'Skills: Java, Data Structures, SQL, React, Node.js', 'Project: CampusConnect placement portal', 'Career interest: Software engineering and backend development'],
+      lines: ['Abhishek | B.Tech Computer Science Engineering', 'CGPA 8.62 / 10 | Graduation: 2027', 'Skills: Java, Data Structures, SQL, React, Node.js', 'Project: CampusConnect placement portal', 'Career interest: Software engineering and backend development'],
       comments: 'Profile identity and education details match the student record.',
     },
     {
       title: 'B.Tech Semester VI Grade Card', type: EvidenceType.ACADEMIC, status: EvidenceStatus.VERIFIED,
       issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-semester-six-grade-card.pdf',
-      lines: ['Student: Abhishek Sharma | ID: PCIT-2023-CSE-014', 'Programme: B.Tech Computer Science Engineering', 'Semester VI SGPA: 8.91 | Current CGPA: 8.62', 'Credits earned: 20 | Active backlogs: 0'],
+      lines: ['Student: Abhishek | ID: PCIT-2023-CSE-014', 'Programme: B.Tech Computer Science Engineering', 'Semester VI SGPA: 8.91 | Current CGPA: 8.62', 'Credits earned: 20 | Active backlogs: 0'],
       comments: 'Academic record reviewed and matched to the student profile.',
     },
     {
       title: 'Python for Data Science and Machine Learning', type: EvidenceType.CERTIFICATION, status: EvidenceStatus.NEEDS_REVIEW,
       issuer: 'DataSpring Learning', file: 'abhishek-python-ml-certificate.pdf',
-      lines: ['Student: Abhishek Sharma', 'Course: Python for Data Science and Machine Learning', 'Assessment: 8 graded labs and a supervised learning project', 'Issue date: 2026-06-18'],
+      lines: ['Student: Abhishek', 'Course: Python for Data Science and Machine Learning', 'Assessment: 8 graded labs and a supervised learning project', 'Issue date: 2026-06-18'],
       comments: undefined,
     },
     {
       title: 'Software Engineering Internship Completion', type: EvidenceType.INTERNSHIP, status: EvidenceStatus.NEEDS_REVIEW,
       issuer: 'Northstar Digital Labs', file: 'abhishek-internship-completion.pdf',
-      lines: ['Intern: Abhishek Sharma | Registration: PCIT-2023-CSE-014', 'Role: Software Engineering Intern | Duration: 10 weeks', 'Work: Java services, SQL queries and API integration', 'Supervisor: Campus Relations Office'],
+      lines: ['Intern: Abhishek | Registration: PCIT-2023-CSE-014', 'Role: Software Engineering Intern | Duration: 10 weeks', 'Work: Java services, SQL queries and API integration', 'Supervisor: Campus Relations Office'],
       comments: undefined,
     },
     {
       title: 'CampusConnect Placement Portal Project Report', type: EvidenceType.PROJECT, status: EvidenceStatus.REJECTED,
       issuer: 'PlaceCampus Institute of Technology', file: 'abhishek-campusconnect-project-report.pdf',
-      lines: ['Student: Abhishek Sharma', 'Project: CampusConnect placement portal', 'Stack: React, Node.js, NestJS and MongoDB', 'Contribution: Application workflows, role access and analytics'],
+      lines: ['Student: Abhishek', 'Project: CampusConnect placement portal', 'Stack: React, Node.js, NestJS and MongoDB', 'Contribution: Application workflows, role access and analytics'],
       comments: 'Please attach the department supervisor sign-off page before resubmission.',
     },
   ] as const;
@@ -1137,6 +1176,7 @@ async function seed() {
     await models.mockInterviews.deleteMany({ demoDatasetId: DATASET, $or: [{ studentId: { $in: staleIds } }, { interviewerId: { $in: staleIds } }] });
     await models.interviewSlots.deleteMany({ demoDatasetId: DATASET, interviewerId: { $in: staleIds } });
     await models.preparationPlans.deleteMany({ demoDatasetId: DATASET, studentId: { $in: staleIds } });
+    await models.recruiterProfiles.deleteMany({ demoDatasetId: DATASET, recruiterId: { $in: staleIds } });
     await models.users.deleteMany({ demoDatasetId: DATASET, isDemoData: true, _id: { $in: staleUsers.map((u: any) => u._id) } });
   }
   const keptDriveIds = drives.map((d) => d.doc._id);
@@ -1152,7 +1192,7 @@ async function seed() {
     const { def } = drive;
     const eligible = studentRecords.filter(({ data }) => data.cgpa >= def.minCgpa && def.branches.includes(data.branch) && (!def.graduationYear || data.graduationYear === def.graduationYear));
     const applicants = shuffle([...eligible]).slice(0, Math.min(def.target, eligible.length));
-    if (def.company === 'Northstar Digital Labs' && eligible.some((student) => student.userId === studentRecords[0].userId) && !applicants.some((student) => student.userId === studentRecords[0].userId)) {
+    if (['Northstar Digital Labs', 'Solstice Harbor Technologies'].includes(def.company) && eligible.some((student) => student.userId === studentRecords[0].userId) && !applicants.some((student) => student.userId === studentRecords[0].userId)) {
       applicants[applicants.length - 1] = studentRecords[0];
     }
     const counts = allocate(applicants.length, stageMix[def.lifecycle as 'ACTIVE' | 'COMPLETED' | 'EXPIRED']);
@@ -1168,6 +1208,10 @@ async function seed() {
     if (def.company === 'Northstar Digital Labs') {
       const primaryAssignment = assignments.find(({ student }) => student.userId === studentRecords[0].userId);
       if (primaryAssignment) primaryAssignment.status = S.INTERVIEW_SCHEDULED;
+    }
+    if (def.company === 'Solstice Harbor Technologies') {
+      const primaryAssignment = assignments.find(({ student }) => student.userId === studentRecords[0].userId);
+      if (primaryAssignment) primaryAssignment.status = S.OFFER_RELEASED;
     }
     const windowEnd = Math.min(drive.deadline, now - 2 * HOUR);
     const decisionEnd = def.lifecycle === 'COMPLETED' ? Math.min(drive.driveDate + 6 * DAY, now - HOUR) : now - HOUR;
@@ -1271,7 +1315,8 @@ async function seed() {
     const application = appByPlan.get(plan);
     if (!application) continue;
     const status = plan.status === S.OFFER_RELEASED ? PlacementOfferStatus.RELEASED : selectedOutcomes[i % selectedOutcomes.length];
-    const releasedAt = new Date(plan.decidedAt ?? plan.appliedAt);
+    const isPrimaryDemoOffer = plan.drive.def.company === 'Solstice Harbor Technologies' && plan.student.userId === studentRecords[0].userId;
+    const releasedAt = isPrimaryDemoOffer ? new Date(now - DAY) : new Date(plan.decidedAt ?? plan.appliedAt);
     const respondedAt = status === PlacementOfferStatus.RELEASED ? undefined : new Date(releasedAt.getTime() + 3 * DAY);
     const joinedAt = status === PlacementOfferStatus.JOINED ? new Date(releasedAt.getTime() + 28 * DAY) : undefined;
     const offer = await models.placementOffers.findOneAndUpdate(
@@ -1281,7 +1326,7 @@ async function seed() {
         companyName: plan.drive.def.company, position: plan.drive.def.role,
         ctc: Number(String(plan.drive.def.packageLabel).match(/[\d.]+/)?.[0] ?? 8), currency: 'INR',
         releasedAt, acceptanceDeadline: new Date(releasedAt.getTime() + 7 * DAY),
-        joiningDate: new Date(releasedAt.getTime() + 90 * DAY), respondedAt, joinedAt,
+        joiningDate: new Date(releasedAt.getTime() + (isPrimaryDemoOffer ? 60 : 90) * DAY), respondedAt, joinedAt,
         status, declineReason: status === PlacementOfferStatus.DECLINED ? 'Accepted a role that better matches my location preference.' : undefined,
         notes: status === PlacementOfferStatus.NOT_JOINED ? 'Student accepted the offer but later withdrew before the joining date.' : undefined,
         createdBy: officer._id, isDemoData: true, demoDatasetId: DATASET,
@@ -1330,10 +1375,10 @@ async function seed() {
 
   const linkedDrive = drives.find((drive) => drive.def.lifecycle === 'ACTIVE') ?? drives[0];
   const requestDefinitions = [
-    { key: 'request-pending', status: DriveRequestStatus.PENDING_REVIEW, companyName: 'Northstar Fintech', industry: 'Financial Technology', jobTitle: 'Graduate Software Engineer', jobType: 'FULL_TIME', vacancies: 6, package: '₹10–13 LPA', minimumPackage: 10, maximumPackage: 13, skills: ['Java', 'Spring Boot', 'SQL'], departments: [CSE, IT], daysAgo: 1 },
-    { key: 'request-clarification', status: DriveRequestStatus.UNDER_CLARIFICATION, companyName: 'Asterion Cloud Systems', industry: 'Cloud Computing', jobTitle: 'Cloud Platform Associate', jobType: 'FULL_TIME', vacancies: 4, package: '₹8–11 LPA', minimumPackage: 8, maximumPackage: 11, skills: ['AWS', 'Docker', 'Linux'], departments: [CSE, IT, ECE], daysAgo: 4 },
+    { key: 'request-pending', status: DriveRequestStatus.PENDING_REVIEW, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Graduate Software Engineer', jobType: 'FULL_TIME', vacancies: 6, package: '₹10–13 LPA', minimumPackage: 10, maximumPackage: 13, skills: ['Java', 'Spring Boot', 'SQL'], departments: [CSE, IT], daysAgo: 1 },
+    { key: 'request-clarification', status: DriveRequestStatus.UNDER_CLARIFICATION, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Cloud Platform Associate', jobType: 'FULL_TIME', vacancies: 4, package: '₹8–11 LPA', minimumPackage: 8, maximumPackage: 11, skills: ['AWS', 'Docker', 'Linux'], departments: [CSE, IT, ECE], daysAgo: 4 },
     { key: 'request-approved', status: DriveRequestStatus.APPROVED, companyName: linkedDrive.def.company, industry: linkedDrive.def.industry, jobTitle: linkedDrive.def.role, jobType: 'FULL_TIME', vacancies: 5, package: linkedDrive.def.packageLabel, minimumPackage: Number(String(linkedDrive.def.packageLabel).match(/[\d.]+/)?.[0] ?? 8), maximumPackage: undefined, skills: linkedDrive.def.skills.slice(0, 3), departments: linkedDrive.def.branches, daysAgo: 10 },
-    { key: 'request-rejected', status: DriveRequestStatus.REJECTED, companyName: 'Bluepeak Digital Labs', industry: 'IT Services', jobTitle: 'Junior Web Developer', jobType: 'FULL_TIME', vacancies: 3, package: '₹5–7 LPA', minimumPackage: 5, maximumPackage: 7, skills: ['React', 'Node.js'], departments: [CSE, IT], daysAgo: 18 },
+    { key: 'request-rejected', status: DriveRequestStatus.REJECTED, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Junior Web Developer', jobType: 'FULL_TIME', vacancies: 3, package: '₹5–7 LPA', minimumPackage: 5, maximumPackage: 7, skills: ['React', 'Node.js'], departments: [CSE, IT], daysAgo: 18 },
   ] as const;
   const keptDriveRequestIds: any[] = [];
   const demoRequestRecords: any[] = [];
@@ -1348,7 +1393,7 @@ async function seed() {
     const row = await models.driveRequests.findOneAndUpdate(
       { demoDatasetId: DATASET, requestCode },
       { $set: {
-        requestCode, recruiterId: recruiter._id, status: def.status,
+        requestCode, recruiterId: recruiter._id, companyId: recruiterCompany._id, status: def.status,
         companyName: def.companyName, companyProfile: `${def.companyName} is a fictional employer profile for the PlaceCampus demonstration dataset.`,
         industry: def.industry, website: `https://www.${def.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.example`,
         contactName: 'Riya Kapoor', contactEmail: 'riya.kapoor@company.example', contactPhone: '+91 90000 12001', companyLocation: 'Bengaluru, Karnataka',
@@ -1486,6 +1531,7 @@ async function reset() {
   const q = { demoDatasetId: DATASET, isDemoData: true };
   const evidence = await models.evidence.find(q).select('document.key').lean();
   await Promise.all(evidence.map((item: any) => item.document?.key ? storage.deleteFile(item.document.key) : Promise.resolve()));
+  const recruiterProfiles = await models.recruiterProfiles.deleteMany(q);
   const counts = await Promise.all([
     models.notifications.deleteMany(q),
     models.driveRequests.deleteMany(q),
@@ -1510,7 +1556,7 @@ async function reset() {
     models.profiles.deleteMany(q),
     models.users.deleteMany(q),
   ]);
-  console.log(`Removed only ${DATASET} tagged records: notifications=${counts[0].deletedCount}, drive requests=${counts[1].deletedCount}, placement offers=${counts[2].deletedCount}, placement interviews=${counts[3].deletedCount}, interview feedback=${counts[4].deletedCount}, slots=${counts[5].deletedCount}, mock interviews=${counts[6].deletedCount}, plans=${counts[7].deletedCount}, assessment attempts=${counts[8].deletedCount}, readiness snapshots=${counts[9].deletedCount}, skill profiles=${counts[10].deletedCount}, verification records=${counts[11].deletedCount}, evidence=${counts[12].deletedCount}, companies=${counts[13].deletedCount}, faculty assignments=${counts[14].deletedCount}, assessments=${counts[15].deletedCount}, recruiter interviews=${counts[16].deletedCount}, applications=${counts[17].deletedCount}, grants=${counts[18].deletedCount}, drives=${counts[19].deletedCount}, student profiles=${counts[20].deletedCount}, users=${counts[21].deletedCount}.`);
+  console.log(`Removed only ${DATASET} tagged records: recruiter profiles=${recruiterProfiles.deletedCount}, notifications=${counts[0].deletedCount}, drive requests=${counts[1].deletedCount}, placement offers=${counts[2].deletedCount}, placement interviews=${counts[3].deletedCount}, interview feedback=${counts[4].deletedCount}, slots=${counts[5].deletedCount}, mock interviews=${counts[6].deletedCount}, plans=${counts[7].deletedCount}, assessment attempts=${counts[8].deletedCount}, readiness snapshots=${counts[9].deletedCount}, skill profiles=${counts[10].deletedCount}, verification records=${counts[11].deletedCount}, evidence=${counts[12].deletedCount}, companies=${counts[13].deletedCount}, faculty assignments=${counts[14].deletedCount}, assessments=${counts[15].deletedCount}, recruiter interviews=${counts[16].deletedCount}, applications=${counts[17].deletedCount}, grants=${counts[18].deletedCount}, drives=${counts[19].deletedCount}, student profiles=${counts[20].deletedCount}, users=${counts[21].deletedCount}.`);
 }
 
 const action = process.argv.includes('--reset') ? reset : seed;

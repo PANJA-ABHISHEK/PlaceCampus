@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   UseGuards,
@@ -13,11 +14,27 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '@placecampus/shared-types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { FacultyAssessmentDraftDto, EvaluateFacultyAttemptDto, PublishFacultyAssessmentDto } from './dto/faculty-assessment.dto.js';
+import { AssessmentGenerationDto, RegenerateAssessmentQuestionDto } from './dto/assessment-generation.dto.js';
+import { AssessmentGenerationService } from './assessment-generation.service.js';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AssessmentsController {
-  constructor(private readonly assessmentsService: AssessmentsService) {}
+  constructor(private readonly assessmentsService: AssessmentsService, private readonly assessmentGeneration: AssessmentGenerationService) {}
+
+  @Post('faculty/assessments/generate-questions')
+  @Roles(UserRole.FACULTY)
+  generateQuestions(@CurrentUser() user: any, @Body() dto: AssessmentGenerationDto) {
+    return this.assessmentGeneration.generate(dto, undefined, user.userId);
+  }
+
+  @Post('faculty/assessments/regenerate-question')
+  @Roles(UserRole.FACULTY)
+  regenerateQuestion(@CurrentUser() user: any, @Body() dto: RegenerateAssessmentQuestionDto) {
+    return this.assessmentGeneration.regenerate(dto, user.userId);
+  }
 
   @Get('placement/assessment-results')
   @Roles(UserRole.PLACEMENT_OFFICER)
@@ -26,13 +43,15 @@ export class AssessmentsController {
   }
 
   @Get('assessments')
-  async getActiveAssessments() {
-    return this.assessmentsService.getActiveAssessments();
+  @Roles(UserRole.STUDENT)
+  async getActiveAssessments(@Req() req: any) {
+    return this.assessmentsService.getActiveAssessments(req.user.userId);
   }
 
   @Get('assessments/:id')
-  async getAssessmentById(@Param('id') id: string) {
-    return this.assessmentsService.getAssessmentById(id);
+  @Roles(UserRole.STUDENT)
+  async getAssessmentById(@Param('id') id: string, @Req() req: any) {
+    return this.assessmentsService.getAssessmentById(id, req.user.userId);
   }
 
   @Get('student/assessments')
@@ -41,10 +60,76 @@ export class AssessmentsController {
     return this.assessmentsService.getStudentAttemptHistory(req.user.id);
   }
 
+  @Get('faculty/assessments/targets')
+  @Roles(UserRole.FACULTY)
+  getFacultyAssessmentTargets(@CurrentUser() user: any) {
+    return this.assessmentsService.getFacultyAssessmentTargets(user.userId);
+  }
+
+  @Get('faculty/assessments/analytics')
+  @Roles(UserRole.FACULTY)
+  getFacultyAssessmentAnalytics(@CurrentUser() user: any) {
+    return this.assessmentsService.getFacultyAssessmentAnalytics(user.userId);
+  }
+
+  @Get('faculty/assessments')
+  @Roles(UserRole.FACULTY)
+  listFacultyAssessments(@CurrentUser() user: any) {
+    return this.assessmentsService.listFacultyAssessments(user.userId);
+  }
+
+  @Post('faculty/assessments')
+  @Roles(UserRole.FACULTY)
+  saveFacultyDraft(@CurrentUser() user: any, @Body() dto: FacultyAssessmentDraftDto) {
+    return this.assessmentsService.saveFacultyDraft(user.userId, dto);
+  }
+
+  @Put('faculty/assessments/:id')
+  @Roles(UserRole.FACULTY)
+  updateFacultyDraft(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: FacultyAssessmentDraftDto) {
+    return this.assessmentsService.saveFacultyDraft(user.userId, dto, id);
+  }
+
+  @Get('faculty/assessments/:id')
+  @Roles(UserRole.FACULTY)
+  getFacultyAssessment(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.assessmentsService.getFacultyAssessment(user.userId, id);
+  }
+
+  @Post('faculty/assessments/:id/publish')
+  @Roles(UserRole.FACULTY)
+  publishFacultyAssessment(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: PublishFacultyAssessmentDto) {
+    return this.assessmentsService.publishFacultyAssessment(user.userId, id, dto.selectedStudentIds ?? []);
+  }
+
+  @Get('faculty/assessments/:id/submissions')
+  @Roles(UserRole.FACULTY)
+  getFacultySubmissions(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.assessmentsService.getFacultySubmissions(user.userId, id);
+  }
+
+  @Post('faculty/assessments/:id/results/publish')
+  @Roles(UserRole.FACULTY)
+  publishFacultyResults(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.assessmentsService.publishFacultyResults(user.userId, id);
+  }
+
+  @Post('faculty/assessments/attempts/:attemptId/evaluate')
+  @Roles(UserRole.FACULTY)
+  evaluateFacultyAttempt(@CurrentUser() user: any, @Param('attemptId') attemptId: string, @Body() dto: EvaluateFacultyAttemptDto) {
+    return this.assessmentsService.evaluateFacultyAttempt(user.userId, attemptId, dto);
+  }
+
   @Get('student/assessments/:attemptId')
   @Roles(UserRole.STUDENT)
   async getAttemptById(@Param('attemptId') attemptId: string, @Req() req: any) {
     return this.assessmentsService.getAttemptById(attemptId, req.user.id);
+  }
+
+  @Put('student/assessments/:attemptId/answers')
+  @Roles(UserRole.STUDENT)
+  saveAnswers(@Param('attemptId') attemptId: string, @Req() req: any, @Body() payload: { answers: Record<string, string> }) {
+    return this.assessmentsService.saveAttemptAnswers(attemptId, req.user.userId, payload.answers);
   }
 
   @Post('assessments/:id/start')

@@ -123,6 +123,7 @@ export class ApplicationsService {
       eligibilitySnapshot: eligibility,
       matchSnapshot,
       readinessSnapshot,
+      statusHistory: [{ status: ApplicationStatus.APPLIED, actorId: studentId, actorRole: UserRole.STUDENT, at: new Date() }],
     });
     this.eventEmitter?.emit('application.created', { application });
     return application;
@@ -151,6 +152,7 @@ export class ApplicationsService {
       );
     }
     app.status = ApplicationStatus.WITHDRAWN;
+    app.statusHistory.push({ status: ApplicationStatus.WITHDRAWN, actorId: studentId, actorRole: UserRole.STUDENT, at: new Date() } as any);
     const saved = await app.save();
     this.eventEmitter?.emit('application.status-changed', { application: saved, previousStatus: ApplicationStatus.APPLIED });
     return saved;
@@ -159,10 +161,36 @@ export class ApplicationsService {
   // --- Placement Officer Methods ---
 
   async findAllForDrive(driveId: string) {
-    return this.applicationModel
+    const applications = await this.applicationModel
       .find({ driveId })
       .sort({ createdAt: -1 })
+      .lean()
       .exec();
+    const ids = [...new Set(applications.map((application: any) => String(application.studentId)))];
+    const objectIds = ids.filter(Types.ObjectId.isValid).map((id) => new Types.ObjectId(id));
+    const [users, profiles] = await Promise.all([
+      objectIds.length ? this.applicationModel.db.collection('users').find({ _id: { $in: objectIds } }, { projection: { fullName: 1, email: 1 } }).toArray() : [],
+      this.applicationModel.db.collection('student_profiles').find({ userId: { $in: ids } }, { projection: { userId: 1, cgpa: 1, department: 1, program: 1, graduationYear: 1, backlogs: 1 } }).toArray(),
+    ]);
+    const userById = new Map(users.map((user: any) => [String(user._id), user]));
+    const profileByUser = new Map(profiles.map((profile: any) => [String(profile.userId), profile]));
+    return applications.map((application: any) => {
+      const user: any = userById.get(String(application.studentId));
+      const profile: any = profileByUser.get(String(application.studentId));
+      const components = [
+        { key: 'cgpa', label: 'CGPA', score: typeof profile?.cgpa === 'number' ? Math.max(0, Math.min(100, profile.cgpa * 10)) : undefined, weight: 0.5 },
+        { key: 'readiness', label: 'Placement readiness', score: typeof application.readinessSnapshot?.overallScore === 'number' ? application.readinessSnapshot.overallScore : undefined, weight: 0.2 },
+        { key: 'assessments', label: 'Assessment performance', score: typeof application.readinessSnapshot?.assessmentsScore === 'number' ? application.readinessSnapshot.assessmentsScore : undefined, weight: 0.2 },
+        { key: 'skillMatch', label: 'Required skill match', score: typeof application.matchSnapshot?.requiredSkillCoverage === 'number' ? application.matchSnapshot.requiredSkillCoverage : undefined, weight: 0.1 },
+      ].filter((item) => item.score !== undefined);
+      const totalWeight = components.reduce((sum, item) => sum + item.weight, 0);
+      const rankingScore = totalWeight ? Math.round(components.reduce((sum, item) => sum + item.score! * item.weight, 0) / totalWeight) : null;
+      return {
+        ...application, id: String(application._id),
+        student: { fullName: user?.fullName, email: user?.email, cgpa: profile?.cgpa, department: profile?.department, program: profile?.program, graduationYear: profile?.graduationYear, backlogs: profile?.backlogs },
+        placementRanking: { score: rankingScore, components },
+      };
+    }).sort((left: any, right: any) => (right.placementRanking.score ?? -1) - (left.placementRanking.score ?? -1));
   }
 
   async findAllForDrivePaginated(
@@ -179,8 +207,9 @@ export class ApplicationsService {
       skill?: string;
     } = {},
     searchFields: { studentName?: boolean; studentEmail?: boolean; registrationNumber?: boolean } = { studentName: true },
+    forwardedToCompanyId?: string,
   ) {
-    const filter: Record<string, any> = { driveId };
+    const filter: Record<string, any> = { driveId, ...(forwardedToCompanyId ? { forwardedToCompanyId } : {}) };
     if (status) {
       filter.status = status;
     }
@@ -426,6 +455,7 @@ export class ApplicationsService {
     app.status = dto.status;
     app.reviewedBy = reviewerId;
     app.reviewedAt = new Date();
+    (app.statusHistory ??= []).push({ status: dto.status, actorId: reviewerId, actorRole: UserRole.PLACEMENT_OFFICER, note: dto.reviewerComment, at: new Date() } as any);
     if (dto.reviewerComment) app.reviewerComment = dto.reviewerComment;
     if (dto.rejectionReason && dto.status === ApplicationStatus.REJECTED) {
       app.rejectionReason = dto.rejectionReason;

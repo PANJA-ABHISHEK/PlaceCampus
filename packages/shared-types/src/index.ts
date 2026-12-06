@@ -376,6 +376,8 @@ export interface StudentSkillProfile {
  */
 export const AssessmentType = {
   MCQ: 'MCQ',
+  MULTI_SELECT: 'MULTI_SELECT',
+  TRUE_FALSE: 'TRUE_FALSE',
   CODING: 'CODING',
   SUBJECTIVE: 'SUBJECTIVE',
 } as const;
@@ -396,6 +398,16 @@ export interface AssessmentQuestion {
   type: AssessmentType;
   options?: string[];
   correctAnswer?: string;
+  correctAnswers?: string[];
+  marks?: number;
+  negativeMarks?: number;
+  order?: number;
+  category?: string;
+  responseKind?: 'SHORT_ANSWER' | 'DESCRIPTIVE';
+  expectedAnswer?: string;
+  rubric?: string[];
+  tags?: string[];
+  difficultyLabel?: 'EASY' | 'MEDIUM' | 'HARD';
   difficulty: number;
   skillId?: string;
   explanation?: string;
@@ -412,6 +424,30 @@ export interface Assessment {
   passingScore: number;
   difficulty: number;
   active: boolean;
+  createdBy?: string;
+  creatorName?: string;
+  instructions?: string;
+  subject?: string;
+  topic?: string;
+  category?: string;
+  difficultyLabel?: 'EASY' | 'MEDIUM' | 'HARD';
+  totalMarks?: number;
+  passingMarks?: number;
+  maximumAttempts?: number;
+  negativeMarking?: boolean;
+  startDate?: string;
+  endDate?: string;
+  publicationDate?: string;
+  status?: 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
+  targetDepartments?: string[];
+  targetGraduationYears?: number[];
+  targetPrograms?: string[];
+  targetBatches?: string[];
+  targetSemesters?: number[];
+  aiGeneration?: { provider: string; model: string; generatedAt: string; status: 'NEEDS_REVIEW' | 'REVIEWED'; configuration?: Record<string, unknown> };
+  targetStudentIds?: string[];
+  assignedStudentIds?: string[];
+  resultsPublished?: boolean;
   questions: AssessmentQuestion[];
   createdAt: string;
   updatedAt: string;
@@ -429,6 +465,9 @@ export interface AssessmentAttempt {
   percentage?: number;
   passed?: boolean;
   durationSeconds?: number;
+  attemptNumber?: number;
+  facultyFeedback?: string;
+  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'REVIEWED';
   /** Populated summary, included in attempt history responses. */
   assessment?: {
     id: string;
@@ -797,6 +836,7 @@ export interface DriveRequest {
   recruiterEmail?: string;
   status: DriveRequestStatus;
   companyName: string;
+  companyId?: string;
   companyProfile?: string;
   industry?: string;
   website?: string;
@@ -805,6 +845,7 @@ export interface DriveRequest {
   contactPhone?: string;
   companyLocation?: string;
   jobTitle: string;
+  roles?: DriveRequestJobRole[];
   jobDescription: string;
   jobType: 'FULL_TIME' | 'INTERNSHIP' | 'INTERNSHIP_PLUS_FULL_TIME';
   jobLocation?: string;
@@ -819,6 +860,7 @@ export interface DriveRequest {
   minimumCGPA?: number;
   minimumPercentage?: number;
   eligibleDepartments: string[];
+  eligiblePrograms?: string[];
   graduationYear?: number;
   maximumBacklogs?: number;
   experienceRequirements?: string;
@@ -835,8 +877,25 @@ export interface DriveRequest {
   internalComments: Array<{ authorId: string; comment: string; createdAt: string }>;
   reviewReason?: string;
   placementDriveId?: string;
+  placementDriveIds?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DriveRequestJobRole {
+  jobTitle: string;
+  jobDescription: string;
+  vacancies: number;
+  requiredSkills: string[];
+  minimumCGPA?: number;
+  maximumBacklogs?: number;
+  eligibleDepartments: string[];
+  eligiblePrograms?: string[];
+  graduationYear?: number;
+  experienceRequirements?: string;
+  package?: string;
+  stipend?: string;
+  selectionRounds: string[];
 }
 
 export interface DriveSkillRequirement {
@@ -852,6 +911,7 @@ export interface DriveRequirement {
   maximumBacklogs?: number;
   graduationYear?: number;
   allowedDepartments?: string[];
+  allowedPrograms?: string[];
   skills: DriveSkillRequirement[];
 }
 
@@ -959,7 +1019,7 @@ export type EligibilityCheckStatus =
   (typeof EligibilityCheckStatus)[keyof typeof EligibilityCheckStatus];
 
 export interface EligibilityCheckResult {
-  type: 'CGPA' | 'PERCENTAGE' | 'BACKLOGS' | 'GRADUATION_YEAR' | 'DEPARTMENT' | 'SKILL';
+  type: 'CGPA' | 'PERCENTAGE' | 'BACKLOGS' | 'GRADUATION_YEAR' | 'DEPARTMENT' | 'PROGRAM' | 'SKILL';
   requirement?: string | number | string[];
   actual?: string | number;
   result: EligibilityCheckStatus;
@@ -1140,6 +1200,13 @@ export const ApplicationStatus = {
   APPLIED: 'APPLIED',
   UNDER_REVIEW: 'UNDER_REVIEW',
   SHORTLISTED: 'SHORTLISTED',
+  FORWARDED_TO_RECRUITER: 'FORWARDED_TO_RECRUITER',
+  RECRUITER_UNDER_REVIEW: 'RECRUITER_UNDER_REVIEW',
+  PENDING_HEAD_REVIEW: 'PENDING_HEAD_REVIEW',
+  APPROVED_BY_HEAD: 'APPROVED_BY_HEAD',
+  SELECTED_FOR_NEXT_ROUND: 'SELECTED_FOR_NEXT_ROUND',
+  WAITLISTED: 'WAITLISTED',
+  NOT_SELECTED: 'NOT_SELECTED',
   INTERVIEW_SCHEDULED: 'INTERVIEW_SCHEDULED',
   OFFER_RELEASED: 'OFFER_RELEASED',
   SELECTED: 'SELECTED',
@@ -1155,9 +1222,12 @@ export interface Application {
   status: ApplicationStatus;
   appliedAt: string;
   updatedAt: string;
-  eligibilitySnapshot: EligibilityResult;
-  matchSnapshot: SkillMatchResult;
-  readinessSnapshot: any; // Using any for snapshot flexibility, or we can use ReadinessSnapshot if imported
+  /** Historical records may not have all application-time snapshots. */
+  eligibilitySnapshot?: Partial<EligibilityResult>;
+  matchSnapshot?: Partial<SkillMatchResult>;
+  readinessSnapshot?: any; // Using any for snapshot flexibility, or we can use ReadinessSnapshot if imported
+  student?: { fullName?: string; email?: string; cgpa?: number; department?: string; program?: string; graduationYear?: number; backlogs?: number };
+  placementRanking?: { score: number | null; components: Array<{ key: string; label: string; score?: number; weight: number }> };
   reviewedBy?: string;
   reviewedAt?: string;
   reviewerComment?: string;
@@ -1409,6 +1479,11 @@ export const NotificationType = {
   EVIDENCE_REJECTED: 'EVIDENCE_REJECTED',
   EVIDENCE_RESUBMISSION_REQUESTED: 'EVIDENCE_RESUBMISSION_REQUESTED',
   ASSESSMENT_EVALUATED: 'ASSESSMENT_EVALUATED',
+  ASSESSMENT_PUBLISHED: 'ASSESSMENT_PUBLISHED',
+  ASSESSMENT_UPDATED: 'ASSESSMENT_UPDATED',
+  ASSESSMENT_CANCELLED: 'ASSESSMENT_CANCELLED',
+  ASSESSMENT_RESULTS_PUBLISHED: 'ASSESSMENT_RESULTS_PUBLISHED',
+  FACULTY_ANNOUNCEMENT: 'FACULTY_ANNOUNCEMENT',
   INTERVIEW_FEEDBACK: 'INTERVIEW_FEEDBACK',
   INTERVIEW_SCHEDULED: 'INTERVIEW_SCHEDULED',
   INTERVIEW_CANCELLED: 'INTERVIEW_CANCELLED',
@@ -1421,6 +1496,8 @@ export const NotificationType = {
   DRIVE_PUBLISHED: 'DRIVE_PUBLISHED',
   DRIVE_REQUEST_SUBMITTED: 'DRIVE_REQUEST_SUBMITTED',
   DRIVE_REQUEST_UPDATED: 'DRIVE_REQUEST_UPDATED',
+  RECRUITER_REGISTERED: 'RECRUITER_REGISTERED',
+  RECRUITER_STATUS_CHANGED: 'RECRUITER_STATUS_CHANGED',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

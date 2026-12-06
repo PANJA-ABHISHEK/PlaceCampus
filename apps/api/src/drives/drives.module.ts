@@ -7,12 +7,18 @@ import {
   PlacementDriveSchema,
 } from './schemas/placement-drive.schema.js';
 import { DriveRequest, DriveRequestSchema } from '../drive-requests/schemas/drive-request.schema.js';
+import { StudentProfile, StudentProfileSchema } from '../students/schemas/student-profile.schema.js';
+import { StudentSkillProfile, StudentSkillProfileSchema } from '../skills/schemas/student-skill-profile.schema.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
   imports: [
+    AuditModule,
     MongooseModule.forFeature([
       { name: PlacementDrive.name, schema: PlacementDriveSchema },
       { name: DriveRequest.name, schema: DriveRequestSchema },
+      { name: StudentProfile.name, schema: StudentProfileSchema },
+      { name: StudentSkillProfile.name, schema: StudentSkillProfileSchema },
     ]),
   ],
   controllers: [DrivesController],

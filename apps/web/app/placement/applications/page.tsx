@@ -168,10 +168,14 @@ export default function PlacementApplicationsPage() {
                     <PlacementStatusBadge status={app.status} />
                   </td>
                   <td className="p-4 text-sm font-medium">
-                    {app.matchSnapshot.requiredSkillCoverage}%
+                    {typeof app.matchSnapshot?.requiredSkillCoverage === "number"
+                      ? `${app.matchSnapshot.requiredSkillCoverage}%`
+                      : "Not recorded"}
                   </td>
                   <td className="p-4 text-sm font-medium">
-                    {Math.round(app.readinessSnapshot?.overallScore || 0)}/100
+                    {typeof app.readinessSnapshot?.overallScore === "number"
+                      ? `${Math.round(app.readinessSnapshot.overallScore)}/100`
+                      : "Not recorded"}
                   </td>
                   <td className="p-4 text-sm text-muted-foreground">
                     {new Date(app.appliedAt).toLocaleDateString()}

@@ -1,7 +1,24 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+
+export class DriveRequestJobRoleDto {
+  @IsString() @MinLength(2) @MaxLength(160) jobTitle: string;
+  @IsString() @MinLength(20) @MaxLength(10000) jobDescription: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(100000) vacancies: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true }) requiredSkills?: string[];
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(10) minimumCGPA?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) maximumBacklogs?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligibleDepartments?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligiblePrograms?: string[];
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) graduationYear?: number;
+  @IsOptional() @IsString() @MaxLength(1000) experienceRequirements?: string;
+  @IsOptional() @IsString() @MaxLength(100) package?: string;
+  @IsOptional() @IsString() @MaxLength(100) stipend?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) selectionRounds?: string[];
+}
 
 export class CreateDriveRequestDto {
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => DriveRequestJobRoleDto) roles?: DriveRequestJobRoleDto[];
   @IsString() @MinLength(2) @MaxLength(160) companyName: string;
   @IsOptional() @IsString() @MaxLength(3000) companyProfile?: string;
   @IsOptional() @IsString() @MaxLength(120) industry?: string;
@@ -25,6 +42,7 @@ export class CreateDriveRequestDto {
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(10) minimumCGPA?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) minimumPercentage?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligibleDepartments?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligiblePrograms?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) graduationYear?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) maximumBacklogs?: number;
   @IsOptional() @IsString() @MaxLength(1000) experienceRequirements?: string;

@@ -174,6 +174,17 @@ export class EligibilityEngine {
       }
     }
 
+    if (requirements.allowedPrograms?.length) {
+      if (!studentProfile?.program) {
+        checks.push({ type: 'PROGRAM', requirement: requirements.allowedPrograms, result: EligibilityCheckStatus.MISSING_DATA, reason: 'Student degree programme is missing.' });
+        isEligible = false;
+      } else {
+        const pass = requirements.allowedPrograms.includes(studentProfile.program);
+        checks.push({ type: 'PROGRAM', requirement: requirements.allowedPrograms, actual: studentProfile.program, result: pass ? EligibilityCheckStatus.PASS : EligibilityCheckStatus.FAIL, reason: pass ? undefined : 'Degree programme is not in the allowed list.' });
+        if (!pass) isEligible = false;
+      }
+    }
+
     // 5. Skills
     if (requirements.skills && requirements.skills.length > 0) {
       for (const req of requirements.skills) {

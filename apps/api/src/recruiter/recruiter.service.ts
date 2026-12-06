@@ -199,6 +199,7 @@ export class RecruiterService {
     }
 
     const released = new Set(grant.releasedFields);
+    const drive = await this.drivesService.findOne(driveId);
     const safeStatus = released.has('applicationStatus') ? status : undefined;
     const safeFilters = {
       ...(released.has('department') ? { department: filters.department } : {}),
@@ -223,6 +224,7 @@ export class RecruiterService {
         searchQuery,
         safeFilters,
         searchFields,
+        grant.isDemoData ? undefined : String(drive.companyId ?? ''),
       );
 
     const candidates = await Promise.all(applications.map(async (app) => {
@@ -255,6 +257,12 @@ export class RecruiterService {
         resourceType: 'Application', resourceId: applicationId, driveId, success: false,
       });
       throw new ForbiddenException('This application does not belong to the requested drive');
+    }
+
+    const drive = await this.drivesService.findOne(driveId);
+    if (!grant.isDemoData && (!drive.companyId || String(application.forwardedToCompanyId) !== String(drive.companyId) || !application.forwardedAt)) {
+      await this.auditService.logAction({ actorId: recruiterId, actorRole: UserRole.RECRUITER, action: 'DENIED_UNFORWARDED_CANDIDATE_ACCESS', resourceType: 'Application', resourceId: applicationId, driveId, studentId: String(application.studentId), success: false });
+      throw new ForbiddenException('This candidate has not been forwarded to your company by the Placement Officer');
     }
 
     const mapped = await this.mapCandidateData(application, grant.releasedFields);

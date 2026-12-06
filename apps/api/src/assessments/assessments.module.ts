@@ -9,6 +9,11 @@ import {
 } from './schemas/assessment-attempt.schema.js';
 import { StudentProfile, StudentProfileSchema } from '../students/schemas/student-profile.schema.js';
 import { User, UserSchema } from '../users/schemas/user.schema.js';
+import { FacultyAssignment, FacultyAssignmentSchema } from '../assignments/schemas/faculty-assignment.schema.js';
+import { AssignmentsModule } from '../assignments/assignments.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { AssessmentGenerationService } from './assessment-generation.service.js';
 
 @Module({
   imports: [
@@ -17,10 +22,14 @@ import { User, UserSchema } from '../users/schemas/user.schema.js';
       { name: AssessmentAttempt.name, schema: AssessmentAttemptSchema },
       { name: StudentProfile.name, schema: StudentProfileSchema },
       { name: User.name, schema: UserSchema },
+      { name: FacultyAssignment.name, schema: FacultyAssignmentSchema },
     ]),
+    AssignmentsModule,
+    NotificationsModule,
+    AuditModule,
   ],
   controllers: [AssessmentsController],
-  providers: [AssessmentsService],
+  providers: [AssessmentsService, AssessmentGenerationService],
   exports: [AssessmentsService],
 })
 export class AssessmentsModule {}
