@@ -17,6 +17,7 @@ import {
   FileCheck2,
   FileX2,
   History,
+  Megaphone,
   ScanText,
   Send,
   Target,
@@ -265,6 +266,11 @@ const ACTIVITY_META: Record<ActivityEntry["kind"], { icon: LucideIcon; tone: Ton
   EVIDENCE_REJECTED: { icon: FileX2, tone: "red", badge: { label: "Rejected", tone: "danger" } },
   EVIDENCE_RESUBMISSION_REQUESTED: { icon: CircleAlert, tone: "amber", badge: { label: "Action needed", tone: "warning" } },
   ASSESSMENT_EVALUATED: { icon: ClipboardCheck, tone: "blue", badge: { label: "Evaluated", tone: "info" } },
+  ASSESSMENT_PUBLISHED: { icon: ClipboardCheck, tone: "orange", badge: { label: "New assessment", tone: "info" } },
+  ASSESSMENT_UPDATED: { icon: ClipboardCheck, tone: "blue", badge: { label: "Updated", tone: "info" } },
+  ASSESSMENT_CANCELLED: { icon: ClipboardCheck, tone: "red", badge: { label: "Cancelled", tone: "danger" } },
+  ASSESSMENT_RESULTS_PUBLISHED: { icon: ClipboardCheck, tone: "green", badge: { label: "Results", tone: "success" } },
+  FACULTY_ANNOUNCEMENT: { icon: Megaphone, tone: "orange", badge: { label: "Announcement", tone: "info" } },
   INTERVIEW_FEEDBACK: { icon: Video, tone: "blue", badge: { label: "Feedback", tone: "info" } },
   INTERVIEW_SCHEDULED: { icon: Video, tone: "blue", badge: { label: "Scheduled", tone: "info" } },
   INTERVIEW_CANCELLED: { icon: Video, tone: "red", badge: { label: "Cancelled", tone: "danger" } },
@@ -277,6 +283,8 @@ const ACTIVITY_META: Record<ActivityEntry["kind"], { icon: LucideIcon; tone: Ton
   DRIVE_PUBLISHED: { icon: Briefcase, tone: "orange", badge: { label: "New drive", tone: "info" } },
   DRIVE_REQUEST_SUBMITTED: { icon: Briefcase, tone: "orange", badge: { label: "Request", tone: "info" } },
   DRIVE_REQUEST_UPDATED: { icon: Briefcase, tone: "orange", badge: { label: "Review update", tone: "info" } },
+  RECRUITER_REGISTERED: { icon: Briefcase, tone: "orange", badge: { label: "Recruiter", tone: "info" } },
+  RECRUITER_STATUS_CHANGED: { icon: Briefcase, tone: "orange", badge: { label: "Account update", tone: "info" } },
 };
 
 export function RecentActivityCard({ entries, loading, error, onRetry, now }: { entries: ActivityEntry[]; loading: boolean; error: boolean; onRetry: () => void; now: number }) {

@@ -6,6 +6,10 @@ import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { io } from "socket.io-client";
+import { apiClient } from "@/lib/api-client";
 import { useMarkNotificationRead, useNotifications, useUnreadNotificationCount } from "../hooks/use-notifications";
 
 /** Shared navbar bell for every authenticated dashboard. */
@@ -14,6 +18,17 @@ export function NotificationBell({ inboxHref }: { inboxHref: string; variant?: "
   const unreadQuery = useUnreadNotificationCount();
   const list = useNotifications({ limit: 5 });
   const markRead = useMarkNotificationRead();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const token = apiClient.getAccessToken();
+    if (!token) return;
+    const socket = io(`${apiClient.origin}/notifications`, { auth: { token }, transports: ["websocket", "polling"], withCredentials: true });
+    socket.on("notification:new", (item?: { type?: string }) => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (item?.type === "ASSESSMENT_PUBLISHED") void queryClient.invalidateQueries({ queryKey: ["assessments"] });
+    });
+    return () => { socket.disconnect(); };
+  }, [queryClient]);
   const unread = unreadQuery.data?.count ?? 0;
   const items = list.data?.items ?? [];
   const label = unread ? `${unread} unread notifications` : "Notifications";

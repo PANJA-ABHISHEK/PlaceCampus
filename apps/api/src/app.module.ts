@@ -19,6 +19,7 @@ import { SkillsModule } from './skills/skills.module.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 import { AssessmentsModule } from './assessments/assessments.module.js';
+import { FacultyAnnouncementsModule } from './faculty-announcements/faculty-announcements.module.js';
 import { InterviewsModule } from './interviews/interviews.module.js';
 import { ReadinessModule } from './readiness/readiness.module.js';
 import { DrivesModule } from './drives/drives.module.js';
@@ -39,6 +40,8 @@ import { ResumeAnalyzerModule } from './resume-analyzer/resume-analyzer.module.j
 import { PlacementOperationsModule } from './placement-operations/placement-operations.module.js';
 import { DriveRequestsModule } from './drive-requests/drive-requests.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { RecruiterManagementModule } from './recruiter/recruiter-management.module.js';
+import { SelectionSubmissionsModule } from './selection-submissions/selection-submissions.module.js';
 @Module({
   imports: [
     // ── Configuration ──
@@ -82,6 +85,7 @@ import { MessagingModule } from './messaging/messaging.module.js';
     FacultyModule,
     SkillsModule,
     AssessmentsModule,
+    FacultyAnnouncementsModule,
     InterviewsModule,
     ReadinessModule,
     DrivesModule,
@@ -91,6 +95,7 @@ import { MessagingModule } from './messaging/messaging.module.js';
     AuditModule,
     RecruiterAccessModule,
     RecruiterModule,
+    RecruiterManagementModule,
     PreparationModule,
     AnalyticsModule,
     NotificationsModule,
@@ -100,6 +105,7 @@ import { MessagingModule } from './messaging/messaging.module.js';
     ResumeAnalyzerModule,
     PlacementOperationsModule,
     DriveRequestsModule,
+    SelectionSubmissionsModule,
     MessagingModule,
   ],
   controllers: [HealthController],

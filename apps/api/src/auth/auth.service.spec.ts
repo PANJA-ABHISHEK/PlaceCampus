@@ -11,6 +11,9 @@ import { AuthEmailService } from './email.service.js';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import * as bcrypt from 'bcrypt';
+import { RecruiterProfile } from '../recruiter/schemas/recruiter-profile.schema.js';
+import { PlacementCompany } from '../placement-operations/schemas/company.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 vi.mock('bcrypt', () => ({
   genSalt: vi.fn(),
@@ -28,12 +31,17 @@ describe('AuthService', () => {
   let passwordResetRateLimitModel: any;
   let emailService: { isConfigured: ReturnType<typeof vi.fn>; sendPasswordReset: ReturnType<typeof vi.fn> };
   let auditService: { logAction: ReturnType<typeof vi.fn> };
+  let recruiterProfileModel: any;
+  let companyModel: any;
+  let notificationsService: any;
 
   beforeEach(async () => {
     usersService = {
       createStudent: vi.fn(),
+      createRecruiter: vi.fn(),
       findByEmail: vi.fn(),
       findById: vi.fn(),
+      findActivePlacementReviewerIds: vi.fn(),
       updateLastLogin: vi.fn(),
       sanitize: vi.fn(),
     };
@@ -69,6 +77,9 @@ describe('AuthService', () => {
     };
     emailService = { isConfigured: vi.fn().mockReturnValue(true), sendPasswordReset: vi.fn().mockResolvedValue(undefined) };
     auditService = { logAction: vi.fn() };
+    recruiterProfileModel = { findOne: vi.fn(), create: vi.fn() };
+    companyModel = { findOne: vi.fn(), create: vi.fn() };
+    notificationsService = { createForRecipients: vi.fn().mockResolvedValue(1) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -81,6 +92,9 @@ describe('AuthService', () => {
         { provide: getModelToken(PasswordResetToken.name), useValue: passwordResetTokenModel },
         { provide: getModelToken(PasswordResetRateLimit.name), useValue: passwordResetRateLimitModel },
         { provide: AuthEmailService, useValue: emailService },
+        { provide: getModelToken(RecruiterProfile.name), useValue: recruiterProfileModel },
+        { provide: getModelToken(PlacementCompany.name), useValue: companyModel },
+        { provide: NotificationsService, useValue: notificationsService },
       ],
     }).compile();
 
@@ -106,6 +120,33 @@ describe('AuthService', () => {
       await expect(
         service.login({ email: 'test@test.com', password: 'wrong' }),
       ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('recruiter approval gate', () => {
+    it('blocks pending recruiters with the Placement Head approval message after verifying their password', async () => {
+      vi.spyOn(usersService, 'findByEmail').mockResolvedValue({ id: 'rec-1', _id: 'rec-1', role: 'recruiter', isActive: false, passwordHash: 'hash' } as any);
+      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      recruiterProfileModel.findOne.mockReturnValue({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockReturnThis(), exec: vi.fn().mockResolvedValue({ status: 'PENDING_APPROVAL' }) });
+      await expect(service.login({ email: 'recruiter@example.com', password: 'original' }, undefined, undefined, 'RECRUITER')).rejects.toMatchObject({ message: 'Your account is awaiting approval from the Placement Head.' });
+    });
+
+    it('creates a pending recruiter profile and notifies active placement reviewers', async () => {
+      const user = { id: 'rec-2', _id: 'rec-2', toObject: () => ({ _id: 'rec-2', fullName: 'Riya Singh', passwordHash: 'secret' }) };
+      vi.spyOn(usersService, 'findByEmail').mockResolvedValue(null);
+      vi.mocked(bcrypt.genSalt).mockResolvedValue('salt' as never);
+      vi.mocked(bcrypt.hash).mockResolvedValue('bcrypt-hash' as never);
+      vi.spyOn(usersService, 'createRecruiter').mockResolvedValue(user as any);
+      vi.spyOn(usersService, 'findActivePlacementReviewerIds').mockResolvedValue(['head-1']);
+      vi.spyOn(usersService, 'sanitize').mockReturnValue({ id: 'rec-2' } as any);
+      companyModel.findOne.mockReturnValue({ exec: vi.fn().mockResolvedValue(null) });
+      companyModel.create.mockResolvedValue({ _id: 'company-1' });
+      recruiterProfileModel.create.mockResolvedValue({});
+      const result = await service.registerRecruiter({ fullName: 'Riya Singh', email: 'RIYA@example.com', password: 'Str0ng!Pass', confirmPassword: 'Str0ng!Pass', companyName: 'Northstar', contactPhone: '+1 555 010 1000', companyWebsite: 'https://northstar.example', designation: 'Recruiting Lead', companyAddress: '123 Market St' } as any);
+      expect(companyModel.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Northstar', status: 'INACTIVE' }));
+      expect(recruiterProfileModel.create).toHaveBeenCalledWith(expect.objectContaining({ recruiterId: 'rec-2', companyId: 'company-1', status: 'PENDING_APPROVAL' }));
+      expect(notificationsService.createForRecipients).toHaveBeenCalledWith(['head-1'], expect.objectContaining({ type: 'RECRUITER_REGISTERED', actionUrl: '/placement-head/recruiters/rec-2' }));
+      expect(result.user).toEqual({ id: 'rec-2' });
     });
   });
 

@@ -51,4 +51,30 @@ describe('NotificationsListener', () => {
     const keys = createFromEvent.mock.calls.map(([notice]) => notice.idempotencyKey);
     expect(keys).toEqual(['assignment:student:assignment-1', 'assignment:new:assignment-1', 'assignment:student:assignment-1', 'assignment:new:assignment-1']);
   });
+
+  it('notifies eligible students after an officer publishes a drive', async () => {
+    const createForRecipients = vi.fn().mockResolvedValue(1);
+    const notifications = { createForRecipients };
+    const users = { findActiveStudentIds: vi.fn().mockResolvedValue(['student-eligible', 'student-ineligible']) };
+    const profiles = {
+      find: vi.fn(() => ({ lean: () => ({ exec: async () => [
+        { userId: 'student-eligible', cgpa: 8, backlogs: 0, graduationYear: 2027, department: 'CSE' },
+        { userId: 'student-ineligible', cgpa: 6, backlogs: 0, graduationYear: 2027, department: 'CSE' },
+      ] }) })),
+    };
+    const skills = { find: vi.fn(() => ({ lean: () => ({ exec: async () => [] }) })) };
+    const listener = new NotificationsListener(notifications as any, users as any, profiles as any, {} as any, skills as any);
+
+    await listener.drivePublished({ drive: {
+      _id: 'drive-1', companyName: 'Example Company', roleTitle: 'Graduate Engineer',
+      requirements: { minimumCGPA: 7, skills: [] },
+    } });
+
+    expect(createForRecipients).toHaveBeenCalledWith(['student-eligible'], expect.objectContaining({
+      type: NotificationType.DRIVE_PUBLISHED,
+      title: 'New placement drive: Example Company',
+      actionUrl: '/student/drives/drive-1',
+      idempotencyKeyPrefix: 'drive:drive-1:published',
+    }));
+  });
 });

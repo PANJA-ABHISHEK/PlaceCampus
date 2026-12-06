@@ -20,6 +20,7 @@ import {
   Clock,
   FileText,
   BookOpen,
+  Loader2,
 } from "lucide-react";
 import {
   EligibilityCheckStatus,
@@ -31,6 +32,7 @@ import {
 import {
   useApplyToDrive,
   useMyApplications,
+  useWithdrawApplication,
 } from "@/features/applications/hooks/use-applications";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -55,6 +57,7 @@ export default function StudentDriveDetailPage() {
     usePreparationPlans();
   const createPreparationPlan = useCreatePreparationPlan();
   const applyMutation = useApplyToDrive();
+  const withdrawMutation = useWithdrawApplication();
 
   const application = myApps?.find((a) => a.driveId === id);
   const preparationPlan = preparationPlans?.find(
@@ -134,6 +137,19 @@ export default function StudentDriveDetailPage() {
             error instanceof ApiError ? error.message : "Please try again.",
         });
       }
+    }
+  };
+
+  const handleCancelRegistration = async () => {
+    if (!application || application.status !== ApplicationStatus.APPLIED) return;
+    if (!confirm("Cancel your registration for this drive? This will withdraw your application.")) return;
+    try {
+      await withdrawMutation.mutateAsync(application.id);
+      toast.success("Registration cancelled", { description: "Your application has been withdrawn." });
+    } catch (error: unknown) {
+      toast.error("Could not cancel your registration", {
+        description: error instanceof ApiError ? error.message : "Please try again.",
+      });
     }
   };
 
@@ -583,6 +599,17 @@ export default function StudentDriveDetailPage() {
                         View Application
                       </Button>
                     </Link>
+                    {application.status === ApplicationStatus.APPLIED && (
+                      <Button
+                        variant="outline"
+                        className="w-full border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                        onClick={handleCancelRegistration}
+                        disabled={withdrawMutation.isPending}
+                      >
+                        {withdrawMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+                        {withdrawMutation.isPending ? "Cancelling registration..." : "Cancel Registration"}
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">

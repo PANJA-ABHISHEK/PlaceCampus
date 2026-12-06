@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DriveRequestStatus } from '@placecampus/shared-types';
+import { DriveRequestStatus, UserRole } from '@placecampus/shared-types';
 import { DriveRequestsService } from './drive-requests.service.js';
 
 describe('DriveRequestsService approval workflow', () => {
@@ -7,6 +7,7 @@ describe('DriveRequestsService approval workflow', () => {
   let request: any;
   let drives: any;
   let driveModel: any;
+  let userModel: any;
   let notifications: any;
   let audit: any;
 
@@ -21,12 +22,12 @@ describe('DriveRequestsService approval workflow', () => {
       toObject: () => ({ ...request, _id: '507f1f77bcf86cd799439011', __v: 0 }),
     };
     const requestModel = { findById: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(request) })) };
-    const userModel = {};
+    userModel = { find: vi.fn(() => ({ distinct: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(['officer-1']) }) })) };
     drives = { create: vi.fn().mockResolvedValue({ _id: 'drive-1' }), findOne: vi.fn().mockResolvedValue({ id: 'drive-1', status: 'DRAFT' }) };
-    driveModel = { updateOne: vi.fn(() => ({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) })) };
-    notifications = { createFromEvent: vi.fn().mockResolvedValue({}) };
+    driveModel = { updateMany: vi.fn(() => ({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) })) };
+    notifications = { createFromEvent: vi.fn().mockResolvedValue({}), createForRecipients: vi.fn().mockResolvedValue(0) };
     audit = { logAction: vi.fn().mockResolvedValue(undefined) };
-    service = new DriveRequestsService(requestModel as any, userModel as any, driveModel as any, drives, notifications, audit, {} as any);
+    service = new DriveRequestsService(requestModel as any, userModel as any, driveModel as any, {} as any, drives, notifications, audit, {} as any);
   });
 
   it('turns a pending request into an approved request linked to a draft drive', async () => {
@@ -39,15 +40,37 @@ describe('DriveRequestsService approval workflow', () => {
     }), 'head-1');
     expect(request.status).toBe(DriveRequestStatus.APPROVED);
     expect(request.placementDriveId).toBe('drive-1');
-    expect(driveModel.updateOne).toHaveBeenCalledWith({ _id: 'drive-1' }, { $set: expect.objectContaining({ driveRequestId: requestId }) });
+    expect(driveModel.updateMany).toHaveBeenCalledWith({ _id: { $in: ['drive-1'] } }, { $set: expect.objectContaining({ driveRequestId: requestId }) });
     expect(result.request.placementDriveId).toBe('drive-1');
     expect(notifications.createFromEvent).toHaveBeenCalledOnce();
-    expect(audit.logAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'DRIVE_REQUEST_APPROVED', driveId: 'drive-1' }));
+    expect(userModel.find).toHaveBeenCalledWith({ isActive: true, $or: [
+      { role: UserRole.PLACEMENT_OFFICER },
+      { roles: UserRole.PLACEMENT_OFFICER },
+    ] });
+    expect(notifications.createForRecipients).toHaveBeenCalledWith(['officer-1'], expect.objectContaining({
+      title: 'Approved placement drive ready to publish',
+      actionUrl: '/placement/drives',
+    }));
+    expect(audit.logAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'DRIVE_REQUEST_APPROVED', metadata: { driveIds: ['drive-1'] } }));
   });
 
   it('prevents a recruiter from approving their own request', async () => {
     await expect(service.approve('507f1f77bcf86cd799439011', 'recruiter-1')).rejects.toMatchObject({ status: 403 });
     expect(drives.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a separate linked placement drive for every role in one request', async () => {
+    request.roles = [
+      { jobTitle: 'Backend Engineer', jobDescription: 'Build reliable backend services.', vacancies: 3, requiredSkills: ['Node.js'], eligibleDepartments: ['CSE'], selectionRounds: [] },
+      { jobTitle: 'Data Analyst', jobDescription: 'Analyze product and customer data.', vacancies: 2, requiredSkills: ['SQL'], eligibleDepartments: ['CSE', 'IT'], selectionRounds: [] },
+    ];
+    request.companyId = 'company-1';
+    drives.create.mockReset().mockResolvedValueOnce({ _id: 'drive-1' }).mockResolvedValueOnce({ _id: 'drive-2' });
+    await service.approve('507f1f77bcf86cd799439011', 'head-1');
+    expect(drives.create).toHaveBeenCalledTimes(2);
+    expect(drives.create.mock.calls.map(([input]: any[]) => input.roleTitle)).toEqual(['Backend Engineer', 'Data Analyst']);
+    expect(request.placementDriveIds).toEqual(['drive-1', 'drive-2']);
+    expect(driveModel.updateMany).toHaveBeenCalledWith({ _id: { $in: ['drive-1', 'drive-2'] } }, { $set: expect.objectContaining({ companyId: 'company-1' }) });
   });
 
   it('does not approve a request while it is waiting for clarification', async () => {

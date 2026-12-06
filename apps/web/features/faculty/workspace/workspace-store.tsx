@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { apiClient } from '@/lib/api-client';
 
 const STORAGE_KEY = 'placecampus.faculty.workspace.v3';
 
@@ -64,6 +65,7 @@ export type Announcement = {
   status: 'DRAFT' | 'PUBLISHED' | 'SCHEDULED';
   scheduledAt?: string;
   publishedAt?: string;
+  publicationVersion?: number;
   createdAt: string;
   studentIds: string[];
   readStudentIds: string[];
@@ -349,6 +351,8 @@ export function FacultyWorkspaceProvider({ children }: { children: React.ReactNo
   });
   const [ready, setReady] = React.useState(false);
   const isDemo = process.env.NODE_ENV !== 'production';
+  const announcementsRef = React.useRef(data.announcements);
+  announcementsRef.current = data.announcements;
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -356,22 +360,7 @@ export function FacultyWorkspaceProvider({ children }: { children: React.ReactNo
       const stored = isDemo ? localStorage.getItem(STORAGE_KEY) : null;
       if (stored) {
         const saved = JSON.parse(stored) as FacultyWorkspaceData;
-        const now = Date.now();
-        const announcements = saved.announcements.map((item) =>
-          item.status === 'SCHEDULED' &&
-          item.scheduledAt &&
-          new Date(item.scheduledAt).getTime() <= now
-            ? {
-                ...item,
-                status: 'PUBLISHED' as const,
-                publishedAt: item.scheduledAt,
-                scheduledAt: undefined,
-              }
-            : item,
-        );
-        const normalized = { ...saved, announcements };
-        setData(normalized);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        setData(saved);
       } else if (isDemo) {
         const seeded = createDemoWorkspace();
         setData(seeded);
@@ -402,39 +391,48 @@ export function FacultyWorkspaceProvider({ children }: { children: React.ReactNo
     [isDemo],
   );
   React.useEffect(() => {
-    if (!isDemo) return;
-    const publishDue = () => {
-      setData((current) => {
-        const now = Date.now();
-        let changed = false;
-        const announcements = current.announcements.map((item) => {
-          if (
-            item.status !== 'SCHEDULED' ||
-            !item.scheduledAt ||
-            new Date(item.scheduledAt).getTime() > now
-          )
-            return item;
-          changed = true;
-          return {
-            ...item,
-            status: 'PUBLISHED' as const,
-            publishedAt: item.scheduledAt,
-            scheduledAt: undefined,
-          };
-        });
-        if (!changed) return current;
-        const next = { ...current, announcements };
+    if (!isDemo || !ready) return;
+    let stopped = false;
+    const inFlight = new Set<string>();
+    const publishDue = async () => {
+      const now = Date.now();
+      const due = announcementsRef.current.filter((item) =>
+        item.status === 'SCHEDULED' && item.scheduledAt && new Date(item.scheduledAt).getTime() <= now,
+      );
+      for (const item of due) {
+        const publicationVersion = (item.publicationVersion ?? 0) + 1;
+        const key = `${item.id}:v${publicationVersion}`;
+        if (inFlight.has(key)) continue;
+        inFlight.add(key);
+        const validIds = item.studentIds.filter((id) => /^[a-f0-9]{24}$/i.test(id));
+        const studentIds = validIds.length === item.studentIds.length ? validIds : undefined;
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          await apiClient.post('/faculty/announcements/publish', {
+            announcementId: item.id,
+            title: item.title,
+            body: item.body,
+            priority: item.priority,
+            publicationVersion,
+            ...(studentIds?.length ? { studentIds } : {}),
+          });
+          if (stopped) return;
+          update((current) => ({
+            ...current,
+            announcements: current.announcements.map((candidate) => candidate.id === item.id && candidate.status === 'SCHEDULED'
+              ? { ...candidate, status: 'PUBLISHED', publishedAt: item.scheduledAt, scheduledAt: undefined, publicationVersion }
+              : candidate),
+          }));
         } catch {
-          /* Keep the published state for this page session. */
+          // Keep it scheduled so the next poll retries while the API is unavailable.
+        } finally {
+          inFlight.delete(key);
         }
-        return next;
-      });
+      }
     };
-    const timer = window.setInterval(publishDue, 30_000);
-    return () => window.clearInterval(timer);
-  }, [isDemo]);
+    void publishDue();
+    const timer = window.setInterval(() => void publishDue(), 30_000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [isDemo, ready, update]);
   const resetDemo = React.useCallback(() => {
     if (!isDemo) return;
     const seeded = createDemoWorkspace();

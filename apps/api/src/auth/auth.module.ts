@@ -15,16 +15,22 @@ import {
 import { PasswordResetToken, PasswordResetTokenSchema } from './schemas/password-reset-token.schema.js';
 import { PasswordResetRateLimit, PasswordResetRateLimitSchema } from './schemas/password-reset-rate-limit.schema.js';
 import { AuthEmailService } from './email.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { RecruiterProfile, RecruiterProfileSchema } from '../recruiter/schemas/recruiter-profile.schema.js';
+import { PlacementCompany, PlacementCompanySchema } from '../placement-operations/schemas/company.schema.js';
 
 @Module({
   imports: [
     UsersModule,
     AuditModule,
+    NotificationsModule,
     PassportModule,
     MongooseModule.forFeature([
       { name: RefreshSession.name, schema: RefreshSessionSchema },
       { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
       { name: PasswordResetRateLimit.name, schema: PasswordResetRateLimitSchema },
+      { name: RecruiterProfile.name, schema: RecruiterProfileSchema },
+      { name: PlacementCompany.name, schema: PlacementCompanySchema },
     ]),
     JwtModule.registerAsync({
       imports: [ConfigModule],

@@ -106,6 +106,27 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
 
   const busy = isSubmitting || isRedirecting;
 
+  const selectRole = async (id: LoginRole) => {
+    setSelectedRole(id);
+    setServerError(null);
+    clearErrors(['email', 'password']);
+    setValue('email', DEMO_LOGIN_EMAILS[id], { shouldDirty: true });
+    setValue('password', '', { shouldDirty: true });
+
+    // The shared demo password stays server-side and is only made available
+    // by the local development server.
+    try {
+      const response = await fetch('/api/demo-credentials', { method: 'POST' });
+      if (!response.ok) return;
+      const credentials = (await response.json()) as { password?: string };
+      if (credentials.password) {
+        setValue('password', credentials.password, { shouldDirty: true });
+      }
+    } catch {
+      // Keep the email shortcut usable when the local credential helper is unavailable.
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5 sm:gap-6 [@media(max-height:780px)]:gap-3.5">
       <div className="flex flex-col gap-2 text-center">
@@ -139,10 +160,7 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
                   aria-pressed={selected}
                   onClick={() => {
                     // Recruiters sign in here too; account creation is the link under the button.
-                    setSelectedRole(id);
-                    setServerError(null);
-                    clearErrors(['email', 'password']);
-                    setValue('email', DEMO_LOGIN_EMAILS[id], { shouldDirty: true });
+                    void selectRole(id);
                   }}
                   className={cn(
                     'relative flex min-h-[4.35rem] flex-col items-center justify-center gap-1 rounded-[1rem] border px-1.5 py-2 text-center transition-[border-color,background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary)/0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 [@media(max-height:780px)]:min-h-[3.75rem]',
@@ -165,7 +183,7 @@ export function LoginForm({ portal = 'campus' }: { portal?: 'campus' | 'recruite
             })}
           </div>
           <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
-            Choose a role to fill its presentation email, then enter the password from your local environment.
+            Choose a role to fill its demo email and local demo password during development.
           </p>
         </fieldset>
 

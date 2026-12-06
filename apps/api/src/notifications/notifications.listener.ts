@@ -1,8 +1,13 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { UsersService } from '../users/users.service.js';
 import { OnEvent } from '@nestjs/event-emitter';
 import { NotificationType } from '@placecampus/shared-types';
 import { NotificationsService } from './notifications.service.js';
+import { StudentProfile, StudentProfileDocument } from '../students/schemas/student-profile.schema.js';
+import { User, UserDocument } from '../users/schemas/user.schema.js';
+import { StudentSkillProfile, StudentSkillProfileDocument } from '../skills/schemas/student-skill-profile.schema.js';
 
 const idOf = (value: any) => String(value?.id ?? value?._id ?? value ?? '');
 
@@ -11,6 +16,9 @@ export class NotificationsListener {
   constructor(
     private readonly notificationsService: NotificationsService,
     @Optional() private readonly usersService?: UsersService,
+    @InjectModel(StudentProfile.name) private readonly studentProfiles?: Model<StudentProfileDocument>,
+    @InjectModel(User.name) private readonly users?: Model<UserDocument>,
+    @InjectModel(StudentSkillProfile.name) private readonly studentSkills?: Model<StudentSkillProfileDocument>,
   ) {}
 
   @OnEvent('assignment.changed', { async: true })
@@ -81,6 +89,15 @@ export class NotificationsListener {
       entityType: 'application',
       entityId: idOf(application),
       idempotencyKey: `application:${idOf(application)}:created`,
+    });
+    const placementOfficers = await this.users?.find({ isActive: true, $or: [{ role: 'PLACEMENT_OFFICER' }, { roles: 'PLACEMENT_OFFICER' }] }).distinct('_id').exec() ?? [];
+    if (placementOfficers.length) await this.notificationsService.createForRecipients(placementOfficers.map(String), {
+      type: NotificationType.APPLICATION_SUBMITTED,
+      title: 'Student registered for a placement drive',
+      message: 'A student submitted a drive application. Review the registered applicant list.',
+      actionUrl: '/placement/applications',
+      entityType: 'application', entityId: idOf(application),
+      idempotencyKeyPrefix: `application:${idOf(application)}:placement-officer`,
     });
   }
 
@@ -215,7 +232,28 @@ export class NotificationsListener {
   async drivePublished({ drive }: { drive: any }) {
     if (!this.usersService) return;
     const studentIds = await this.usersService.findActiveStudentIds();
-    await this.notificationsService.createForRecipients(studentIds, {
+    const profiles = this.studentProfiles ? await this.studentProfiles.find({ userId: { $in: studentIds } }).lean().exec() : [];
+    const profileIds = profiles.map((profile: any) => profile._id);
+    const skillRows = this.studentSkills ? await this.studentSkills.find({ studentId: { $in: [...studentIds, ...profileIds] } }).lean().exec() : [];
+    const skillsByStudent = new Map(skillRows.map((row: any) => [String(row.studentId), row]));
+    const requirements = drive.requirements ?? {};
+    const eligibleIds = profiles.filter((profile: any) => {
+      if (requirements.minimumCGPA != null && (profile.cgpa == null || profile.cgpa < requirements.minimumCGPA)) return false;
+      if (requirements.maximumBacklogs != null && (profile.backlogs == null || profile.backlogs > requirements.maximumBacklogs)) return false;
+      if (requirements.graduationYear != null && profile.graduationYear !== requirements.graduationYear) return false;
+      if (requirements.allowedDepartments?.length && (!profile.department || !requirements.allowedDepartments.includes(profile.department))) return false;
+      if (requirements.allowedPrograms?.length && (!profile.program || !requirements.allowedPrograms.includes(profile.program))) return false;
+      if (requirements.minimumPercentage != null && (!profile.academicPercentageVerifiedAt || profile.academicPercentage == null || profile.academicPercentage < requirements.minimumPercentage)) return false;
+      const skillProfile: any = skillsByStudent.get(String(profile.userId)) ?? skillsByStudent.get(String(profile._id));
+      for (const required of requirements.skills ?? []) {
+        if (required.isOptional) continue;
+        const normalize = (value?: string) => (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+        const match = skillProfile?.skills?.find((skill: any) => (String(skill.skillId) === String(required.skillId) || (!!required.skillName && normalize(skill.canonicalName) === normalize(required.skillName))) && skill.verificationStatus === 'VERIFIED' && skill.level >= required.minimumLevel);
+        if (!match) return false;
+      }
+      return true;
+    }).map((profile: any) => String(profile.userId));
+    await this.notificationsService.createForRecipients(eligibleIds, {
       type: NotificationType.DRIVE_PUBLISHED,
       title: `New placement drive: ${drive.companyName}`,
       message: `${drive.companyName} is hiring for ${drive.roleTitle}. Check your eligibility and skill match.`,

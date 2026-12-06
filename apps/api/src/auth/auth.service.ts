@@ -4,13 +4,14 @@ import {
   ForbiddenException,
   BadRequestException,
   ServiceUnavailableException,
+  ConflictException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
-import { UserRole } from '@placecampus/shared-types';
+import { NotificationType, UserRole } from '@placecampus/shared-types';
 import { UsersService, assignedRoles } from '../users/users.service.js';
 import { UserDocument } from '../users/schemas/user.schema.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -23,6 +24,9 @@ import * as crypto from 'crypto';
 import { PasswordResetToken, PasswordResetTokenDocument } from './schemas/password-reset-token.schema.js';
 import { PasswordResetRateLimit, PasswordResetRateLimitDocument } from './schemas/password-reset-rate-limit.schema.js';
 import { AuthEmailService } from './email.service.js';
+import { RecruiterProfile, RecruiterProfileDocument } from '../recruiter/schemas/recruiter-profile.schema.js';
+import { PlacementCompany, PlacementCompanyDocument } from '../placement-operations/schemas/company.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 export type AuthAudience = 'CAMPUS' | 'RECRUITER';
 
@@ -43,6 +47,9 @@ export class AuthService {
     @InjectModel(PasswordResetRateLimit.name)
     private passwordResetRateLimitModel: Model<PasswordResetRateLimitDocument>,
     private emailService: AuthEmailService,
+    @InjectModel(RecruiterProfile.name) private recruiterProfileModel: Model<RecruiterProfileDocument>,
+    @InjectModel(PlacementCompany.name) private companyModel: Model<PlacementCompanyDocument>,
+    private notifications: NotificationsService,
   ) {}
 
   async register(registerDto: RegisterDto) {
@@ -62,17 +69,47 @@ export class AuthService {
   }
 
   async registerRecruiter(registerDto: RecruiterRegisterDto) {
+    if (registerDto.password !== registerDto.confirmPassword) throw new BadRequestException('Passwords do not match.');
+    const email = registerDto.email.trim().toLowerCase();
+    if (await this.usersService.findByEmail(email)) throw new ConflictException('Email already exists');
     const salt = await bcrypt.genSalt();
     const passwordHash = await bcrypt.hash(registerDto.password, salt);
     const user = await this.usersService.createRecruiter(
       registerDto.fullName,
-      registerDto.email,
+      email,
       passwordHash,
       registerDto.companyName,
     );
 
+    const companyName = registerDto.companyName.trim();
+    const escapedCompanyName = companyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let company = await this.companyModel.findOne({ name: new RegExp(`^${escapedCompanyName}$`, 'i') }).exec();
+    if (!company) {
+      try {
+        company = await this.companyModel.create({ name: companyName, website: registerDto.companyWebsite, location: registerDto.companyAddress?.trim(), contactName: registerDto.fullName.trim(), contactEmail: email, contactPhone: registerDto.contactPhone.trim(), status: 'INACTIVE' });
+      } catch (error: any) {
+        if (error?.code !== 11000) throw error;
+        company = await this.companyModel.findOne({ name: companyName }).exec();
+      }
+    }
+    if (!company) throw new BadRequestException('Company profile could not be associated. Please try again.');
+    await this.recruiterProfileModel.create({
+      recruiterId: user._id, companyId: company._id, companyName, fullName: registerDto.fullName.trim(), workEmail: email,
+      contactPhone: registerDto.contactPhone.trim(), designation: registerDto.designation.trim(), companyWebsite: registerDto.companyWebsite,
+      companyAddress: registerDto.companyAddress?.trim(), verificationDetails: registerDto.verificationDetails?.trim(), status: 'PENDING_APPROVAL',
+      approvalHistory: [{ action: 'REGISTERED', occurredAt: new Date() }],
+    });
+    const placementHeads = await this.usersService.findActivePlacementReviewerIds();
+    await this.notifications.createForRecipients(placementHeads, {
+      type: NotificationType.RECRUITER_REGISTERED, title: 'New recruiter registration',
+      message: `${registerDto.fullName.trim()} from ${companyName} (${email}) is awaiting approval.`,
+      actionUrl: `/placement-head/recruiters/${user.id}`, entityType: 'recruiter', entityId: user.id,
+      idempotencyKeyPrefix: `recruiter-registered:${user.id}`,
+    });
+    await this.auditService.logAction({ actorId: user.id, actorRole: UserRole.RECRUITER, action: 'RECRUITER_REGISTERED', resourceType: 'RecruiterProfile', resourceId: user.id, metadata: { companyId: String(company._id) } });
+
     return {
-      message: 'Recruiter registration successful',
+      message: 'Registration received. Your account is awaiting approval from the Placement Head.',
       user: this.usersService.sanitize(user),
     };
   }
@@ -89,7 +126,7 @@ export class AuthService {
   ) {
     const user = await this.usersService.findByEmail(loginDto.email);
 
-    if (!user || !user.isActive) {
+    if (!user) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
@@ -98,6 +135,14 @@ export class AuthService {
     if (!isMatch) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
+
+    if (user.role === UserRole.RECRUITER && !user.isActive) {
+      const profile = await this.recruiterProfileModel.findOne({ recruiterId: user._id }).select('status rejectionReason').lean().exec();
+      if (profile?.status === 'PENDING_APPROVAL' || !profile) throw new ForbiddenException('Your account is awaiting approval from the Placement Head.');
+      if (profile.status === 'REJECTED') throw new ForbiddenException(`Your recruiter application was rejected${profile.rejectionReason ? `: ${profile.rejectionReason}` : '.'} Contact the Placement Head for next steps.`);
+      if (profile.status === 'SUSPENDED') throw new ForbiddenException('Your recruiter account is suspended. Contact the Placement Head for assistance.');
+    }
+    if (!user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS);
 
     // The password is already proven, so naming the right sign-in page leaks nothing.
     const isRecruiter = user.role === UserRole.RECRUITER;

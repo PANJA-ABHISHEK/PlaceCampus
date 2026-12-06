@@ -34,6 +34,24 @@ export class DriveRequestInternalComment {
 }
 const DriveRequestInternalCommentSchema = SchemaFactory.createForClass(DriveRequestInternalComment);
 
+@Schema({ _id: false })
+export class DriveRequestJobRole {
+  @Prop({ required: true, trim: true, maxlength: 160 }) jobTitle: string;
+  @Prop({ required: true, trim: true, maxlength: 10000 }) jobDescription: string;
+  @Prop({ required: true, min: 1, max: 100000 }) vacancies: number;
+  @Prop({ type: [String], default: [] }) requiredSkills: string[];
+  @Prop({ min: 0, max: 10 }) minimumCGPA?: number;
+  @Prop({ min: 0, max: 100 }) maximumBacklogs?: number;
+  @Prop({ type: [String], default: [] }) eligibleDepartments: string[];
+  @Prop({ type: [String], default: [] }) eligiblePrograms: string[];
+  @Prop({ min: 2000, max: 2100 }) graduationYear?: number;
+  @Prop({ trim: true, maxlength: 1000 }) experienceRequirements?: string;
+  @Prop({ trim: true, maxlength: 100 }) package?: string;
+  @Prop({ trim: true, maxlength: 100 }) stipend?: string;
+  @Prop({ type: [String], default: [] }) selectionRounds: string[];
+}
+const DriveRequestJobRoleSchema = SchemaFactory.createForClass(DriveRequestJobRole);
+
 @Schema({ timestamps: true, collection: 'drive_requests' })
 export class DriveRequest {
   @Prop({ default: false, index: true }) isDemoData: boolean;
@@ -41,6 +59,7 @@ export class DriveRequest {
 
   @Prop({ required: true, unique: true, index: true }) requestCode: string;
   @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: 'User', index: true }) recruiterId: string;
+  @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: 'PlacementCompany', index: true }) companyId: string;
   @Prop({ type: String, required: true, enum: Object.values(DriveRequestStatus), default: DriveRequestStatus.PENDING_REVIEW, index: true }) status: DriveRequestStatus;
 
   @Prop({ required: true, trim: true, maxlength: 160 }) companyName: string;
@@ -53,6 +72,7 @@ export class DriveRequest {
   @Prop({ trim: true, maxlength: 160 }) companyLocation?: string;
 
   @Prop({ required: true, trim: true, maxlength: 160 }) jobTitle: string;
+  @Prop({ type: [DriveRequestJobRoleSchema], default: [] }) roles: DriveRequestJobRole[];
   @Prop({ required: true, trim: true, maxlength: 10000 }) jobDescription: string;
   @Prop({ required: true, enum: ['FULL_TIME', 'INTERNSHIP', 'INTERNSHIP_PLUS_FULL_TIME'] }) jobType: string;
   @Prop({ trim: true, maxlength: 160 }) jobLocation?: string;
@@ -67,6 +87,7 @@ export class DriveRequest {
   @Prop({ min: 0, max: 10 }) minimumCGPA?: number;
   @Prop({ min: 0, max: 100 }) minimumPercentage?: number;
   @Prop({ type: [String], default: [] }) eligibleDepartments: string[];
+  @Prop({ type: [String], default: [] }) eligiblePrograms: string[];
   @Prop({ min: 2000, max: 2100 }) graduationYear?: number;
   @Prop({ min: 0, max: 100 }) maximumBacklogs?: number;
   @Prop({ trim: true, maxlength: 1000 }) experienceRequirements?: string;
@@ -82,10 +103,17 @@ export class DriveRequest {
   @Prop({ type: [DriveRequestFileSchema], default: [] }) documents: DriveRequestFile[];
   @Prop({ type: [DriveRequestMessageSchema], default: [] }) messages: DriveRequestMessage[];
   @Prop({ type: [DriveRequestInternalCommentSchema], default: [] }) internalComments: DriveRequestInternalComment[];
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) revisionHistory: Array<Record<string, unknown>>;
   @Prop({ trim: true, maxlength: 2000 }) reviewReason?: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) reviewedBy?: string;
+  @Prop({ type: Date }) reviewedAt?: Date;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) approvedBy?: string;
+  @Prop({ type: Date }) approvedAt?: Date;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementDrive' }) placementDriveId?: string;
+  @Prop({ type: [MongooseSchema.Types.ObjectId], ref: 'PlacementDrive', default: [] }) placementDriveIds: string[];
 }
 
 export const DriveRequestSchema = SchemaFactory.createForClass(DriveRequest);
 DriveRequestSchema.index({ recruiterId: 1, createdAt: -1 });
 DriveRequestSchema.index({ status: 1, createdAt: -1 });
+DriveRequestSchema.index({ companyId: 1, status: 1, createdAt: -1 });

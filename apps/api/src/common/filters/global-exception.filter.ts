@@ -38,7 +38,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
         if (Array.isArray(resp.message)) {
           errors = { validation: resp.message as string[] };
-          message = 'Validation failed';
+          // Keep validation responses actionable for clients that only render
+          // the top-level message. Nest's default ValidationPipe messages name
+          // both the rejected field and its constraint.
+          message = (resp.message as unknown[]).map(String).join(' ');
         }
       }
     }

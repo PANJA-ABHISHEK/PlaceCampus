@@ -1,4 +1,4 @@
-import { Test, TestingModule } from '@nestjs/testing';
+﻿import { Test, TestingModule } from '@nestjs/testing';
 import { AssessmentsService } from './assessments.service.js';
 import { getModelToken } from '@nestjs/mongoose';
 import { Assessment } from './schemas/assessment.schema.js';
@@ -9,6 +9,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { StudentProfile } from '../students/schemas/student-profile.schema.js';
 import { User } from '../users/schemas/user.schema.js';
+import { vi } from 'vitest';
 
 describe('AssessmentsService', () => {
   let service: AssessmentsService;
@@ -184,5 +185,38 @@ describe('AssessmentsService', () => {
     expect(result.status).toBe(AssessmentAttemptStatus.EVALUATED);
     expect(attempt.save).toHaveBeenCalled();
     expect(mockEventEmitter.emit).toHaveBeenCalledWith('assessment.evaluated', { attempt });
+  });
+});
+
+describe('AssessmentsService faculty assessment attempt scoring', () => {
+  it('scores multi-select answers and leaves written answers pending review', async () => {
+    const assessment: any = {
+      _id: 'assessment-1', createdBy: 'faculty-1', title: 'Core skills', type: 'MCQ', difficulty: 2,
+      durationMinutes: 30, totalMarks: 5, passingMarks: 2, negativeMarking: true, resultsPublished: false,
+      questions: [
+        { id: 'multi', type: 'MULTI_SELECT', questionText: 'Select both', correctAnswers: ['A', 'B'], marks: 3, negativeMarks: 1 },
+        { id: 'written', type: 'SUBJECTIVE', questionText: 'Explain', marks: 2 },
+      ],
+    };
+    const attempt: any = {
+      _id: 'attempt-1', assessmentId: 'assessment-1', studentId: 'student-1', status: AssessmentAttemptStatus.IN_PROGRESS,
+      answers: {}, startedAt: new Date().toISOString(), save: vi.fn(async function (this: any) { return this; }),
+    };
+    const assessmentModel: any = { findById: () => ({ exec: async () => assessment }) };
+    const attemptModel: any = { findOne: () => ({ exec: async () => attempt }) };
+    const eventEmitter: any = { emit: vi.fn() };
+    const service = new AssessmentsService(assessmentModel, attemptModel, {} as any, {} as any, undefined, undefined, undefined, eventEmitter);
+
+    const result = await service.submitAssessment('attempt-1', 'student-1', {
+      answers: { multi: 'B|A', written: 'Written response', unknown: 'ignored' },
+    });
+
+    expect(result.status).toBe(AssessmentAttemptStatus.SUBMITTED);
+    expect(result.evaluationStatus).toBe('PENDING_REVIEW');
+    expect(result.score).toBeUndefined();
+    expect(result.percentage).toBeUndefined();
+    expect(result.assessment.resultsPublished).toBe(false);
+    expect(result.answers).toEqual({ multi: 'B|A', written: 'Written response' });
+    expect(eventEmitter.emit).not.toHaveBeenCalled();
   });
 });

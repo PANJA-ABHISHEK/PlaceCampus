@@ -6,6 +6,8 @@ import {
   IsString,
   MaxLength,
   MinLength,
+  IsOptional,
+  IsUrl,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRole } from '@placecampus/shared-types';
@@ -37,6 +39,30 @@ export class RecruiterRegisterDto extends RegisterDto {
   @IsNotEmpty()
   @MaxLength(120)
   companyName: string;
+
+  @ApiProperty({ example: '+1 555 010 1000' })
+  @IsString() @IsNotEmpty() @MaxLength(40)
+  contactPhone: string;
+
+  @ApiProperty({ example: 'https://example.com' })
+  @IsUrl({ require_protocol: true }) @MaxLength(300)
+  companyWebsite: string;
+
+  @ApiProperty({ example: 'Talent Acquisition Manager' })
+  @IsString() @IsNotEmpty() @MaxLength(160)
+  designation: string;
+
+  @ApiProperty({ example: '123 Business Ave, City, Country', required: false })
+  @IsOptional() @IsString() @MaxLength(1000)
+  companyAddress?: string;
+
+  @ApiProperty({ example: 'Company registration number or verification note', required: false })
+  @IsOptional() @IsString() @MaxLength(2000)
+  verificationDetails?: string;
+
+  @ApiProperty({ description: 'Must match password' })
+  @IsString() @IsNotEmpty()
+  confirmPassword: string;
 }
 
 export class LoginDto {

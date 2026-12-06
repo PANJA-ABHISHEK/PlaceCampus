@@ -32,6 +32,8 @@ function setup() {
       id,
       studentId: id === 'app-other' ? 'stu-9' : 'stu-1',
       driveId: id === 'app-other' ? OTHER : APPROVED,
+      forwardedToCompanyId: 'company-1',
+      forwardedAt: new Date(),
     })),
     countForDrive: vi.fn().mockResolvedValue(1),
     getCountsByDrive: vi.fn().mockResolvedValue({ [APPROVED]: { total: 1 } }),
@@ -40,7 +42,8 @@ function setup() {
     getProfileByUserId: vi.fn().mockResolvedValue({ userId: 'stu-1' }),
     getFullNameByUserId: vi.fn().mockResolvedValue('Asha'),
   };
-  const service = new RecruiterService(access as any, {} as any, applications as any, students as any, audit as any);
+  const drives = { findOne: vi.fn().mockResolvedValue({ companyId: 'company-1' }) };
+  const service = new RecruiterService(access as any, drives as any, applications as any, students as any, audit as any);
   const logged = () => audit.logAction.mock.calls.map(([entry]) => entry);
   return { service, audit, access, applications, students, logged };
 }
@@ -82,7 +85,8 @@ describe('Recruiter scope — denied paths', () => {
 
   it('only treats ACTIVE, unexpired grants as access (revoked and expired grants fail)', async () => {
     const findOne = vi.fn().mockResolvedValue(null);
-    const service = new RecruiterAccessService({ findOne } as any, {} as any, {} as any, { findById: vi.fn().mockResolvedValue({ isDemoData: false }) } as any);
+    const profileChain = { select: vi.fn().mockReturnThis(), lean: vi.fn().mockReturnThis(), exec: vi.fn().mockResolvedValue({ companyId: 'company-1' }) };
+    const service = new RecruiterAccessService({ findOne } as any, {} as any, { findOne: vi.fn().mockResolvedValue({ companyId: 'company-1' }) } as any, { findById: vi.fn().mockResolvedValue({ isDemoData: false }) } as any, { findOne: vi.fn(() => profileChain) } as any);
     const before = Date.now();
     await service.getActiveGrant(APPROVED, 'rec-1');
     const filter = findOne.mock.calls[0][0];

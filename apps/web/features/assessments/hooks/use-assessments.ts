@@ -14,6 +14,8 @@ export function useAssessments() {
   return useQuery({
     queryKey: ASSESSMENT_KEYS.lists(),
     queryFn: () => apiClient.get<Assessment[]>("/assessments"),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -62,5 +64,12 @@ export function useSubmitAssessment() {
       queryClient.setQueryData(ASSESSMENT_KEYS.attempt(data.id), data);
       queryClient.invalidateQueries({ queryKey: ASSESSMENT_KEYS.history() });
     },
+  });
+}
+
+export function useSaveAssessmentAnswers() {
+  return useMutation({
+    mutationFn: ({ attemptId, answers }: { attemptId: string; answers: Record<string, string> }) =>
+      apiClient.put(`/student/assessments/${attemptId}/answers`, { answers }),
   });
 }

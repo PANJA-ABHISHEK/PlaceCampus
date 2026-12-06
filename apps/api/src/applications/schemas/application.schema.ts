@@ -51,6 +51,18 @@ export class PlacementApplication {
 
   @Prop({ type: String })
   rejectionReason?: string;
+
+  @Prop({ type: String, index: true })
+  forwardedToCompanyId?: string;
+
+  @Prop({ type: String, ref: 'User' })
+  forwardedBy?: string;
+
+  @Prop({ type: Date })
+  forwardedAt?: Date;
+
+  @Prop({ type: [{ status: String, actorId: String, actorRole: String, note: String, at: Date }], default: [] })
+  statusHistory: Array<{ status: string; actorId: string; actorRole: string; note?: string; at: Date }>;
 }
 
 export const ApplicationSchema =
@@ -61,6 +73,7 @@ ApplicationSchema.index({ studentId: 1, driveId: 1 }, { unique: true });
 // Recruiter listings are scoped by assigned drive and sorted newest first.
 ApplicationSchema.index({ driveId: 1, createdAt: -1 });
 ApplicationSchema.index({ driveId: 1, status: 1, createdAt: -1 });
+ApplicationSchema.index({ driveId: 1, forwardedToCompanyId: 1, status: 1 });
 
 // Transform output
 ApplicationSchema.set('toJSON', {

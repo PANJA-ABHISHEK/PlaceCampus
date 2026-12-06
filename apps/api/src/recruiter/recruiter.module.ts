@@ -14,6 +14,11 @@ import { RecruiterInsightsService } from './recruiter-insights.service.js';
 import { RecruiterDriveInsightsController, RecruiterInsightsController } from './recruiter-insights.controller.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { RecruiterCompanyController } from './recruiter-company.controller.js';
+import { RecruiterCompanyService } from './recruiter-company.service.js';
+import { RecruiterProfile, RecruiterProfileSchema } from './schemas/recruiter-profile.schema.js';
+import { PlacementDrive, PlacementDriveSchema } from '../drives/schemas/placement-drive.schema.js';
+import { DriveRequest, DriveRequestSchema } from '../drive-requests/schemas/drive-request.schema.js';
 
 @Module({
   imports: [
@@ -24,9 +29,9 @@ import { UsersModule } from '../users/users.module.js';
     AuditModule,
     NotificationsModule,
     UsersModule,
-    MongooseModule.forFeature([{ name: RecruiterInterview.name, schema: RecruiterInterviewSchema }]),
+    MongooseModule.forFeature([{ name: RecruiterInterview.name, schema: RecruiterInterviewSchema }, { name: RecruiterProfile.name, schema: RecruiterProfileSchema }, { name: PlacementDrive.name, schema: PlacementDriveSchema }, { name: DriveRequest.name, schema: DriveRequestSchema }]),
   ],
-  controllers: [RecruiterController, RecruiterDashboardController, RecruiterDriveInsightsController, RecruiterInsightsController, RecruiterInterviewsController],
-  providers: [RecruiterService, RecruiterInterviewsService, RecruiterInsightsService]
+  controllers: [RecruiterController, RecruiterDashboardController, RecruiterDriveInsightsController, RecruiterInsightsController, RecruiterInterviewsController, RecruiterCompanyController],
+  providers: [RecruiterService, RecruiterInterviewsService, RecruiterInsightsService, RecruiterCompanyService]
 })
 export class RecruiterModule {}

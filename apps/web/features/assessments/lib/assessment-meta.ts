@@ -32,6 +32,8 @@ export const DIFFICULTY_META: Record<
 
 export const TYPE_LABEL: Record<Assessment["type"], string> = {
   MCQ: "Multiple choice",
+  MULTI_SELECT: "Select all that apply",
+  TRUE_FALSE: "True or false",
   CODING: "Coding",
   SUBJECTIVE: "Written",
 };

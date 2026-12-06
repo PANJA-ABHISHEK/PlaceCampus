@@ -36,7 +36,7 @@ describe('RecruiterService', () => {
       providers: [
         RecruiterService,
         { provide: RecruiterAccessService, useValue: accessService },
-        { provide: DrivesService, useValue: {} },
+        { provide: DrivesService, useValue: { findOne: vi.fn().mockResolvedValue({ companyId: 'company1' }) } },
         { provide: ApplicationsService, useValue: applicationsService },
         { provide: StudentsService, useValue: studentsService },
         { provide: AuditService, useValue: auditService },
@@ -71,6 +71,7 @@ describe('RecruiterService', () => {
       undefined,
       {},
       { studentName: false, studentEmail: false, registrationNumber: false },
+      'company1',
     );
   });
 

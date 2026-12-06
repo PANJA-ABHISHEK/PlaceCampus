@@ -63,6 +63,11 @@ export class DriveRequirementDto {
   allowedDepartments?: string[];
 
   @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  allowedPrograms?: string[];
+
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DriveSkillRequirementDto)
   @IsOptional()
@@ -141,6 +146,9 @@ export class CreatePlacementDriveDto {
 
   @IsString() @IsOptional() @MaxLength(80)
   interviewMode?: string;
+
+  @IsString() @IsOptional() @MaxLength(2000)
+  publicationInstructions?: string;
 
   @ValidateNested()
   @Type(() => DriveRequirementDto)

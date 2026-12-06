@@ -5,6 +5,7 @@ import {
   useAssessment,
   useStartAssessment,
   useStudentAssessmentHistory,
+  useSaveAssessmentAnswers,
   useSubmitAssessment,
 } from "@/features/assessments/hooks/use-assessments";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ export default function AssessmentAttemptPage() {
   const { data: history, isLoading: isHistoryLoading } =
     useStudentAssessmentHistory();
   const submitMutation = useSubmitAssessment();
+  const saveAnswers = useSaveAssessmentAnswers();
   const startMutation = useStartAssessment();
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
@@ -37,6 +39,15 @@ export default function AssessmentAttemptPage() {
   const activeAttemptStartedAt = attempt?.startedAt;
 
   const answers = answersOverride ?? attempt?.answers ?? {};
+  const autoSubmitted = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!attempt || !answersOverride || attempt.status !== "IN_PROGRESS") return;
+    const timer = window.setTimeout(() => {
+      saveAnswers.mutate({ attemptId: attempt.id, answers: answersOverride });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [answersOverride, attempt?.id, attempt?.status]);
 
   React.useEffect(() => {
     if (!activeAttemptStartedAt) return;
@@ -47,6 +58,16 @@ export default function AssessmentAttemptPage() {
       window.clearInterval(timer);
     };
   }, [activeAttemptStartedAt]);
+
+  const computedRemainingSeconds = Math.max(0, (assessment?.durationMinutes ?? 0) * 60 - Math.max(0, Math.floor((clockNow - new Date(attempt?.startedAt ?? attempt?.createdAt ?? Date.now()).getTime()) / 1000)));
+  React.useEffect(() => {
+    if (!attempt || !clockNow || computedRemainingSeconds > 0 || autoSubmitted.current || submitMutation.isPending) return;
+    autoSubmitted.current = true;
+    submitMutation.mutate({ attemptId: attempt.id, payload: { answers } }, {
+      onSuccess: (result) => { toast.info("Time is up. Your assessment was submitted."); router.push(`/student/assessments?result=${result.id}`); },
+      onError: (error) => { autoSubmitted.current = false; toast.error("Automatic submission failed", { description: error.message }); },
+    });
+  }, [attempt?.id, clockNow, computedRemainingSeconds, submitMutation.isPending]);
 
   if (isAssessmentLoading || isHistoryLoading) {
     return <div className="p-12 text-center">Loading...</div>;
@@ -227,14 +248,15 @@ export default function AssessmentAttemptPage() {
           </h2>
 
           <div className="space-y-2" role="group" aria-label="Answer choices">
-            {currentQuestion?.options?.map((option, idx) => {
-              const isSelected = answers[currentQuestion.id] === option;
+            {(currentQuestion?.type === "SUBJECTIVE") ? <textarea aria-label="Your written answer" rows={8} className="w-full rounded-xl border border-slate-200 p-4 text-sm focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100" placeholder="Write your answer here…" value={answers[currentQuestion.id] ?? ""} onChange={(event) => handleOptionSelect(currentQuestion.id, event.target.value)} /> : (currentQuestion?.type === "TRUE_FALSE" ? ["True", "False"] : currentQuestion?.options ?? []).map((option, idx) => {
+              const selectedValues = (answers[currentQuestion.id] ?? "").split("|").filter(Boolean);
+              const isSelected = selectedValues.includes(option);
               return (
                 <button
                   key={idx}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => handleOptionSelect(currentQuestion.id, option)}
+                  onClick={() => handleOptionSelect(currentQuestion.id, currentQuestion.type === "MULTI_SELECT" ? (isSelected ? selectedValues.filter(value => value !== option).join("|") : [...selectedValues, option].join("|")) : option)}
                   className={`group flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 sm:gap-4 sm:px-4 sm:py-2.5 ${
                     isSelected
                       ? "border-orange-500 bg-orange-50/70 text-slate-900 shadow-[0_0_0_1px_rgba(249,115,22,0.12)]"

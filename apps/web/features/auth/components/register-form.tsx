@@ -18,6 +18,10 @@ const registerSchema = z
   .object({
     fullName: z.string().min(2, 'Full name must be at least 2 characters'),
     companyName: z.string().max(120, 'Company or organization must be 120 characters or fewer').optional(),
+    contactPhone: z.string().optional(),
+    companyWebsite: z.string().url('Enter a company website URL').optional().or(z.literal('')),
+    designation: z.string().optional(),
+    verificationDetails: z.string().optional(),
     email: z.string().email('Please enter a valid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string(),
@@ -44,7 +48,7 @@ const linkClass =
  * Recruiter fields each keep a fixed slot (label + input + one error line), so
  * validation messages never change the card's height.
  */
-const RECRUITER_SLOT = 'min-h-[90px]';
+const RECRUITER_SLOT = 'min-h-[76px]';
 
 export function RegisterForm({ portal = 'campus' }: { portal?: 'campus' | 'recruiter' }) {
   const recruiter = portal === 'recruiter';
@@ -63,6 +67,10 @@ export function RegisterForm({ portal = 'campus' }: { portal?: 'campus' | 'recru
     defaultValues: {
       fullName: '',
       companyName: '',
+      contactPhone: '',
+      companyWebsite: '',
+      designation: '',
+      verificationDetails: '',
       email: '',
       password: '',
       confirmPassword: '',
@@ -94,12 +102,27 @@ export function RegisterForm({ portal = 'campus' }: { portal?: 'campus' | 'recru
       setError('companyName', { type: 'manual', message: 'Company or organization is required' });
       return;
     }
+    for (const [field, value, label] of [
+      ['contactPhone', data.contactPhone, 'Contact number'],
+      ['designation', data.designation, 'Company designation'],
+      ['companyWebsite', data.companyWebsite, 'Company website'],
+    ] as const) {
+      if (recruiter && !value?.trim()) {
+        setError(field, { type: 'manual', message: `${label} is required` });
+        return;
+      }
+    }
     try {
       await apiClient.post(recruiter ? '/recruiter/auth/register' : '/auth/register', {
         fullName: data.fullName,
         email: data.email,
         password: data.password,
-        ...(recruiter ? { companyName: data.companyName?.trim() } : {}),
+        ...(recruiter ? {
+          companyName: data.companyName?.trim(), contactPhone: data.contactPhone?.trim(),
+          companyWebsite: data.companyWebsite?.trim(), designation: data.designation?.trim(),
+          verificationDetails: data.verificationDetails?.trim() || undefined,
+          confirmPassword: data.confirmPassword,
+        } : {}),
       });
       setIsSuccess(true);
     } catch (error) {
@@ -134,7 +157,7 @@ export function RegisterForm({ portal = 'campus' }: { portal?: 'campus' | 'recru
         </h2>
         <p {...reveal(2, 'text-body text-sm text-[hsl(var(--muted-foreground))]')}>
           {recruiter
-            ? 'Your recruiter account is ready. Sign in to continue to the recruiter portal.'
+            ? 'Your application is pending review. The Placement Head will notify you when your account is approved.'
             : 'Your account has been successfully created. You can now log in to the platform.'}
         </p>
         <div {...reveal(3, 'mt-4 w-full')}>
@@ -229,6 +252,15 @@ export function RegisterForm({ portal = 'campus' }: { portal?: 'campus' | 'recru
                 {...register('fullName')}
               />
             </div>
+          </div>
+
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            <div className={RECRUITER_SLOT}><AuthInput label="Contact Number" type="tel" placeholder="+1 555 010 1000" autoComplete="tel" error={errors.contactPhone?.message} {...register('contactPhone')} /></div>
+            <div className={RECRUITER_SLOT}><AuthInput label="Company Designation" type="text" placeholder="Talent Acquisition Manager" error={errors.designation?.message} {...register('designation')} /></div>
+          </div>
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            <div className={RECRUITER_SLOT}><AuthInput label="Company Website" type="url" placeholder="https://company.com" autoComplete="url" error={errors.companyWebsite?.message} {...register('companyWebsite')} /></div>
+            <div className={RECRUITER_SLOT}><AuthInput label="Company Verification Details (optional)" type="text" placeholder="Business registration or verification note" error={errors.verificationDetails?.message} {...register('verificationDetails')} /></div>
           </div>
 
           <div className={RECRUITER_SLOT}>

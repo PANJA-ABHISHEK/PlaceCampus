@@ -4,6 +4,8 @@ import * as React from 'react';
 import { format } from 'date-fns';
 import { Megaphone, Plus, Search, Send, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/api-client';
+import { useFacultyAssessmentTargets } from '@/features/assessments/hooks/use-faculty-assessments';
 import {
   useFacultyWorkspace,
   uid,
@@ -23,6 +25,7 @@ import {
 
 export default function FacultyAnnouncementsPage() {
   const { data, ready, isDemo, update } = useFacultyWorkspace();
+  const assignedStudentsQuery = useFacultyAssessmentTargets();
   const [search, setSearch] = React.useState('');
   const [showForm, setShowForm] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -39,7 +42,8 @@ export default function FacultyAnnouncementsPage() {
     );
     return () => window.clearTimeout(timer);
   }, []);
-  const allIds = data.students.map((student) => student.id);
+  const assignedStudents = assignedStudentsQuery.data ?? [];
+  const allIds = assignedStudents.map((student) => student.id);
   const published = data.announcements.filter((item) => item.status === 'PUBLISHED').length;
   const scheduled = data.announcements.filter((item) => item.status === 'SCHEDULED').length;
   const drafts = data.announcements.filter((item) => item.status === 'DRAFT').length;
@@ -65,7 +69,7 @@ export default function FacultyAnnouncementsPage() {
     setBody(item.body);
     setPriority(item.priority);
     setScheduledAt(item.scheduledAt?.slice(0, 16) ?? '');
-    setTargetIds(item.studentIds);
+    setTargetIds(item.studentIds.filter((studentId) => allIds.includes(studentId)));
     setShowForm(true);
   };
   const submit = (event: React.FormEvent) => {
@@ -103,12 +107,30 @@ export default function FacultyAnnouncementsPage() {
     );
     reset();
   };
-  const togglePublish = (item: Announcement) => {
+  const togglePublish = async (item: Announcement) => {
     if (!isDemo) {
       toast.error('Announcement service is not configured on this server.');
       return;
     }
     const nextStatus: Announcement['status'] = item.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    const publicationVersion = (item.publicationVersion ?? 0) + 1;
+    if (nextStatus === 'PUBLISHED') {
+      const matchingTargets = item.studentIds.filter((studentId) => allIds.includes(studentId));
+      const studentIds = matchingTargets.length === item.studentIds.length ? matchingTargets : matchingTargets.length ? matchingTargets : undefined;
+      try {
+        await apiClient.post('/faculty/announcements/publish', {
+          announcementId: item.id,
+          title: item.title,
+          body: item.body,
+          priority: item.priority,
+          publicationVersion,
+          ...(studentIds?.length ? { studentIds } : {}),
+        });
+      } catch (error: any) {
+        toast.error('Announcement was not sent', { description: error.message ?? 'Could not notify your assigned students.' });
+        return;
+      }
+    }
     update((current) => ({
       ...current,
       announcements: current.announcements.map((candidate) =>
@@ -118,6 +140,7 @@ export default function FacultyAnnouncementsPage() {
               status: nextStatus,
               publishedAt:
                 nextStatus === 'PUBLISHED' ? new Date().toISOString() : candidate.publishedAt,
+              publicationVersion: nextStatus === 'PUBLISHED' ? publicationVersion : candidate.publicationVersion,
               scheduledAt: undefined,
             }
           : candidate,
@@ -350,9 +373,9 @@ export default function FacultyAnnouncementsPage() {
                 }
                 className="min-h-28 w-full rounded-xl border border-[#D9E0E9] p-2 text-xs"
               >
-                {data.students.map((student) => (
+              {assignedStudents.map((student) => (
                   <option key={student.id} value={student.id}>
-                    {student.name} · {student.rollNo}
+                    {student.name} · {student.registrationNumber}
                   </option>
                 ))}
               </select>

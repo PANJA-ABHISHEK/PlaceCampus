@@ -28,7 +28,7 @@ export class DrivesController {
   // ==========================================
 
   @Post('placement/drives')
-  @Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
+  @Roles(UserRole.PLACEMENT_OFFICER)
   create(@Body() createDto: CreatePlacementDriveDto, @Request() req: any) {
     return this.drivesService.create(createDto, req.user.id);
   }
@@ -38,7 +38,6 @@ export class DrivesController {
     UserRole.PLACEMENT_OFFICER,
     UserRole.PLACEMENT_HEAD,
     UserRole.ADMIN,
-    UserRole.RECRUITER,
   )
   findAllForPlacement() {
     return this.drivesService.findAllForPlacementOfficer();
@@ -49,28 +48,27 @@ export class DrivesController {
     UserRole.PLACEMENT_OFFICER,
     UserRole.PLACEMENT_HEAD,
     UserRole.ADMIN,
-    UserRole.RECRUITER,
   )
   findOneForPlacement(@Param('id') id: string) {
     return this.drivesService.findOne(id);
   }
 
   @Patch('placement/drives/:id')
-  @Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
-  update(@Param('id') id: string, @Body() updateDto: UpdatePlacementDriveDto) {
-    return this.drivesService.update(id, updateDto);
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  update(@Param('id') id: string, @Body() updateDto: UpdatePlacementDriveDto, @Request() req: any) {
+    return this.drivesService.update(id, updateDto, req.user.id ?? req.user.userId);
   }
 
   @Patch('placement/drives/:id/publish')
-  @Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
-  publish(@Param('id') id: string) {
-    return this.drivesService.publish(id);
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  publish(@Param('id') id: string, @Request() req: any) {
+    return this.drivesService.publish(id, req.user.id ?? req.user.userId);
   }
 
   @Patch('placement/drives/:id/close')
-  @Roles(UserRole.PLACEMENT_OFFICER, UserRole.PLACEMENT_HEAD, UserRole.ADMIN)
-  close(@Param('id') id: string) {
-    return this.drivesService.close(id);
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  close(@Param('id') id: string, @Request() req: any) {
+    return this.drivesService.close(id, req.user.id ?? req.user.userId);
   }
 
   // ==========================================
@@ -79,13 +77,13 @@ export class DrivesController {
 
   @Get('student/drives')
   @Roles(UserRole.STUDENT)
-  findAllForStudent() {
-    return this.drivesService.findAllForStudent();
+  findAllForStudent(@Request() req: any) {
+    return this.drivesService.findAllForStudent(req.user.id ?? req.user.userId);
   }
 
   @Get('student/drives/:id')
   @Roles(UserRole.STUDENT)
-  findOneForStudent(@Param('id') id: string) {
-    return this.drivesService.findOnePublished(id);
+  findOneForStudent(@Param('id') id: string, @Request() req: any) {
+    return this.drivesService.findOnePublished(id, req.user.id ?? req.user.userId);
   }
 }

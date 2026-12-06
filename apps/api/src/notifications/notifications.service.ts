@@ -5,6 +5,7 @@ import { NotificationType } from '@placecampus/shared-types';
 import { Notification, NotificationDocument } from './schemas/notification.schema.js';
 import { StudentsService } from '../students/students.service.js';
 import { preferenceForType } from '../students/student-preferences.js';
+import { NotificationsGateway } from './notifications.gateway.js';
 
 type NotificationEvent = {
   recipientId?: string;
@@ -24,6 +25,7 @@ export class NotificationsService {
   constructor(
     @InjectModel(Notification.name) private readonly notificationModel: Model<NotificationDocument>,
     @Optional() private readonly studentsService?: StudentsService,
+    @Optional() private readonly gateway?: NotificationsGateway,
   ) {}
 
   /** True when the recipient is a student who switched this notification category off. */
@@ -49,6 +51,7 @@ export class NotificationsService {
     if (!docs.length) return 0;
     try {
       const inserted = await this.notificationModel.insertMany(docs, { ordered: false });
+      for (const item of inserted) this.gateway?.emitToUser(String(item.recipientId), this.toPublic(item.toObject()));
       return inserted.length;
     } catch (error: any) {
       if (error?.code === 11000 || error?.writeErrors) return error?.insertedDocs?.length ?? 0;
@@ -61,11 +64,13 @@ export class NotificationsService {
     if (!event.recipientId || !this.isSafeRoute(event.actionUrl)) return null;
     if (await this.isMuted(event.recipientId, event.type)) return null;
     try {
-      return await this.notificationModel.findOneAndUpdate(
+      const saved = await this.notificationModel.findOneAndUpdate(
         { idempotencyKey: event.idempotencyKey },
         { $setOnInsert: { ...event } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       ).exec();
+      if (saved) this.gateway?.emitToUser(event.recipientId, this.toPublic(saved.toObject()));
+      return saved;
     } catch (error: any) {
       if (error?.code === 11000) return this.notificationModel.findOne({ idempotencyKey: event.idempotencyKey }).exec();
       this.logger.warn(`Notification delivery failed: ${error?.message || 'unknown error'}`);
@@ -99,6 +104,10 @@ export class NotificationsService {
   async markAllRead(recipientId: string) {
     const result = await this.notificationModel.updateMany({ recipientId, readAt: null }, { $set: { readAt: new Date() } }).exec();
     return { updated: result.modifiedCount };
+  }
+
+  disconnectUser(recipientId: string) {
+    this.gateway?.disconnectUser(recipientId);
   }
 
   /** Deletes a notification only when it belongs to the authenticated user. */

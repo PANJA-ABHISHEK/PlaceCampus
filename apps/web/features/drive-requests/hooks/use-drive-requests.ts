@@ -52,6 +52,10 @@ export function useReplyToDriveRequest() {
   return useRequestAction(({ id, message }: { id: string; message: string }) => apiClient.post(`/recruiter/drive-requests/${id}/clarifications`, { message }));
 }
 
+export function useResubmitDriveRequest() {
+  return useRequestAction(({ id, input }: { id: string; input: unknown }) => apiClient.post(`/recruiter/drive-requests/${id}/resubmit`, input));
+}
+
 export function useHeadDriveRequestAction(action: "approve" | "reject" | "clarify" | "comment") {
   return useRequestAction(({ id, message }: { id: string; message?: string }) => {
     const endpoint = action === "clarify" ? "clarifications" : action === "comment" ? "comments" : action;

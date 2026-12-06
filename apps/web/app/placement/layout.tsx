@@ -27,6 +27,7 @@ import {
   Trophy,
   Users,
   X,
+  BookOpen,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/components/auth-provider';
 import { SwitchRoleLink } from '@/features/auth/components/switch-role-link';
@@ -54,6 +55,7 @@ const navigation = [
     { label: 'Eligible Students', href: '/placement/eligible-students', icon: Users },
     { label: 'Applications', href: '/placement/applications', icon: Send },
     { label: 'Shortlisting', href: '/placement/shortlisting', icon: ListChecks },
+    { label: 'Approved Results', href: '/placement/selections', icon: Trophy },
   ] },
   { id: 'hiring', label: 'Hiring Management', icon: CalendarClock, items: [
     { label: 'Interview Management', href: '/placement/interviews', icon: CalendarClock },
@@ -61,6 +63,7 @@ const navigation = [
     { label: 'Offers & Selections', href: '/placement/offers', icon: Trophy },
   ] },
   { id: 'insights', label: 'Insights & Communication', icon: BarChart3, items: [
+    { label: 'Learning Resources', href: '/placement/resources', icon: BookOpen },
     { label: 'Placement Reports', href: '/placement/reports', icon: ChartNoAxesCombined },
     { label: 'Notifications', href: '/placement/notifications', icon: Bell },
     { label: 'Activity Logs', href: '/placement/activity-logs', icon: ClipboardList },

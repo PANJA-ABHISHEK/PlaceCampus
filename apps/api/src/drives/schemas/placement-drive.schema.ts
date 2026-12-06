@@ -39,6 +39,9 @@ export class DriveRequirement {
   @Prop({ type: [String] })
   allowedDepartments?: string[];
 
+  @Prop({ type: [String] })
+  allowedPrograms?: string[];
+
   @Prop({ type: [DriveSkillRequirementSchema], default: [] })
   skills: DriveSkillRequirement[];
 }
@@ -57,6 +60,8 @@ export class PlacementDrive {
   /** Source approval record when this drive originated from a recruiter request. */
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'DriveRequest', index: true })
   driveRequestId?: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementCompany', index: true })
+  companyId?: string;
 
   @Prop({ type: String })
   companyLogo?: string;
@@ -112,6 +117,9 @@ export class PlacementDrive {
   @Prop() prePlacementTalkDate?: string;
   @Prop() resultDate?: string;
   @Prop({ type: [String], default: [] }) selectionRounds?: string[];
+  @Prop({ type: String, maxlength: 2000 }) publicationInstructions?: string;
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) publishedBy?: string;
+  @Prop({ type: Date }) publishedAt?: Date;
   @Prop() assessmentType?: string;
   @Prop() interviewMode?: string;
 

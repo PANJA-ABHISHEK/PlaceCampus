@@ -42,6 +42,7 @@ import {
 } from "@/features/preparation/components/prep-ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { LearningResourcesSection } from "@/features/preparation/components/learning-resources-section";
 
 type StatusFilter = "ALL" | PreparationPlan["status"];
 type SortOrder = "RECENT" | "PROGRESS" | "DEADLINE";
@@ -196,6 +197,7 @@ export default function StudentPreparationPage() {
           </button>
         </div>
       ) : plans.length === 0 ? (
+        <>
         <section className="pc-enter flex flex-col items-center gap-6 rounded-2xl border border-[hsl(var(--border)/0.8)] bg-gradient-to-br from-white to-[hsl(var(--color-primary-50))] px-6 py-10 text-center shadow-[var(--shadow-card)] md:flex-row md:px-10 md:text-left">
           <div className="relative flex h-28 w-28 shrink-0 items-center justify-center rounded-3xl bg-white shadow-[var(--shadow-md)] ring-1 ring-[hsl(var(--primary)/0.15)]">
             <ClipboardList className="h-14 w-14 text-[hsl(var(--primary))]" strokeWidth={1.5} aria-hidden="true" />
@@ -213,6 +215,8 @@ export default function StudentPreparationPage() {
             </Link>
           </div>
         </section>
+        <LearningResourcesSection />
+        </>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -221,6 +225,7 @@ export default function StudentPreparationPage() {
             <StatCard label="Completed Actions" value={String(totals.completed)} icon={CircleCheck} tile="bg-emerald-50 text-emerald-600" delay={120} />
             <StatCard label="Overall Progress" value={`${overall}%`} icon={ListTodo} tile="" progress={overall} delay={160} />
           </div>
+          <LearningResourcesSection />
 
           <section aria-labelledby="plans-heading" className="space-y-3">
             <h2 id="plans-heading" className="text-xl font-bold text-[hsl(var(--foreground))]">Your Preparation Plans ({plans.length})</h2>
