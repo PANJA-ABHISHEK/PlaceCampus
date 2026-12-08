@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { usePlacementDrives } from "@/features/drives/hooks/use-drives";
+import { usePlacementDrives, usePlacementEligibilitySummary } from "@/features/drives/hooks/use-drives";
+import { usePlacementApplicationsSummary } from "@/features/applications/hooks/use-applications";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -11,23 +12,24 @@ import {
   ChevronDown,
   CircleCheck,
   Clock3,
-  FilePenLine,
   Filter,
   LockKeyhole,
-  Plus,
   RefreshCw,
   Search,
   UsersRound,
 } from "lucide-react";
 import { DriveStatus } from "@placecampus/shared-types";
 import { PlacementPageHeader } from '@/features/placement-operations/components/placement-ui';
+import { usePlacementOfficerCorrectionRequests } from '@/features/drive-requests/hooks/use-drive-requests';
 
 const statuses = [
-  { value: "ALL", label: "All" },
-  { value: DriveStatus.DRAFT, label: "Draft" },
+  { value: "ALL", label: "All Drives" },
+  { value: DriveStatus.DRAFT, label: "Awaiting Publication" },
+  { value: DriveStatus.SCHEDULED, label: "Scheduled" },
   { value: DriveStatus.PUBLISHED, label: "Published" },
-  { value: DriveStatus.CLOSED, label: "Closed" },
+  { value: DriveStatus.CLOSED, label: "Closed / Completed" },
   { value: DriveStatus.CANCELLED, label: "Cancelled" },
+  { value: "CHANGES_REQUESTED", label: "Rejected / Changes Requested" },
 ];
 
 type SortMode = "upcoming" | "recent" | "company";
@@ -66,6 +68,8 @@ function statusStyles(status: string) {
       return "bg-emerald-50 text-emerald-700 ring-emerald-100";
     case DriveStatus.DRAFT:
       return "bg-[#FFF3EB] text-[#D94A08] ring-[#FFD8C2]";
+    case DriveStatus.SCHEDULED:
+      return "bg-blue-50 text-blue-700 ring-blue-100";
     case DriveStatus.CLOSED:
       return "bg-[#EEF2F6] text-[#536A84] ring-[#DCE4ED]";
     case DriveStatus.CANCELLED:
@@ -75,17 +79,40 @@ function statusStyles(status: string) {
   }
 }
 
+function statusLabel(status: string) {
+  if (status === DriveStatus.DRAFT) return "Awaiting publication";
+  if (status === DriveStatus.SCHEDULED) return "Scheduled";
+  return status.toLocaleLowerCase();
+}
+
 export default function PlacementDrivesPage() {
   const { data: drives, isLoading, isError, refetch, isFetching } = usePlacementDrives();
+  const correctionRequests = usePlacementOfficerCorrectionRequests();
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("upcoming");
   const allDrives = useMemo(() => drives ?? [], [drives]);
+  const departments = useMemo(() => Array.from(new Set(allDrives.flatMap((drive) => drive.requirements?.allowedDepartments ?? []))).sort(), [allDrives]);
+  const eligibleSummary = usePlacementEligibilitySummary(allDrives.map((drive) => drive.id));
+  const applicationsSummary = usePlacementApplicationsSummary(allDrives.map((drive) => drive.id));
+  const applicationCounts = useMemo(() => applicationsSummary.applications.reduce<Record<string, number>>((counts, application) => {
+    const id = String(application.driveId);
+    counts[id] = (counts[id] ?? 0) + 1;
+    return counts;
+  }, {}), [applicationsSummary.applications]);
 
   const filteredDrives = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const result = allDrives.filter((drive) => {
       if (statusFilter !== "ALL" && drive.status !== statusFilter) return false;
+      if (departmentFilter !== "ALL" && !drive.requirements?.allowedDepartments?.includes(departmentFilter)) return false;
+      if (dateFilter !== "ALL") {
+        const timestamp = driveTimestamp(drive.driveDate);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        if (!Number.isFinite(timestamp) || (dateFilter === "UPCOMING" ? timestamp < today.getTime() : timestamp >= today.getTime())) return false;
+      }
       return !query ||
         drive.companyName.toLocaleLowerCase().includes(query) ||
         drive.roleTitle.toLocaleLowerCase().includes(query);
@@ -112,24 +139,26 @@ export default function PlacementDrivesPage() {
         ? compareDates(a.driveDate, b.driveDate)
         : compareDates(b.driveDate, a.driveDate);
     });
-  }, [allDrives, search, statusFilter, sortMode]);
+  }, [allDrives, search, statusFilter, departmentFilter, dateFilter, sortMode]);
 
   const clearFilters = () => {
     setSearch("");
     setStatusFilter("ALL");
+    setDepartmentFilter("ALL");
+    setDateFilter("ALL");
     setSortMode("upcoming");
   };
 
   const kpis = [
     { label: "Total Drives", value: allDrives.length, icon: BriefcaseBusiness, tone: "orange" },
     { label: "Published", value: allDrives.filter((drive) => drive.status === DriveStatus.PUBLISHED).length, icon: CircleCheck, tone: "green" },
-    { label: "Draft", value: allDrives.filter((drive) => drive.status === DriveStatus.DRAFT).length, icon: FilePenLine, tone: "orange" },
+    { label: "Scheduled", value: allDrives.filter((drive) => drive.status === DriveStatus.SCHEDULED).length, icon: CalendarDays, tone: "orange" },
     { label: "Closed", value: allDrives.filter((drive) => drive.status === DriveStatus.CLOSED).length, icon: LockKeyhole, tone: "navy" },
   ] as const;
 
   return (
     <div className="space-y-5 pb-8 sm:space-y-6">
-      <PlacementPageHeader section="Recruitment" context="Recruitment Management" title="Placement Drives" description="Create, publish and manage campus recruitment opportunities from one place." action={<Button asChild className="h-11 rounded-xl bg-[#F15A24] px-5 font-semibold text-white hover:bg-[#D94712]"><Link href="/placement/drives/new"><Plus className="mr-2 h-4 w-4" />Create Drive</Link></Button>} />
+      <PlacementPageHeader section="Recruitment" context="Recruitment Management" title="Placement Drives" description="Manage Placement Head approved recruitment opportunities and publish them to eligible students." />
 
       <section aria-label="Placement drive statistics" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {kpis.map(({ label, value, icon: Icon, tone }) => (
@@ -184,6 +213,19 @@ export default function PlacementDrivesPage() {
               </div>
             </div>
 
+            <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#E0E6ED] bg-white px-3 text-sm text-[#193354]">
+              <span className="sr-only">Filter by department</span>
+              <select aria-label="Filter by department" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="max-w-40 bg-transparent outline-none">
+                <option value="ALL">All departments</option>{departments.map((department) => <option key={department} value={department}>{department}</option>)}
+              </select>
+            </label>
+            <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#E0E6ED] bg-white px-3 text-sm text-[#193354]">
+              <span className="sr-only">Filter by recruitment date</span>
+              <select aria-label="Filter by recruitment date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="bg-transparent outline-none">
+                <option value="ALL">Any recruitment date</option><option value="UPCOMING">Upcoming</option><option value="PAST">Past</option>
+              </select>
+            </label>
+
             <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#E0E6ED] bg-white px-3 text-sm text-[#193354] transition hover:border-[#C9D3DF] focus-within:border-[#FF5A0A] focus-within:ring-2 focus-within:ring-[#FF5A0A]/15">
               <span className="sr-only">Sort placement drives</span>
               <select
@@ -202,7 +244,13 @@ export default function PlacementDrivesPage() {
         </div>
       </section>
 
-      {isError ? (
+      {statusFilter === "CHANGES_REQUESTED" ? (
+        <section className="rounded-2xl border border-[#E3E8EF] bg-white p-4 shadow-[0_3px_12px_rgba(20,46,82,0.045)] sm:p-5">
+          <h2 className="font-bold text-[#142E52]">Rejected and returned requests</h2>
+          <p className="mt-1 text-sm text-[#687C96]">Requests from this list are not visible to students. Revised requests require Placement Head approval again.</p>
+          {correctionRequests.isLoading ? <p className="py-8 text-center text-sm text-slate-500">Loading requests…</p> : correctionRequests.isError ? <p role="alert" className="py-8 text-center text-sm text-rose-700">Correction requests could not be loaded.</p> : correctionRequests.data?.length ? <ul className="mt-4 divide-y divide-slate-100">{correctionRequests.data.filter((request) => !search.trim() || `${request.companyName} ${request.jobTitle} ${request.requestCode}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map((request) => <li key={request.id} className="py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#142E52]">{request.companyName} · {request.jobTitle}</p><p className="mt-1 text-xs text-slate-500">{request.requestCode} · {request.status === "REJECTED" ? "Rejected" : "Changes requested"} · {request.recruiterName || request.contactName}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${request.status === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"}`}>{request.status === "REJECTED" ? "Rejected" : "Awaiting recruiter changes"}</span></div>{request.reviewReason && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{request.reviewReason}</p>}</li>)}</ul> : <p className="py-10 text-center text-sm text-slate-500">No rejected or returned requests.</p>}
+        </section>
+      ) : isError ? (
         <section role="alert" className="rounded-2xl border border-[#E3E8EF] bg-white px-6 py-12 text-center shadow-[0_3px_12px_rgba(20,46,82,0.045)]">
           <BriefcaseBusiness className="mx-auto h-9 w-9 text-[#9AA9BA]" aria-hidden="true" />
           <h2 className="mt-4 text-lg font-semibold text-[#142E52]">We couldn’t load placement drives</h2>
@@ -226,8 +274,7 @@ export default function PlacementDrivesPage() {
         <section className="rounded-2xl border border-[#E3E8EF] bg-white px-6 py-12 text-center shadow-[0_3px_12px_rgba(20,46,82,0.045)] sm:py-14">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF0E7] text-[#FF5A0A]"><BriefcaseBusiness className="h-6 w-6" aria-hidden="true" /></span>
           <h2 className="mt-4 text-lg font-semibold text-[#142E52]">No placement drives yet</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#687C96]">Create your first placement drive to start managing recruitment opportunities.</p>
-          <Button asChild className="mt-5 rounded-xl bg-[#FF5A0A] text-white hover:bg-[#E94E05]"><Link href="/placement/drives/new"><Plus className="h-4 w-4" /> Create Drive</Link></Button>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[#687C96]">Approved recruiter requests will appear here when the Placement Head approves them.</p>
         </section>
       ) : filteredDrives.length === 0 ? (
         <section className="rounded-2xl border border-[#E3E8EF] bg-white px-6 py-12 text-center shadow-[0_3px_12px_rgba(20,46,82,0.045)]">
@@ -249,12 +296,13 @@ export default function PlacementDrivesPage() {
               >
                 <article className="flex h-full min-h-[228px] flex-col rounded-2xl border border-[#E3E8EF] bg-white p-4 shadow-[0_3px_12px_rgba(20,46,82,0.045)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[#FFC9AA] group-hover:shadow-[0_10px_24px_rgba(20,46,82,0.09)] sm:p-5">
                   <div className="flex min-h-[52px] items-start justify-between gap-3">
-                    <h2 className="line-clamp-2 text-lg font-bold leading-6 text-[#142E52] transition-colors group-hover:text-[#D94705] sm:text-xl">{drive.companyName}</h2>
+                    <div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FFF0E7] text-[#FF5A0A]">{drive.companyLogo ? <img src={drive.companyLogo} alt="" className="h-full w-full object-contain" /> : <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />}</span><h2 className="line-clamp-2 text-lg font-bold leading-6 text-[#142E52] transition-colors group-hover:text-[#D94705] sm:text-xl">{drive.companyName}</h2></div>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ring-1 ring-inset ${statusStyles(drive.status)}`}>
-                      {drive.status.toLocaleLowerCase()}
+                      {statusLabel(drive.status)}
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-2 min-h-10 text-sm font-medium leading-5 text-[#526985]">{drive.roleTitle}</p>
+                  <p className="mt-1 text-sm font-semibold text-[#193354]">{drive.package || (drive.minimumPackage != null ? `${drive.minimumPackage}${drive.maximumPackage != null ? `–${drive.maximumPackage}` : "+"}` : "Package not specified")}</p>
 
                   <div className="mt-4 space-y-2.5 text-sm text-[#687C96]">
                     <div className="flex items-start gap-2.5">
@@ -267,9 +315,14 @@ export default function PlacementDrivesPage() {
                         <span>Apply by {formatDate(drive.applicationDeadline)}</span>
                       </div>
                     )}
+                    {drive.approvedAt && <div className="text-xs text-slate-500">Placement Head approval: {formatDate(drive.approvedAt)}{drive.approvedBy && typeof drive.approvedBy === "object" ? ` · ${drive.approvedBy.fullName}` : ""}</div>}
                     <div className="flex items-start gap-2.5">
                       <UsersRound className="mt-0.5 h-4 w-4 shrink-0 text-[#687C96]" aria-hidden="true" />
                       <span className="line-clamp-2">{departments.length ? departments.join(", ") : "All departments"}</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[#EDF0F4] pt-2 text-xs">
+                      <span>Eligible students: {eligibleSummary.isLoading ? "…" : eligibleSummary.byDrive[drive.id] ?? 0}</span>
+                      <span>Applications: {applicationsSummary.isLoading ? "…" : applicationCounts[drive.id] ?? 0}</span>
                     </div>
                   </div>
 

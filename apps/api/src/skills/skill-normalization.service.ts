@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { Skill, SkillDocument } from './schemas/skill.schema.js';
 import {
   SkillEquivalence,
   SkillEquivalenceDocument,
 } from './schemas/skill-equivalence.schema.js';
+import { normalizeSkillKey } from './skill-normalization.js';
 
 @Injectable()
 export class SkillNormalizationService {
@@ -18,15 +19,6 @@ export class SkillNormalizationService {
   ) {}
 
   /**
-   * Normalize an input string the same way skill `normalizedName`s are stored
-   * (see skills.seed.ts): lowercase, keeping only letters and digits, so
-   * "Node.js", "Tailwind CSS" and "REST API" resolve to their canonical skills.
-   */
-  private normalizeString(input: string): string {
-    return input.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-  }
-
-  /**
    * Find a canonical skill matching the input.
    * Deterministic order:
    * 1. trim
@@ -37,21 +29,19 @@ export class SkillNormalizationService {
    * 6. unresolved result
    */
   async normalizeSkill(input: string): Promise<SkillDocument | null> {
-    const normalizedInput = this.normalizeString(input);
+    const normalizedInput = normalizeSkillKey(input);
     if (!normalizedInput) return null;
 
     // 3. Exact canonical skill match
     let skill = await this.skillModel
-      .findOne({ normalizedName: normalizedInput })
+      .findOne({ normalizedName: normalizedInput, active: true })
       .exec();
 
-    // 4. Synonym/alias match (case-insensitive on array)
+    // 4. Synonyms use the same canonical key as skill names, preserving C/C++.
     if (!skill) {
-      skill = await this.skillModel
-        .findOne({
-          synonyms: { $regex: new RegExp(`^${normalizedInput}$`, 'i') },
-        })
-        .exec();
+      const candidates = await this.skillModel.find({ active: true }).select('_id synonyms').lean().exec() as any[];
+      const matched = candidates.find((candidate) => (candidate.synonyms ?? []).some((alias: string) => normalizeSkillKey(alias) === normalizedInput));
+      if (matched) skill = await this.skillModel.findById(matched._id).exec();
     }
 
     if (skill) {

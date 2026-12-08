@@ -56,8 +56,7 @@ export class RecruiterManagementService {
     recruiter.isActive = status === 'APPROVED';
     recruiter.accountStatus = status;
     await Promise.all([profile.save(), recruiter.save()]);
-    if (status === 'APPROVED') await this.companies.updateOne({ _id: profile.companyId }, { $set: { status: 'ACTIVE' } }).exec();
-    else {
+    if (status !== 'APPROVED') {
       await this.sessions.updateMany({ userId: new Types.ObjectId(id), revokedAt: { $exists: false } }, { $set: { revokedAt: occurredAt } }).exec();
       this.notifications.disconnectUser(id);
     }

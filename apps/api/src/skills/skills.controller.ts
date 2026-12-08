@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards, Req, Query } from '@nestjs/common';
 import { SkillsService } from './skills.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
@@ -16,6 +16,11 @@ export class SkillsController {
   @Get('skills/taxonomy')
   async getTaxonomy() {
     return this.skillsService.getAllSkills();
+  }
+
+  @Get('skills/role-template')
+  async getRoleTemplate(@Query('role') roleName: string) {
+    return this.skillsService.getRoleTemplate(roleName);
   }
 
   @Get('student/skills')

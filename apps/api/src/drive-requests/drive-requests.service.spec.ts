@@ -7,6 +7,7 @@ describe('DriveRequestsService approval workflow', () => {
   let request: any;
   let drives: any;
   let driveModel: any;
+  let requestModel: any;
   let userModel: any;
   let notifications: any;
   let audit: any;
@@ -21,7 +22,11 @@ describe('DriveRequestsService approval workflow', () => {
       messages: [], internalComments: [], documents: [], save: vi.fn().mockResolvedValue(undefined),
       toObject: () => ({ ...request, _id: '507f1f77bcf86cd799439011', __v: 0 }),
     };
-    const requestModel = { findById: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(request) })) };
+    requestModel = {
+      findById: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(request) })),
+      findOneAndUpdate: vi.fn(() => ({ exec: vi.fn().mockResolvedValue(request) })),
+      updateOne: vi.fn(() => ({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) })),
+    };
     userModel = { find: vi.fn(() => ({ distinct: vi.fn().mockReturnValue({ exec: vi.fn().mockResolvedValue(['officer-1']) }) })) };
     drives = { create: vi.fn().mockResolvedValue({ _id: 'drive-1' }), findOne: vi.fn().mockResolvedValue({ id: 'drive-1', status: 'DRAFT' }) };
     driveModel = { updateMany: vi.fn(() => ({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) })) };
@@ -76,6 +81,12 @@ describe('DriveRequestsService approval workflow', () => {
   it('does not approve a request while it is waiting for clarification', async () => {
     request.status = DriveRequestStatus.UNDER_CLARIFICATION;
     await expect(service.approve('507f1f77bcf86cd799439011', 'head-1')).rejects.toMatchObject({ status: 400 });
+    expect(drives.create).not.toHaveBeenCalled();
+  });
+
+  it('uses a single atomic approval claim so two reviewers cannot create duplicate drives', async () => {
+    requestModel.findOneAndUpdate.mockReturnValueOnce({ exec: vi.fn().mockResolvedValue(null) });
+    await expect(service.approve('507f1f77bcf86cd799439011', 'head-1')).rejects.toMatchObject({ status: 409 });
     expect(drives.create).not.toHaveBeenCalled();
   });
 });

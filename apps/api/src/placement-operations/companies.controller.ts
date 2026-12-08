@@ -15,7 +15,7 @@ export class PlacementCompaniesController {
   constructor(private readonly companies: PlacementCompaniesService) {}
 
   @Get()
-  list(@Query() query: { search?: string; status?: string; page?: string; limit?: string }) { return this.companies.list(query); }
+  list(@Query() query: { search?: string; status?: string; industry?: string; sort?: string; page?: string; limit?: string }) { return this.companies.list(query); }
 
   @Get(':id')
   findOne(@Param('id', ParseObjectIdPipe) id: string): Promise<any> { return this.companies.findOne(id); }

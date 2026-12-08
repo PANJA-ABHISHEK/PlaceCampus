@@ -1,6 +1,6 @@
 import { BadRequestException, HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { AssessmentGenerationService } from './assessment-generation.service.js';
+import { AssessmentGenerationService, assessmentGeneratedQuestionSchema } from './assessment-generation.service.js';
 
 const configuration: any = {
   title: 'Data Structures Quiz', subject: 'Computer Science', topic: 'Trees', questionCount: 1,
@@ -26,6 +26,25 @@ describe('AssessmentGenerationService', () => {
     const requested = { MCQ: 1 };
     expect(() => (service as any).validateGenerated([mcq({ correctAnswer: 'Missing option' })], configuration, { ...requested })).toThrow(BadRequestException);
     expect(() => (service as any).validateGenerated([mcq(), mcq()], { ...configuration, questionCount: 2, difficulty: { easy: 2, medium: 0, hard: 0 } }, { MCQ: 2 })).toThrow(BadRequestException);
+  });
+
+  it('canonicalizes the duplicated single-correct answer emitted by some providers, while rejecting conflicts', () => {
+    const parsed = assessmentGeneratedQuestionSchema.parse(mcq({ correctAnswers: ['Preorder'] }));
+    expect(parsed.correctAnswer).toBe('Preorder');
+    expect(parsed.correctAnswers).toEqual([]);
+    const service = new AssessmentGenerationService({ get: vi.fn() } as any);
+    expect(() => (service as any).validateGenerated([parsed], configuration, { MCQ: 1 })).not.toThrow();
+    expect(() => assessmentGeneratedQuestionSchema.parse(mcq({ correctAnswers: ['Inorder'] }))).not.toThrow();
+    expect(() => (service as any).validateGenerated([assessmentGeneratedQuestionSchema.parse(mcq({ correctAnswers: ['Inorder'] }))], configuration, { MCQ: 1 })).toThrow(BadRequestException);
+  });
+
+  it('splits large balanced assessments into exact manageable batches', () => {
+    const service = new AssessmentGenerationService({ get: vi.fn() } as any);
+    const large = { ...configuration, questionCount: 50, difficulty: { easy: 20, medium: 15, hard: 15 }, questionTypes: [{ type: 'MCQ', count: 30 }, { type: 'TRUE_FALSE', count: 20 }] };
+    const batches = (service as any).planBatches(large);
+    expect(batches.map((batch: any) => batch.questionCount)).toEqual([20, 20, 10]);
+    expect(batches.reduce((sum: number, batch: any) => sum + batch.difficulty.easy + batch.difficulty.medium + batch.difficulty.hard, 0)).toBe(50);
+    expect(batches.reduce((sum: number, batch: any) => sum + batch.questionTypes.reduce((n: number, type: any) => n + type.count, 0), 0)).toBe(50);
   });
 
   it('fails closed when the AI provider is disabled', async () => {

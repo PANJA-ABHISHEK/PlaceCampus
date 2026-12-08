@@ -11,7 +11,6 @@ import {
   Clock3,
   FileText,
   GraduationCap,
-  Plus,
   Send,
   Users,
   Zap,
@@ -32,6 +31,17 @@ const dateLabel = (value?: string) => {
   return Number.isNaN(date.getTime()) ? value : format(date, 'MMM d, yyyy');
 };
 
+function normalizeStudentList(payload: unknown): any[] {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const record = payload as { items?: unknown; students?: unknown; data?: unknown };
+  if (Array.isArray(record.items)) return record.items;
+  if (Array.isArray(record.students)) return record.students;
+  if (Array.isArray(record.data)) return record.data;
+  if (record.data && typeof record.data === 'object') return normalizeStudentList(record.data);
+  return [];
+}
+
 const statusStyle: Record<string, string> = {
   [DriveStatus.PUBLISHED]: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
   [DriveStatus.DRAFT]: 'bg-orange-50 text-orange-700 ring-orange-600/15',
@@ -48,7 +58,7 @@ export default function PlacementDashboardPage() {
   const eligibleSummary = usePlacementEligibilitySummary(allDrives.filter((drive) => drive.status === DriveStatus.PUBLISHED).map((drive) => drive.id));
   const interviewsQuery = usePlacementInterviews({ status: 'SCHEDULED', limit: '100' });
   const offersQuery = usePlacementOffers({ limit: '100' });
-  const studentsQuery = useQuery({ queryKey: ['placement', 'students'], queryFn: () => apiClient.get<any[]>('/placement/students'), staleTime: 30_000 });
+  const studentsQuery = useQuery({ queryKey: ['placement', 'students'], queryFn: async () => normalizeStudentList(await apiClient.get<unknown>('/placement/students')), staleTime: 30_000 });
   const applicationTotalsError = isError || applicationsQuery.isError;
   const applicationCount = applicationsQuery.applications.length;
   const needsReviewCount = applicationsQuery.applications.filter(
@@ -76,7 +86,6 @@ export default function PlacementDashboardPage() {
       <PlacementPageHeader section="Overview" context="Placement Operations" title="Placement Officer Dashboard" highlight="Dashboard" description="Track recruitment activity, student readiness and hiring outcomes across your campus." icon={BriefcaseBusiness} action={<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <span className="mr-auto inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 sm:mr-1"><CalendarDays className="h-4 w-4 text-[#E85C18]" />{today}</span>
           <Button asChild variant="outline" className="h-10 rounded-xl border-slate-200 bg-white px-4 font-semibold text-[#10264A]"><Link href="/placement/drives">Manage Drives</Link></Button>
-          <Button asChild className="h-10 rounded-xl bg-[#F15A24] px-4 font-semibold text-white hover:bg-[#D94712]"><Link href="/placement/drives/new"><Plus className="mr-2 h-4 w-4" />Create Drive</Link></Button>
         </div>} />
 
       <section aria-label="Placement overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -88,9 +97,9 @@ export default function PlacementDashboardPage() {
           tone="orange"
         />
         <MetricCard
-          title="Draft Drives"
+          title="Approved · Ready to Publish"
           value={overviewQuery.isLoading && isLoading ? null : overview?.stats?.draftDrives ?? (isError ? '—' : draftCount)}
-          description="Saved and ready to publish"
+          description="Approved by the Placement Head"
           icon={FileText}
           tone="slate"
         />
@@ -155,14 +164,8 @@ export default function PlacementDashboardPage() {
                 </div>
                 <p className="text-sm font-semibold text-[#172b4d]">No placement drives yet</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Create a drive to start organizing campus recruitment.
+                  Placement Head approved recruiter requests will appear here for operational management.
                 </p>
-                <Button asChild className="mt-4 rounded-xl bg-[#ff5a1f] hover:bg-[#ed4e17]">
-                  <Link href="/placement/drives/new">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Create Drive
-                  </Link>
-                </Button>
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
@@ -187,7 +190,7 @@ export default function PlacementDashboardPage() {
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${statusStyle[drive.status] ?? statusStyle[DriveStatus.CLOSED]}`}
                       >
-                        {drive.status.toLowerCase()}
+                        {drive.status === DriveStatus.DRAFT ? 'Approved · Ready to publish' : drive.status.toLowerCase()}
                       </span>
                       <span className="flex min-w-[118px] items-center gap-1.5 text-xs text-slate-500">
                         <Clock3 className="h-3.5 w-3.5" />
@@ -211,7 +214,6 @@ export default function PlacementDashboardPage() {
             <p className="text-xs text-slate-500">Jump back into your daily workflow</p>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 px-5 pb-5 sm:px-6">
-            <QuickAction href="/placement/drives/new" label="Create Drive" icon={Plus} />
             <QuickAction href="/placement/drives" label="Manage Drives" icon={BriefcaseBusiness} />
             <QuickAction href="/placement/applications" label="Applications" icon={Send} />
             <QuickAction href="/placement/notifications" label="Notifications" icon={Check} />

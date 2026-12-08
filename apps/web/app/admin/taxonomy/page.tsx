@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 type TaxonomySkill = { id: string; name: string; normalizedName: string; description?: string; active: boolean; synonyms: string[]; clusterId?: string; clusterName?: string };
 type Cluster = { id: string; name: string; description?: string };
 type SkillForm = { name: string; description: string; clusterId: string; synonyms: string };
+type RoleMapping = { id: string; roleName: string; skillId: string; skillName: string; recommendedLevel: number; importance: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"; active: boolean };
+type RoleTaxonomy = { roleName: string; mappings: RoleMapping[] };
 const input = "h-10 w-full rounded-xl border border-[#DCE3EC] bg-white px-3 text-sm text-[#142B4D] outline-none transition focus:border-[#FF6B1A]/50 focus:ring-2 focus:ring-[#FF6B1A]/15";
 const emptyForm: SkillForm = { name: "", description: "", clusterId: "", synonyms: "" };
 
@@ -23,9 +25,33 @@ export default function AdminTaxonomyPage() {
   const [editing, setEditing] = React.useState<TaxonomySkill | null>(null);
   const [deactivating, setDeactivating] = React.useState<TaxonomySkill | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [view, setView] = React.useState<"skills" | "roles" | "clusters">("skills");
+  const [selectedRole, setSelectedRole] = React.useState("Software Development");
+  const [roleAssignments, setRoleAssignments] = React.useState<Record<string, { recommendedLevel: number; importance: RoleMapping["importance"] }>>({});
+  const [clusterName, setClusterName] = React.useState("");
+  const [clusterDescription, setClusterDescription] = React.useState("");
+  const [editingCluster, setEditingCluster] = React.useState<Cluster | null>(null);
   const qc = useQueryClient();
   const skills = useQuery({ queryKey: ["admin", "taxonomy"], queryFn: () => apiClient.get<TaxonomySkill[]>("/admin/skills") });
   const clusters = useQuery({ queryKey: ["skills", "clusters"], queryFn: () => apiClient.get<Cluster[]>("/skills/clusters") });
+  const roles = useQuery({ queryKey: ["admin", "taxonomy", "roles"], queryFn: () => apiClient.get<RoleTaxonomy[]>("/admin/skills/roles") });
+  const selectedRoleData = roles.data?.find((role) => role.roleName === selectedRole);
+  React.useEffect(() => {
+    setRoleAssignments(Object.fromEntries((selectedRoleData?.mappings ?? []).map((mapping) => [mapping.skillId, { recommendedLevel: mapping.recommendedLevel, importance: mapping.importance }])));
+  }, [selectedRole, selectedRoleData]);
+  const refreshTaxonomy = () => { void qc.invalidateQueries({ queryKey: ["skills", "clusters"] }); void qc.invalidateQueries({ queryKey: ["admin", "taxonomy"] }); void qc.invalidateQueries({ queryKey: ["skills", "taxonomy"] }); };
+  const saveRole = useMutation({
+    mutationFn: () => apiClient.put(`/admin/skills/roles/${encodeURIComponent(selectedRole)}`, { mappings: Object.entries(roleAssignments).map(([skillId, value]) => ({ skillId, ...value })) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin", "taxonomy", "roles"] }); void qc.invalidateQueries({ queryKey: ["skills", "role-template"] }); toast.success(`${selectedRole} taxonomy saved`); },
+    onError: (error) => toast.error("Couldn't save role taxonomy", { description: error instanceof ApiError ? error.message : undefined }),
+  });
+  const saveCluster = useMutation({
+    mutationFn: () => editingCluster
+      ? apiClient.patch(`/admin/skills/clusters/${editingCluster.id}`, { name: clusterName.trim(), description: clusterDescription.trim() })
+      : apiClient.post("/admin/skills/clusters", { name: clusterName.trim(), description: clusterDescription.trim() }),
+    onSuccess: () => { refreshTaxonomy(); setEditingCluster(null); setClusterName(""); setClusterDescription(""); toast.success("Skill cluster saved"); },
+    onError: (error) => toast.error("Couldn't save cluster", { description: error instanceof ApiError ? error.message : undefined }),
+  });
   const saveSkill = useMutation({
     mutationFn: (v: { id?: string; payload: SkillForm }) => {
       const synonyms = v.payload.synonyms.split(",").map((item) => item.trim()).filter(Boolean);
@@ -58,9 +84,30 @@ export default function AdminTaxonomyPage() {
           <div className="min-w-0"><h1 className="text-2xl font-bold tracking-tight text-[#183153] sm:text-3xl lg:text-[2rem]">Skills Taxonomy</h1><p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 sm:text-[15px]">Manage canonical skills, aliases, and their existing clusters used across student profiles and placement matching.</p></div>
         </div>
       </div>
-      <button type="button" onClick={openCreate} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#F36B21] px-5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:-translate-y-0.5 hover:bg-[#E85F17] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/35 focus-visible:ring-offset-2 sm:self-center"><Plus className="h-4 w-4" aria-hidden="true" />Add Skill</button>
+      {view === "skills" && <button type="button" onClick={openCreate} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#F36B21] px-5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:-translate-y-0.5 hover:bg-[#E85F17] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/35 focus-visible:ring-offset-2 sm:self-center"><Plus className="h-4 w-4" aria-hidden="true" />Add Skill</button>}
     </header>
-    <section className={cn(adminCard, "overflow-hidden")}>
+    <nav aria-label="Taxonomy management" className="flex flex-wrap gap-2 rounded-2xl border border-[#E3E8EF] bg-white p-2 shadow-sm">
+      {([['skills', 'Skills'], ['roles', 'Target roles'], ['clusters', 'Clusters']] as const).map(([key, label]) => <button key={key} type="button" onClick={() => setView(key)} aria-current={view === key ? "page" : undefined} className={cn("rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors", view === key ? "bg-[#FFF1E8] text-[#C24E00]" : "text-slate-600 hover:bg-slate-50")}>{label}</button>)}
+    </nav>
+    {view === "roles" && <section className={cn(adminCard, "space-y-4 p-5 sm:p-6")}>
+      <div><h2 className="text-lg font-bold text-[#183153]">Target-role skill mappings</h2><p className="mt-1 text-sm text-slate-600">Map canonical skills to role templates. Shared skills can belong to multiple roles, each with its own recommended level and importance.</p></div>
+      <label className="block max-w-md space-y-1.5 text-sm font-semibold text-[#142B4D]">Target role<select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)} className={input}>{["Software Development", "Data", "Software Testing"].map((role) => <option key={role}>{role}</option>)}</select></label>
+      {roles.isLoading || skills.isLoading ? <p className="py-8 text-center text-sm text-slate-500">Loading role mappings…</p> : roles.isError || skills.isError ? <ErrorState onRetry={() => { void roles.refetch(); void skills.refetch(); }} /> : <>
+        <p className="text-sm text-slate-500">{Object.keys(roleAssignments).length} mapped skills · {selectedRoleData?.mappings.length ?? 0} currently saved</p>
+        <div className="overflow-x-auto rounded-xl border border-[#E8EDF3]"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Mapped</th><th className="px-4 py-3">Canonical skill</th><th className="px-4 py-3">Cluster</th><th className="px-4 py-3">Recommended level</th><th className="px-4 py-3">Importance</th></tr></thead><tbody className="divide-y divide-[#E8EDF3]">{(skills.data ?? []).filter((skill) => skill.active).map((skill) => { const mapping = roleAssignments[skill.id]; return <tr key={skill.id}><td className="px-4 py-3"><input aria-label={`Map ${skill.name} to ${selectedRole}`} type="checkbox" checked={Boolean(mapping)} onChange={(event) => setRoleAssignments((current) => { const next = { ...current }; if (event.target.checked) next[skill.id] = { recommendedLevel: 3, importance: "MEDIUM" }; else delete next[skill.id]; return next; })} className="h-4 w-4 accent-[#F36B21]" /></td><td className="px-4 py-3 font-semibold text-[#183153]">{skill.name}</td><td className="px-4 py-3 text-slate-600">{skill.clusterName ?? "Uncategorized"}</td><td className="px-4 py-3"><select disabled={!mapping} value={mapping?.recommendedLevel ?? 3} onChange={(event) => setRoleAssignments((current) => ({ ...current, [skill.id]: { ...current[skill.id], recommendedLevel: Number(event.target.value) } }))} className={cn(input, "h-9 max-w-[120px]")}>{[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level} / 5</option>)}</select></td><td className="px-4 py-3"><select disabled={!mapping} value={mapping?.importance ?? "MEDIUM"} onChange={(event) => setRoleAssignments((current) => ({ ...current, [skill.id]: { ...current[skill.id], importance: event.target.value as RoleMapping["importance"] } }))} className={cn(input, "h-9 max-w-[150px]")}>{["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((level) => <option key={level}>{level}</option>)}</select></td></tr>; })}</tbody></table></div>
+        <div className="flex justify-end"><button type="button" disabled={saveRole.isPending} onClick={() => saveRole.mutate()} className="h-10 rounded-xl bg-[#F36B21] px-5 text-sm font-semibold text-white disabled:opacity-50">{saveRole.isPending ? "Saving…" : "Save role mappings"}</button></div>
+      </>}
+    </section>}
+    {view === "clusters" && <section className={cn(adminCard, "space-y-5 p-5 sm:p-6")}>
+      <div><h2 className="text-lg font-bold text-[#183153]">Skill clusters</h2><p className="mt-1 text-sm text-slate-600">Create categories and assign skills to them from the Skills tab.</p></div>
+      <form className="grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-[1fr_1.5fr_auto]" onSubmit={(event) => { event.preventDefault(); if (clusterName.trim()) saveCluster.mutate(); }}>
+        <input required maxLength={100} value={clusterName} onChange={(event) => setClusterName(event.target.value)} className={input} placeholder="Cluster name" />
+        <input maxLength={500} value={clusterDescription} onChange={(event) => setClusterDescription(event.target.value)} className={input} placeholder="Description (optional)" />
+        <div className="flex gap-2"><button type="submit" disabled={saveCluster.isPending} className="h-10 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white disabled:opacity-50">{editingCluster ? "Update" : "Add cluster"}</button>{editingCluster && <button type="button" onClick={() => { setEditingCluster(null); setClusterName(""); setClusterDescription(""); }} className="h-10 rounded-xl border px-3 text-sm">Cancel</button>}</div>
+      </form>
+      {clusters.isLoading ? <p className="py-6 text-center text-sm text-slate-500">Loading clusters…</p> : <div className="divide-y divide-[#E8EDF3]">{(clusters.data ?? []).map((cluster) => <div key={cluster.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="font-semibold text-[#183153]">{cluster.name}</p><p className="text-sm text-slate-500">{cluster.description || "No description"}</p></div><button type="button" onClick={() => { setEditingCluster(cluster); setClusterName(cluster.name); setClusterDescription(cluster.description ?? ""); }} className="h-9 rounded-lg border border-[#DCE3EC] px-3 text-sm font-semibold text-[#183153] hover:bg-slate-50">Edit</button></div>)}</div>}
+    </section>}
+    <section className={cn(adminCard, "overflow-hidden", view !== "skills" && "hidden")}>
       <div className="flex flex-col gap-3 border-b border-[#E8EDF3] bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
         <label className="relative min-w-0 flex-1 sm:min-w-[240px] sm:max-w-[420px]"><span className="sr-only">Search skills, aliases, or canonical keys</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input value={search} onChange={(e) => setSearch(e.target.value)} className={cn(input, "pl-9")} placeholder="Search skill, alias, or canonical key" /></label>
         <Select value={activeFilter} onChange={setActiveFilter} options={[["ACTIVE", "Active skills"], ["INACTIVE", "Inactive skills"], ["ALL", "All skills"]]} label="Filter by status" />

@@ -8,6 +8,7 @@ import {
   EligibilityCheckStatus,
   DriveSkillRequirement,
 } from '@placecampus/shared-types';
+import { normalizeSkillKey } from '../../skills/skill-normalization.js';
 
 @Injectable()
 export class EligibilityEngine {
@@ -53,30 +54,25 @@ export class EligibilityEngine {
       }
     }
 
-    // Aggregate academic percentage is a separate institutional record; never
-    // infer it from CGPA. Missing values remain pending verification.
-    if (requirements.minimumPercentage !== undefined && requirements.minimumPercentage !== null) {
-      const percentage = (studentProfile as any)?.academicPercentage;
-      const isVerified = Boolean((studentProfile as any)?.academicPercentageVerifiedAt);
-      if (percentage === undefined || percentage === null || !isVerified) {
-        checks.push({
-          type: 'PERCENTAGE',
-          requirement: requirements.minimumPercentage,
-          result: EligibilityCheckStatus.MISSING_DATA,
-          reason: 'Verified academic percentage is missing.',
-        });
+    // Percentage criteria use only the official academic snapshot. Legacy
+    // manually entered values remain stored for audit but are not authoritative.
+    const academicRecords = (studentProfile as any)?.academicRecords;
+    const officialRecords = academicRecords?.source === 'UNIVERSITY_CSV' || academicRecords?.source === 'ERP';
+    const percentageCriteria = [
+      ['PERCENTAGE', requirements.minimumPercentage, academicRecords?.aggregatePercentage, 'Aggregate percentage'],
+      ['TENTH_PERCENTAGE', requirements.minimumTenthPercentage, academicRecords?.tenthPercentage, '10th percentage'],
+      ['TWELFTH_PERCENTAGE', requirements.minimumTwelfthPercentage, academicRecords?.twelfthPercentage, '12th percentage'],
+    ] as const;
+    for (const [type, requirement, actual, label] of percentageCriteria) {
+      if (requirement === undefined || requirement === null) continue;
+      if (!officialRecords || actual === undefined || actual === null) {
+        checks.push({ type, requirement, result: EligibilityCheckStatus.MISSING_DATA, reason: `Official ${label} is missing.` });
         isEligible = false;
-      } else {
-        const pass = percentage >= requirements.minimumPercentage;
-        checks.push({
-          type: 'PERCENTAGE',
-          requirement: requirements.minimumPercentage,
-          actual: percentage,
-          result: pass ? EligibilityCheckStatus.PASS : EligibilityCheckStatus.FAIL,
-          reason: pass ? undefined : 'Academic percentage is below the minimum requirement.',
-        });
-        if (!pass) isEligible = false;
+        continue;
       }
+      const pass = actual >= requirement;
+      checks.push({ type, requirement, actual, result: pass ? EligibilityCheckStatus.PASS : EligibilityCheckStatus.FAIL, reason: pass ? undefined : `${label} is below the minimum requirement.` });
+      if (!pass) isEligible = false;
     }
 
     // 2. Backlogs
@@ -191,10 +187,9 @@ export class EligibilityEngine {
         // Find matching skill in student's verified profile
         const studentSkill = skillProfile?.skills?.find(
           (s) => {
-            const normalize = (value?: string) => (value ?? '').trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
             // skillId is an ObjectId on lean profiles but a string on drives.
             return (String(s.skillId) === String(req.skillId) ||
-              (!!req.skillName && normalize(s.canonicalName) === normalize(req.skillName))) &&
+              (!!req.skillName && normalizeSkillKey(s.canonicalName) === normalizeSkillKey(req.skillName))) &&
               s.verificationStatus === 'VERIFIED';
           },
         );

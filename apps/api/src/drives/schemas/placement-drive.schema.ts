@@ -30,6 +30,12 @@ export class DriveRequirement {
   @Prop({ min: 0, max: 100 })
   minimumPercentage?: number;
 
+  @Prop({ min: 0, max: 100 })
+  minimumTenthPercentage?: number;
+
+  @Prop({ min: 0, max: 100 })
+  minimumTwelfthPercentage?: number;
+
   @Prop({ min: 0 })
   maximumBacklogs?: number;
 
@@ -41,6 +47,9 @@ export class DriveRequirement {
 
   @Prop({ type: [String] })
   allowedPrograms?: string[];
+
+  @Prop({ type: String, enum: ['Software Development', 'Data', 'Software Testing'] })
+  skillRoleTemplate?: 'Software Development' | 'Data' | 'Software Testing';
 
   @Prop({ type: [DriveSkillRequirementSchema], default: [] })
   skills: DriveSkillRequirement[];
@@ -62,6 +71,9 @@ export class PlacementDrive {
   driveRequestId?: string;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementCompany', index: true })
   companyId?: string;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', index: true }) approvedBy?: string;
+  @Prop({ type: Date, index: true }) approvedAt?: Date;
 
   @Prop({ type: String })
   companyLogo?: string;
@@ -120,6 +132,7 @@ export class PlacementDrive {
   @Prop({ type: String, maxlength: 2000 }) publicationInstructions?: string;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) publishedBy?: string;
   @Prop({ type: Date }) publishedAt?: Date;
+  @Prop({ type: Date, index: true }) scheduledPublishAt?: Date;
   @Prop() assessmentType?: string;
   @Prop() interviewMode?: string;
 

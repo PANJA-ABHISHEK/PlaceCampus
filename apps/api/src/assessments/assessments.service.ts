@@ -92,19 +92,20 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
    * Keep `assessmentId` a string (per the shared AssessmentAttempt type) and
    * expose the populated summary separately as `assessment`.
    */
-  private toAttemptResponse(doc: any) {
+  private toAttemptResponse(doc: any, includeEvaluation = false) {
     const { _id, __v, assessmentId, ...rest } = doc;
     const populated =
       assessmentId && typeof assessmentId === 'object' && 'title' in assessmentId
         ? assessmentId
         : null;
-    const resultHidden = populated?.resultsPublished === false;
+    const resultHidden = !includeEvaluation && populated?.resultsPublished === false;
     if (resultHidden) {
       delete rest.score;
       delete rest.percentage;
       delete rest.passed;
       delete rest.facultyFeedback;
     }
+    if (!includeEvaluation) delete rest.questionResults;
     return {
       ...rest,
       id: _id.toString(),
@@ -167,6 +168,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     const now = new Date();
     const assignments = await this.assignmentModel.find({
       facultyUserId: facultyId,
+      purposes: FacultyAssignmentPurpose.MENTOR,
       status: 'ACTIVE',
       validFrom: { $lte: now },
       $or: [{ validTo: null }, { validTo: { $exists: false } }, { validTo: { $gt: now } }],
@@ -210,7 +212,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     const totalMarks = questions.reduce((sum: number, question: any) => sum + (Number(question.marks) || 0), 0);
     const values: any = {
       title: dto.title.trim(), description: dto.description?.trim(), instructions: dto.instructions?.trim(),
-      subject: dto.subject?.trim(), category: dto.category.trim(), difficultyLabel: dto.difficultyLabel,
+      subject: dto.subject?.trim(), courseTitle: dto.courseTitle?.trim(), category: dto.category.trim(), difficultyLabel: dto.difficultyLabel,
       topic: dto.topic?.trim(), aiGeneration: dto.aiGeneration,
       type: questions.some((q: any) => q.type === 'SUBJECTIVE') ? 'SUBJECTIVE' : 'MCQ',
       durationMinutes: dto.durationMinutes, passingMarks: dto.passingMarks, passingScore: totalMarks ? Math.round(dto.passingMarks / totalMarks * 100) : 0,
@@ -251,8 +253,9 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
       if (question.type === 'MCQ' && (!question.correctAnswer || !question.options.includes(question.correctAnswer))) throw new BadRequestException(`Choose a valid correct answer for question ${index + 1}.`);
       if (question.type === 'MULTI_SELECT' && ((question.correctAnswers?.length ?? 0) < 2 || new Set(question.correctAnswers).size !== question.correctAnswers.length || question.correctAnswers.some((answer: string) => !question.options.includes(answer)))) throw new BadRequestException(`Choose at least two distinct valid correct answers for question ${index + 1}.`);
       if (question.type === 'TRUE_FALSE' && !['True', 'False'].includes(question.correctAnswer)) throw new BadRequestException(`Choose True or False for question ${index + 1}.`);
-      if (question.type === 'SUBJECTIVE' && question.responseKind === 'DESCRIPTIVE' && (!question.expectedAnswer?.trim() || !question.rubric?.length)) throw new BadRequestException(`Descriptive question ${index + 1} needs an expected answer and evaluation rubric.`);
+      if (question.type === 'SUBJECTIVE' && (!question.expectedAnswer?.trim() || !question.rubric?.length)) throw new BadRequestException(`Written question ${index + 1} needs an expected answer and evaluation rubric.`);
     }
+    if (assessment.aiGeneration && assessment.aiGeneration.status !== 'REVIEWED') throw new BadRequestException('Review every AI-generated question before publishing.');
     if (!(assessment.totalMarks > 0) || assessment.passingMarks < 0 || assessment.passingMarks > assessment.totalMarks) throw new BadRequestException('Passing marks must be between zero and the total marks.');
     if (!assessment.startDate || !assessment.endDate || new Date(assessment.endDate) <= new Date(assessment.startDate)) throw new BadRequestException('Set a valid assessment start and end date.');
   }
@@ -298,7 +301,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     await this.notifications?.createForRecipients(recipients, {
       type: NotificationType.ASSESSMENT_PUBLISHED,
       title: 'New assessment added',
-      message: `${assessment.title} is available${assessment.endDate ? ` until ${new Date(assessment.endDate).toLocaleDateString()}` : ''}. ${assessment.totalMarks} marks ? ${assessment.durationMinutes} minutes.`,
+      message: `${assessment.title} · ${assessment.courseTitle ?? assessment.subject ?? assessment.category} · ${assessment.creatorName ?? 'Faculty'} · ${assessment.questions?.length ?? 0} questions · ${assessment.totalMarks} marks · ${assessment.durationMinutes} minutes${assessment.endDate ? ` · Due ${new Date(assessment.endDate).toLocaleDateString()}` : ''}.`,
       actionUrl: `/student/assessments/${assessmentId}/attempt`, entityType: 'assessment', entityId: assessmentId,
       idempotencyKeyPrefix: `assessment:${assessmentId}:published:v${assessment.publicationVersion ?? 1}`,
     });
@@ -337,12 +340,38 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     ]);
     const assigned = new Set(assessment.assignedStudentIds ?? []);
     const latest = new Map<string, any>();
-    for (const attempt of attempts) if (!latest.has(String(attempt.studentId))) latest.set(String(attempt.studentId), attempt);
+    for (const attempt of attempts) {
+      const key = String(attempt.studentId);
+      const current = latest.get(key);
+      if (!current || (current.status === AssessmentAttemptStatus.IN_PROGRESS && attempt.status !== AssessmentAttemptStatus.IN_PROGRESS)) latest.set(key, attempt);
+    }
     const items = students.filter((student: any) => assigned.has(student.id)).map((student: any) => {
       const attempt = latest.get(student.id);
       if (!attempt) return { student, attempt: null };
-      const response: any = this.toAttemptResponse({ ...attempt, assessmentId: { _id: assessment._id, title: assessment.title, type: assessment.type, difficulty: assessment.difficulty, resultsPublished: assessment.resultsPublished } });
-      response.answers = Object.entries(attempt.answers ?? {}).map(([questionId, answer]) => ({ questionId, answer, questionType: (assessment.questions as any[]).find((question: any) => String(question.id) === questionId)?.type }));
+      const response: any = this.toAttemptResponse({ ...attempt, assessmentId: { _id: assessment._id, title: assessment.title, type: assessment.type, difficulty: assessment.difficulty, resultsPublished: assessment.resultsPublished } }, true);
+      const results = new Map((attempt.questionResults ?? []).map((item: any) => [String(item.questionId), item]));
+      response.questions = (assessment.questions as any[]).map((question: any) => {
+        const answer = attempt.answers?.[String(question.id)];
+        const result: any = results.get(String(question.id));
+        return {
+          questionId: String(question.id), questionText: question.questionText, questionType: question.type,
+          responseKind: question.responseKind, options: question.options ?? [], marks: Number(question.marks ?? 1),
+          answer: answer ?? '', correctAnswer: question.correctAnswer, correctAnswers: question.correctAnswers ?? [],
+          expectedAnswer: question.expectedAnswer, rubric: question.rubric ?? [], explanation: question.explanation,
+          marksAwarded: result?.marksAwarded ?? null, feedback: result?.feedback ?? '', correct: result?.correct ?? null,
+          evaluationStatus: result?.evaluationStatus ?? (question.type === 'SUBJECTIVE' ? 'PENDING_REVIEW' : 'AUTO_EVALUATED'),
+        };
+      });
+      response.attemptHistory = attempts.filter((item: any) => String(item.studentId) === student.id).map((item: any) => {
+        const history: any = this.toAttemptResponse({ ...item, assessmentId: { _id: assessment._id, title: assessment.title, type: assessment.type, difficulty: assessment.difficulty, resultsPublished: assessment.resultsPublished } }, true);
+        const historyResults = new Map((item.questionResults ?? []).map((result: any) => [String(result.questionId), result]));
+        history.questions = (assessment.questions as any[]).map((question: any) => {
+          const questionId = String(question.id);
+          const result: any = historyResults.get(questionId);
+          return { questionId, questionText: question.questionText, questionType: question.type, answer: item.answers?.[questionId] ?? '', correctAnswer: question.correctAnswer, correctAnswers: question.correctAnswers ?? [], marks: Number(question.marks ?? 1), marksAwarded: result?.marksAwarded ?? null, feedback: result?.feedback ?? '', correct: result?.correct ?? null };
+        });
+        return history;
+      });
       return { student, attempt: response };
     });
     const submitted = items.filter((item: any) => ['SUBMITTED', 'EVALUATED'].includes(item.attempt?.status));
@@ -350,33 +379,98 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     const passed = evaluated.filter((item: any) => item.attempt?.passed);
     const scores = evaluated.map((item: any) => Number(item.attempt?.score ?? 0));
     return {
-      summary: { assigned: items.length, started: items.filter((item: any) => item.attempt).length, submitted: submitted.length, pendingReview: submitted.filter((item: any) => item.attempt?.evaluationStatus === 'PENDING_REVIEW').length, notAttempted: items.filter((item: any) => !item.attempt).length, passed: passed.length, failed: evaluated.length - passed.length, averageScore: scores.length ? Number((scores.reduce((sum, n) => sum + n, 0) / scores.length).toFixed(2)) : 0 },
+      summary: { assigned: items.length, started: items.filter((item: any) => item.attempt).length, submitted: submitted.length, pendingReview: submitted.filter((item: any) => ['PENDING_REVIEW', 'PARTIALLY_EVALUATED'].includes(item.attempt?.evaluationStatus ?? '')).length, notAttempted: items.filter((item: any) => !item.attempt).length, passed: passed.length, failed: evaluated.length - passed.length, averageScore: scores.length ? Number((scores.reduce((sum, n) => sum + n, 0) / scores.length).toFixed(2)) : 0 },
       items,
     };
   }
 
-  async evaluateFacultyAttempt(facultyId: string, attemptId: string, payload: { subjectiveMarks?: Record<string, number> | { questionId: string; marks: number }[]; feedback?: string }) {
+  async listFacultySubmissions(facultyId: string, query: { search?: string; assessmentId?: string; course?: string; department?: string; semester?: string; status?: string; sort?: string; page?: string; limit?: string }) {
+    const assessments = await this.assessmentModel.find({ createdBy: facultyId, status: { $in: ['PUBLISHED', 'ACTIVE', 'SCHEDULED', 'COMPLETED'] } }).lean().exec();
+    const selected = query.assessmentId ? assessments.filter((item: any) => String(item._id) === query.assessmentId) : assessments;
+    const assessmentById = new Map(selected.map((item: any) => [String(item._id), item]));
+    const targets = selected.flatMap((item: any) => item.assignedStudentIds ?? []);
+    const targetIds = [...new Set(targets.map(String))];
+    if (!selected.length || !targetIds.length) return { items: [], total: 0, page: 1, limit: 25, totalSubmissions: 0, pendingEvaluation: 0, evaluated: 0 };
+    const attempts = await this.attemptModel.find({ assessmentId: { $in: [...assessmentById.keys()] }, studentId: { $in: targetIds }, status: { $in: [AssessmentAttemptStatus.SUBMITTED, AssessmentAttemptStatus.EVALUATED] } }).sort({ submittedAt: query.sort === 'oldest' ? 1 : -1, createdAt: -1 }).lean().exec();
+    const studentIds = [...new Set(attempts.map((item: any) => String(item.studentId)))];
+    const [profiles, users] = await Promise.all([
+      this.profileModel.find({ userId: { $in: studentIds } }).select('userId registrationNumber department program batch graduationYear currentSemester').lean().exec(),
+      this.userModel.find({ _id: { $in: studentIds }, isActive: true }).select('fullName email').lean().exec(),
+    ]);
+    const profileByStudent = new Map(profiles.map((item: any) => [String(item.userId), item]));
+    const userByStudent = new Map(users.map((item: any) => [String(item._id), item]));
+    const needle = query.search?.trim().toLocaleLowerCase();
+    let items = attempts.flatMap((attempt: any) => {
+      const studentId = String(attempt.studentId);
+      const assessment: any = assessmentById.get(String(attempt.assessmentId));
+      const profile: any = profileByStudent.get(studentId);
+      const user: any = userByStudent.get(studentId);
+      if (!assessment || !profile || !user || !(assessment.assignedStudentIds ?? []).map(String).includes(studentId)) return [];
+      const status = attempt.evaluationStatus === 'REVIEWED' || attempt.status === AssessmentAttemptStatus.EVALUATED ? 'EVALUATED' : attempt.evaluationStatus === 'PARTIALLY_EVALUATED' ? 'PARTIALLY_EVALUATED' : 'PENDING_EVALUATION';
+      const student = { id: studentId, name: user.fullName ?? 'Student', email: user.email ?? '', registrationNumber: profile.registrationNumber ?? '', department: profile.department ?? '', program: profile.program ?? '', batch: profile.batch ?? '', semester: profile.currentSemester ?? null, graduationYear: profile.graduationYear ?? null };
+      if (needle && !`${student.name} ${student.registrationNumber} ${student.email}`.toLocaleLowerCase().includes(needle)) return [];
+      if (query.course && (assessment.courseTitle ?? assessment.subject ?? '') !== query.course) return [];
+      if (query.department && student.department !== query.department) return [];
+      if (query.semester && String(student.semester ?? '') !== query.semester) return [];
+      if (query.status && status !== query.status) return [];
+      return [{ id: String(attempt._id), student, status, submittedAt: attempt.submittedAt, assessment: { id: String(assessment._id), title: assessment.title, courseTitle: assessment.courseTitle ?? assessment.subject ?? assessment.category, totalQuestions: assessment.questions?.length ?? 0, totalMarks: assessment.totalMarks ?? 0 }, score: attempt.score ?? null, percentage: attempt.percentage ?? null, durationSeconds: attempt.durationSeconds ?? null }];
+    });
+    const totalSubmissions = items.length;
+    const pendingEvaluation = items.filter((item: any) => item.status === 'PENDING_EVALUATION' || item.status === 'PARTIALLY_EVALUATED').length;
+    const evaluated = items.filter((item: any) => item.status === 'EVALUATED').length;
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
+    return { items: items.slice((page - 1) * limit, page * limit), total: totalSubmissions, page, limit, totalSubmissions, pendingEvaluation, evaluated };
+  }
+
+  async evaluateFacultyAttempt(facultyId: string, attemptId: string, payload: { subjectiveMarks?: Record<string, number> | { questionId: string; marks: number }[]; questionFeedback?: Record<string, string>; feedback?: string }) {
     const attempt = await this.attemptModel.findById(attemptId).exec();
     if (!attempt) throw new NotFoundException('Submission not found');
     const assessment = await this.assessmentModel.findOne({ _id: attempt.assessmentId, createdBy: facultyId }).exec();
     if (!assessment) throw new NotFoundException('Submission not found');
-    if (attempt.evaluationStatus !== 'PENDING_REVIEW') throw new BadRequestException('This submission is not awaiting review.');
+    if (!['PENDING_REVIEW', 'PARTIALLY_EVALUATED'].includes(attempt.evaluationStatus ?? '')) throw new BadRequestException('This submission is not awaiting review.');
     const subjectiveMarks: Record<string, number> = Array.isArray(payload.subjectiveMarks)
       ? Object.fromEntries((payload.subjectiveMarks as any[]).map((entry) => [entry.questionId, entry.marks]))
       : payload.subjectiveMarks ?? {};
-    let score = Number(attempt.score ?? 0);
+    const priorResults = new Map((attempt.questionResults ?? []).map((item: any) => [String(item.questionId), item]));
+    let score = 0;
+    let reviewedSubjectiveCount = 0;
+    let subjectiveCount = 0;
+    const nextResults: any[] = [];
     for (const question of assessment.questions as any[]) {
-      if (question.type !== 'SUBJECTIVE') continue;
-      const marks = Number(subjectiveMarks[question.id] ?? 0);
-      if (marks < 0 || marks > Number(question.marks ?? 0)) throw new BadRequestException(`Marks for “${question.questionText}” are outside the allowed range.`);
-      score += marks;
+      const questionId = String(question.id);
+      const prior: any = priorResults.get(questionId);
+      if (question.type === 'SUBJECTIVE') {
+        subjectiveCount += 1;
+        const hasSubmittedMark = Object.prototype.hasOwnProperty.call(subjectiveMarks, questionId);
+        const marks = hasSubmittedMark ? Number(subjectiveMarks[questionId]) : prior?.marksAwarded;
+        if (marks != null && (marks < 0 || marks > Number(question.marks ?? 0))) throw new BadRequestException(`Marks for “${question.questionText}” are outside the allowed range.`);
+        if (marks != null) { score += marks; reviewedSubjectiveCount += 1; }
+        nextResults.push({ questionId, ...(marks != null ? { marksAwarded: marks } : {}), feedback: payload.questionFeedback?.[questionId]?.trim() ?? prior?.feedback ?? '', evaluationStatus: marks == null ? 'PENDING_REVIEW' : 'REVIEWED' });
+      } else {
+        let correct = Boolean(prior?.correct);
+        if (!prior) {
+          const answer = attempt.answers?.[questionId];
+          correct = question.type === 'MULTI_SELECT'
+            ? String(answer ?? '').split('|').filter(Boolean).sort().join('|') === [...(question.correctAnswers ?? [])].sort().join('|')
+            : Boolean(answer) && answer === question.correctAnswer;
+        }
+        const marks = Number(question.marks ?? 1);
+        const penalty = attempt.answers?.[questionId] && !correct && assessment.negativeMarking ? Number(question.negativeMarks ?? 0) : 0;
+        const marksAwarded = Number(prior?.marksAwarded ?? (correct ? marks : -penalty));
+        score += marksAwarded;
+        nextResults.push({ questionId, marksAwarded, correct, feedback: payload.questionFeedback?.[questionId]?.trim() ?? prior?.feedback ?? '', evaluationStatus: 'AUTO_EVALUATED' });
+      }
     }
     const totalMarks = Number(assessment.totalMarks ?? assessment.questions.length);
+    score = Math.max(0, Math.min(totalMarks, score));
     attempt.score = score;
     attempt.percentage = totalMarks ? Math.round(score / totalMarks * 100) : 0;
     attempt.passed = score >= Number(assessment.passingMarks ?? (assessment.passingScore / 100) * totalMarks);
-    attempt.status = AssessmentAttemptStatus.EVALUATED;
-    attempt.evaluationStatus = 'REVIEWED';
+    attempt.questionResults = nextResults;
+    const fullyReviewed = reviewedSubjectiveCount === subjectiveCount;
+    attempt.status = fullyReviewed ? AssessmentAttemptStatus.EVALUATED : AssessmentAttemptStatus.SUBMITTED;
+    attempt.evaluationStatus = fullyReviewed ? 'REVIEWED' : reviewedSubjectiveCount ? 'PARTIALLY_EVALUATED' : 'PENDING_REVIEW';
     attempt.facultyFeedback = payload.feedback?.trim();
     await attempt.save();
     await this.audit?.logAction({ actorId: facultyId, actorRole: UserRole.FACULTY, action: 'ASSESSMENT_SUBMISSION_EVALUATED', resourceType: 'AssessmentAttempt', resourceId: attemptId, metadata: { assessmentId: assessment.id, score } });
@@ -387,7 +481,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
   async publishFacultyResults(facultyId: string, assessmentId: string) {
     const assessment = await this.assessmentModel.findOne({ _id: assessmentId, createdBy: facultyId }).exec();
     if (!assessment) throw new NotFoundException('Assessment not found');
-    const pendingReviews = await this.attemptModel.countDocuments({ assessmentId, status: AssessmentAttemptStatus.SUBMITTED, evaluationStatus: 'PENDING_REVIEW' }).exec();
+    const pendingReviews = await this.attemptModel.countDocuments({ assessmentId, status: AssessmentAttemptStatus.SUBMITTED, evaluationStatus: { $in: ['PENDING_REVIEW', 'PARTIALLY_EVALUATED'] } }).exec();
     if (pendingReviews) throw new BadRequestException(`Review all ${pendingReviews} pending written submission(s) before publishing results.`);
     assessment.resultsPublished = true;
     await assessment.save();
@@ -519,6 +613,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     if (attempt.status !== AssessmentAttemptStatus.IN_PROGRESS) throw new BadRequestException('This attempt is already submitted.');
     const assessment = await this.assessmentModel.findById(attempt.assessmentId).exec();
     if (!assessment) throw new NotFoundException('Assessment not found');
+    if (assessment.createdBy && assessment.endDate && new Date(assessment.endDate) < new Date()) throw new BadRequestException('The deadline for this assessment has passed.');
     if (attempt.startedAt && Date.now() - new Date(attempt.startedAt).getTime() > Number(assessment.durationMinutes) * 60_000) throw new BadRequestException('The assessment timer has expired. Submit your saved answers.');
     const allowed = new Set((assessment.questions ?? []).map((question: any) => String(question.id)));
     attempt.answers = Object.fromEntries(Object.entries(answers ?? {}).filter(([key, value]) => allowed.has(key) && typeof value === 'string').map(([key, value]) => [key, value.slice(0, 10000)]));
@@ -547,15 +642,18 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
       .exec();
     if (!assessment) throw new NotFoundException('Assessment not found');
 
+    if (assessment.createdBy && assessment.endDate && new Date(assessment.endDate) < new Date()) throw new BadRequestException('The deadline for this assessment has passed.');
+
     if (assessment.createdBy && attempt.startedAt && Date.now() - new Date(attempt.startedAt).getTime() > Number(assessment.durationMinutes) * 60_000 + 30_000) throw new BadRequestException('The assessment timer has expired.');
     const safeAnswers = Object.fromEntries(Object.entries(payload.answers ?? {}).filter(([key, value]) => (assessment.questions ?? []).some((question: any) => String(question.id) === key) && typeof value === 'string').map(([key, value]) => [key, value.slice(0, 10000)]));
     let score = 0;
     let hasSubjective = false;
+    const questionResults: any[] = [];
     const totalMarks = Number(assessment.totalMarks ?? assessment.questions.length);
     for (const question of assessment.questions as any[]) {
       const answer = safeAnswers[question.id];
       const marks = Number(question.marks ?? 1);
-      if (question.type === 'SUBJECTIVE') { hasSubjective = true; continue; }
+      if (question.type === 'SUBJECTIVE') { hasSubjective = true; questionResults.push({ questionId: String(question.id), evaluationStatus: 'PENDING_REVIEW' }); continue; }
       let correct = false;
       if (question.type === 'MULTI_SELECT') {
         const chosen = String(answer ?? '').split('|').filter(Boolean).sort();
@@ -564,6 +662,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
       } else correct = Boolean(answer) && answer === question.correctAnswer;
       if (correct) score += marks;
       else if (answer && assessment.negativeMarking) score -= Number(question.negativeMarks ?? 0);
+      questionResults.push({ questionId: String(question.id), marksAwarded: correct ? marks : answer && assessment.negativeMarking ? -Number(question.negativeMarks ?? 0) : 0, correct, evaluationStatus: 'AUTO_EVALUATED' });
     }
     score = Math.max(0, Math.min(totalMarks, score));
     const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
@@ -575,6 +674,7 @@ export class AssessmentsService implements OnModuleInit, OnModuleDestroy {
     const durationSeconds = Math.floor((Date.now() - started.getTime()) / 1000);
 
     attempt.answers = safeAnswers;
+    attempt.questionResults = questionResults;
     attempt.score = score;
     attempt.percentage = percentage;
     attempt.passed = passed;

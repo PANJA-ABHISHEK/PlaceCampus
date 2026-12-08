@@ -1,12 +1,13 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import { SkillRoleMapping as ISkillRoleMapping } from '@placecampus/shared-types';
+import { TAXONOMY_ROLES } from '../skill-normalization.js';
 
 export type SkillRoleMappingDocument = SkillRoleMapping & Document;
 
 @Schema({ timestamps: true })
 export class SkillRoleMapping implements Omit<ISkillRoleMapping, 'id'> {
-  @Prop({ required: true })
+  @Prop({ required: true, enum: TAXONOMY_ROLES })
   roleName: string;
 
   @Prop({ type: Types.ObjectId, required: true, ref: 'Skill' })

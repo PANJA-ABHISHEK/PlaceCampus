@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
   CalendarDays,
   CircleCheck,
   Code2,
-  Copy,
   FileText,
   GraduationCap,
   Hash,
@@ -23,7 +22,6 @@ import {
   Layers,
   Link2,
   Loader2,
-  Lock,
   MapPin,
   MoreVertical,
   Pencil,
@@ -37,14 +35,15 @@ import {
 } from "lucide-react";
 import {
   DriveStatus,
-  type CreatePlacementDriveDto,
   type PlacementDrive,
 } from "@placecampus/shared-types";
 import {
   useCloseDrive,
-  useCreateDrive,
+  useDrivePublicationChecklist,
   usePlacementDrive,
+  usePlacementEligibilityPreview,
   usePublishDrive,
+  useScheduleDrive,
 } from "@/features/drives/hooks/use-drives";
 import { RecruiterAccessManager } from "@/features/recruiter-access/components/recruiter-access-manager";
 import { RecruiterAccessLogCard, SkillSupplyCard } from "@/features/drives/components/drive-insights";
@@ -64,6 +63,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { usePlacementOfficerDriveCorrection } from "@/features/drive-requests/hooks/use-drive-requests";
 import { PlacementPageHeader, PlacementStatusBadge } from '@/features/placement-operations/components/placement-ui';
 
 const TABS = [
@@ -82,39 +84,20 @@ const formatDate = (value?: string) =>
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError && error.message ? error.message : fallback;
 
-/** A copy of the drive's content as a new draft; dates are left for the officer to set. */
-function duplicatePayload(drive: PlacementDrive): CreatePlacementDriveDto {
-  const r = drive.requirements ?? {};
-  return {
-    companyName: drive.companyName,
-    roleTitle: drive.roleTitle,
-    description: drive.description,
-    location: drive.location || undefined,
-    workMode: drive.workMode || undefined,
-    package: drive.package || undefined,
-    requirements: {
-      minimumCGPA: r.minimumCGPA ?? undefined,
-      maximumBacklogs: r.maximumBacklogs ?? undefined,
-      graduationYear: r.graduationYear ?? undefined,
-      allowedDepartments: r.allowedDepartments?.length ? r.allowedDepartments : undefined,
-      skills: (r.skills ?? []).map((s) => ({
-        skillId: s.skillId,
-        skillName: s.skillName,
-        minimumLevel: s.minimumLevel,
-        isOptional: s.isOptional,
-      })),
-    },
-  };
-}
-
 export default function PlacementDriveDetailPage() {
   const { id } = useParams() as { id: string };
-  const router = useRouter();
   const { data: drive, isLoading, isError, refetch } = usePlacementDrive(id);
   const publishMutation = usePublishDrive();
+  const scheduleMutation = useScheduleDrive();
+  const correctionMutation = usePlacementOfficerDriveCorrection();
+  const checklistQuery = useDrivePublicationChecklist(id);
+  const eligibilityPreview = usePlacementEligibilityPreview(id);
   const closeMutation = useCloseDrive();
-  const duplicateMutation = useCreateDrive();
   const [activeTab, setActiveTab] = React.useState<TabId>("overview");
+  const [scheduleOpen, setScheduleOpen] = React.useState(false);
+  const [scheduledAt, setScheduledAt] = React.useState("");
+  const [correctionOpen, setCorrectionOpen] = React.useState(false);
+  const [correctionMessage, setCorrectionMessage] = React.useState("");
 
   // Ignore scroll tracking while a tab click is smooth-scrolling.
   const lockUntil = React.useRef(0);
@@ -185,12 +168,38 @@ export default function PlacementDriveDetailPage() {
   const requiredCount = skills.filter((s) => !s.isOptional).length;
 
   const handlePublish = async () => {
-    if (!confirm("Are you sure you want to publish this drive? It will become visible to all students.")) return;
+    if (!checklistQuery.data?.every((item) => item.complete)) return;
+    if (!confirm(`Publish this approved drive to ${eligibilityPreview.data?.eligible ?? 0} eligible students?`)) return;
     try {
       await publishMutation.mutateAsync(id);
       toast.success("Drive published successfully");
     } catch (e) {
       toast.error(errorMessage(e, "Failed to publish drive. Ensure required fields are complete."));
+    }
+  };
+
+  const handleSchedule = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!scheduledAt) return;
+    try {
+      await scheduleMutation.mutateAsync({ id, scheduledPublishAt: new Date(scheduledAt).toISOString() });
+      setScheduleOpen(false);
+      toast.success("Drive publication scheduled");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not schedule publication. Check the drive requirements."));
+    }
+  };
+
+  const handleCorrection = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!drive.driveRequestId || !correctionMessage.trim()) return;
+    try {
+      await correctionMutation.mutateAsync({ id: String(drive.driveRequestId), message: correctionMessage.trim() });
+      setCorrectionOpen(false);
+      setCorrectionMessage("");
+      toast.success("Correction request sent to the recruiter. Head approval is required again after resubmission.");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not request a correction."));
     }
   };
 
@@ -201,16 +210,6 @@ export default function PlacementDriveDetailPage() {
       toast.success("Drive closed");
     } catch (e) {
       toast.error(errorMessage(e, "Failed to close drive."));
-    }
-  };
-
-  const handleDuplicate = async () => {
-    try {
-      const copy = await duplicateMutation.mutateAsync(duplicatePayload(drive));
-      toast.success("Drive duplicated as a new draft. Set the dates before publishing.");
-      router.push(`/placement/drives/${copy.id}/edit`);
-    } catch (e) {
-      toast.error(errorMessage(e, "Failed to duplicate drive."));
     }
   };
 
@@ -238,27 +237,17 @@ export default function PlacementDriveDetailPage() {
         title={drive.companyName}
         description={[drive.roleTitle, drive.employmentType, drive.location, drive.workMode, `PC-${drive.id.slice(-8).toUpperCase()}`].filter(Boolean).join(" · ") || "Placement drive details"}
         action={<div className="flex flex-wrap items-center gap-2">
-          <PlacementStatusBadge status={drive.status} />
-            {isDraft ? (
+          {isDraft ? <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100">Placement Head approved</span> : <PlacementStatusBadge status={drive.status} />}
+            {isDraft && (
               <Link href={`/placement/drives/${id}/edit`} className={secondaryButton}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />Edit Drive
+                <Pencil className="h-4 w-4" aria-hidden="true" />Manage Schedule
               </Link>
-            ) : (
-              <span title="Only draft drives can be edited" className="inline-flex">
-                <Link href={`/placement/drives/${id}/edit`} className={secondaryButton} aria-label="View drive details in the editor (read-only)">
-                  <Lock className="h-4 w-4" aria-hidden="true" />Edit Drive
-                </Link>
-              </span>
             )}
-            <button type="button" onClick={() => void handleDuplicate()} disabled={duplicateMutation.isPending} className={secondaryButton}>
-              {duplicateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-              Duplicate
-            </button>
             {isDraft && (
               <button
                 type="button"
                 onClick={() => void handlePublish()}
-                disabled={publishMutation.isPending}
+                disabled={publishMutation.isPending || checklistQuery.isLoading || !checklistQuery.data?.every((item) => item.complete)}
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FF6500] px-4 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(255,101,0,0.9)] transition-colors hover:bg-[#E85C00] disabled:opacity-60"
               >
                 {publishMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Rocket className="h-4 w-4" aria-hidden="true" />}
@@ -277,9 +266,8 @@ export default function PlacementDriveDetailPage() {
                     <Send className="mr-2 h-4 w-4" />Publish drive
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuItem onSelect={() => void handleDuplicate()}>
-                  <Copy className="mr-2 h-4 w-4" />Duplicate drive
-                </DropdownMenuItem>
+                {isDraft && <DropdownMenuItem onSelect={() => setScheduleOpen(true)}><CalendarClock className="mr-2 h-4 w-4" />Schedule publication</DropdownMenuItem>}
+                {drive.driveRequestId && drive.status !== DriveStatus.CLOSED && <DropdownMenuItem onSelect={() => setCorrectionOpen(true)} className="text-rose-700"><Pencil className="mr-2 h-4 w-4" />Request correction</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => void copyLink()}>
                   <Link2 className="mr-2 h-4 w-4" />Copy link
                 </DropdownMenuItem>
@@ -298,6 +286,32 @@ export default function PlacementDriveDetailPage() {
             </DropdownMenu>
           </div>}
       />
+
+      {isDraft && <section aria-labelledby="publication-checklist-title" className={cn(driveCardClassName, "p-5 sm:p-6")}>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="publication-checklist-title" className="font-bold text-[#10264A]">Pre-publication checks</h2><p className="mt-1 text-sm text-slate-600">Every check must pass before eligible students can see this approved drive.</p></div><button type="button" onClick={() => void checklistQuery.refetch()} className="text-sm font-semibold text-[#E85C18]">Refresh checks</button></div>
+        {checklistQuery.isError ? <p role="alert" className="mt-4 text-sm text-rose-700">Could not load the publication checklist.</p> : <ul className="mt-4 grid gap-2 sm:grid-cols-2">{(checklistQuery.data ?? []).map((item) => <li key={item.key} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${item.complete ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}><span aria-hidden="true">{item.complete ? "✓" : "•"}</span>{item.label}</li>)}</ul>}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"><p className="font-semibold text-[#10264A]">Eligible student preview</p>{eligibilityPreview.isLoading ? <p className="mt-1 text-slate-500">Calculating eligibility…</p> : eligibilityPreview.isError ? <p role="alert" className="mt-1 text-rose-700">Eligibility preview could not be loaded. Retry before publishing.</p> : <><p className="mt-1 text-slate-600">{eligibilityPreview.data?.eligible ?? 0} eligible of {eligibilityPreview.data?.total ?? 0} student records</p><details className="mt-2"><summary className="cursor-pointer font-medium text-[#E85C18]">Review ineligible reasons</summary><ul className="mt-2 max-h-48 space-y-1 overflow-auto">{(eligibilityPreview.data?.students ?? []).filter((student) => !student.eligibility.eligible).slice(0, 50).map((student) => <li key={student.id} className="text-xs text-slate-600">{student.name}{student.registrationNumber ? ` (${student.registrationNumber})` : ""}: {student.eligibility.checks.filter((check) => check.reason).map((check) => check.reason).join("; ") || "Does not meet the configured criteria."}</li>)}</ul></details></>}</div>
+      </section>}
+
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader><DialogTitle>Schedule drive publication</DialogTitle><DialogDescription>The approved drive will become visible to eligible students at this time.</DialogDescription></DialogHeader>
+          <form onSubmit={(event) => void handleSchedule(event)} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium text-[#334155]">Publication date and time<Input type="datetime-local" required value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></label>
+            <DialogFooter><button type="submit" disabled={scheduleMutation.isPending || !scheduledAt || !checklistQuery.data?.every((item) => item.complete)} className="h-10 rounded-xl bg-[#FF6500] px-4 text-sm font-semibold text-white disabled:opacity-50">{scheduleMutation.isPending ? "Scheduling…" : "Schedule publication"}</button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+        <DialogContent className="rounded-2xl sm:max-w-lg">
+          <DialogHeader><DialogTitle>Request recruiter correction</DialogTitle><DialogDescription>The drive will be removed from student dashboards until the recruiter resubmits and the Placement Head approves it again.</DialogDescription></DialogHeader>
+          <form onSubmit={(event) => void handleCorrection(event)} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium text-[#334155]">What needs to be corrected?<textarea required minLength={3} maxLength={2000} rows={4} value={correctionMessage} onChange={(event) => setCorrectionMessage(event.target.value)} className="rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-orange-400" /></label>
+            <DialogFooter><button type="submit" disabled={correctionMutation.isPending || correctionMessage.trim().length < 3} className="h-10 rounded-xl bg-[#FF6500] px-4 text-sm font-semibold text-white disabled:opacity-50">{correctionMutation.isPending ? "Sending…" : "Send correction request"}</button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {isPublished && <PublishedDriveDetails drive={drive} audience="placement" showHero={false} />}
 
@@ -495,7 +509,7 @@ function DriveStatusCard({
   let message: string;
   switch (drive.status) {
     case DriveStatus.DRAFT:
-      message = "Not visible to students yet. Publish the drive when its details are complete.";
+      message = "Approved by the Placement Head. Publish when the operational schedule is ready; students cannot see it before publication.";
       break;
     case DriveStatus.CLOSED:
       message = "Applications are no longer being accepted for this drive.";
@@ -520,7 +534,7 @@ function DriveStatusCard({
       <div className={cn("mt-4 flex flex-col items-center gap-2 rounded-2xl px-4 py-5 text-center ring-1", meta.panel)}>
         <span className="inline-flex items-center gap-2 text-lg font-extrabold uppercase tracking-wide">
           <meta.icon className="h-5 w-5" aria-hidden="true" />
-          {meta.label}
+          {drive.status === DriveStatus.DRAFT ? "Approved · Ready to publish" : meta.label}
         </span>
         <p className="text-sm leading-5 opacity-90">{message}</p>
       </div>

@@ -243,7 +243,12 @@ export class NotificationsListener {
       if (requirements.graduationYear != null && profile.graduationYear !== requirements.graduationYear) return false;
       if (requirements.allowedDepartments?.length && (!profile.department || !requirements.allowedDepartments.includes(profile.department))) return false;
       if (requirements.allowedPrograms?.length && (!profile.program || !requirements.allowedPrograms.includes(profile.program))) return false;
-      if (requirements.minimumPercentage != null && (!profile.academicPercentageVerifiedAt || profile.academicPercentage == null || profile.academicPercentage < requirements.minimumPercentage)) return false;
+      if (requirements.allowedPrograms?.length && (!profile.program || !requirements.allowedPrograms.includes(profile.program))) return false;
+      const academicRecords = profile.academicRecords;
+      const officialRecords = academicRecords?.source === 'UNIVERSITY_CSV' || academicRecords?.source === 'ERP';
+      if (requirements.minimumPercentage != null && (!officialRecords || academicRecords.aggregatePercentage == null || academicRecords.aggregatePercentage < requirements.minimumPercentage)) return false;
+      if (requirements.minimumTenthPercentage != null && (!officialRecords || academicRecords.tenthPercentage == null || academicRecords.tenthPercentage < requirements.minimumTenthPercentage)) return false;
+      if (requirements.minimumTwelfthPercentage != null && (!officialRecords || academicRecords.twelfthPercentage == null || academicRecords.twelfthPercentage < requirements.minimumTwelfthPercentage)) return false;
       const skillProfile: any = skillsByStudent.get(String(profile.userId)) ?? skillsByStudent.get(String(profile._id));
       for (const required of requirements.skills ?? []) {
         if (required.isOptional) continue;

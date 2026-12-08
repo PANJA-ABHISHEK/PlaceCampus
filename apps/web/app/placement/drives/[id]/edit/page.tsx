@@ -1,56 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, FilePenLine, SearchX } from "lucide-react";
-import { DriveForm } from "@/features/drives/components/drive-form";
-import { driveCardClassName } from "@/features/drives/components/drive-admin-ui";
-import { usePlacementDrive } from "@/features/drives/hooks/use-drives";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { ArrowLeft, CalendarClock, Save, SearchX } from "lucide-react";
+import { toast } from "sonner";
+import { DriveStatus } from "@placecampus/shared-types";
+import { usePlacementDrive, useUpdateDrive } from "@/features/drives/hooks/use-drives";
 import { PlacementPageHeader, PlacementStatusBadge } from "@/features/placement-operations/components/placement-ui";
 
-export default function EditDrivePage() {
+const dateValue = (value?: string) => value ? new Date(value).toISOString().slice(0, 10) : "";
+const inputClass = "mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#142E52] outline-none focus:border-[#F15A24] focus:ring-2 focus:ring-[#F15A24]/15";
+
+export default function ManageDriveSchedulePage() {
   const { id } = useParams() as { id: string };
-  const { data: drive, isLoading, isError, refetch } = usePlacementDrive(id);
+  const router = useRouter();
+  const { data: drive, isLoading, isError } = usePlacementDrive(id);
+  const update = useUpdateDrive();
+  type OperationalFields = {
+    applicationStart: string; applicationDeadline: string; driveDate: string;
+    prePlacementTalkDate: string; resultDate: string; interviewMode: string;
+    publicationInstructions: string;
+  };
+  const [values, setValues] = useState<OperationalFields | null>(null);
 
-  return (
-    <div className="space-y-5 pb-8">
-      <Link
-        href={`/placement/drives/${id}`}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#10264A]/70 transition-colors hover:text-[#FF6500]"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />Back to Drive Details
-      </Link>
+  if (isLoading) return <div className="h-72 animate-pulse rounded-2xl bg-white" aria-label="Loading drive schedule" />;
+  if (isError || !drive) return <section className="rounded-2xl border bg-white p-10 text-center"><SearchX className="mx-auto h-8 w-8 text-slate-400" /><h1 className="mt-3 font-semibold text-[#142E52]">Drive could not be loaded</h1><Link className="mt-4 inline-block text-sm text-orange-600" href="/placement/drives">Back to drives</Link></section>;
+  if (drive.status !== DriveStatus.DRAFT) return <section className="rounded-2xl border bg-white p-10 text-center"><h1 className="font-semibold text-[#142E52]">This drive is no longer awaiting publication</h1><p className="mt-2 text-sm text-slate-500">Recruiter-submitted details are locked after publication.</p><Link className="mt-4 inline-block text-sm text-orange-600" href={`/placement/drives/${id}`}>Back to drive</Link></section>;
 
-      <PlacementPageHeader section="Recruitment" context="Recruitment Management" title="Edit Placement Drive" description={drive ? `Update the recruitment details, eligibility criteria and required skills for ${drive.companyName} · ${drive.roleTitle}.` : "Update the recruitment details, eligibility criteria and required skills."} icon={FilePenLine} action={drive ? <PlacementStatusBadge status={drive.status} /> : undefined} />
+  const fields: OperationalFields = values ?? {
+    applicationStart: dateValue(drive.applicationStart),
+    applicationDeadline: dateValue(drive.applicationDeadline),
+    driveDate: dateValue(drive.driveDate),
+    prePlacementTalkDate: dateValue(drive.prePlacementTalkDate),
+    resultDate: dateValue(drive.resultDate),
+    interviewMode: drive.interviewMode ?? "",
+    publicationInstructions: drive.publicationInstructions ?? "",
+  };
+  const change = (key: string, value: string) => setValues((current) => ({ ...fields, ...current, [key]: value }));
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      await update.mutateAsync({ id, data: fields });
+      toast.success("Operational schedule saved");
+      router.push(`/placement/drives/${id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the schedule");
+    }
+  };
 
-      {isLoading ? (
-        <div className="space-y-5" aria-label="Loading drive">
-          <div className="h-[68px] animate-pulse rounded-[20px] bg-white" />
-          <div className="h-[520px] animate-pulse rounded-[20px] bg-white" />
-        </div>
-      ) : !drive ? (
-        <div className={`${driveCardClassName} flex flex-col items-center gap-3 px-6 py-14 text-center`}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF1E8] text-[#FF6500]">
-            <SearchX className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h2 className="text-lg font-bold text-[#10264A]">{isError ? "Drive could not be loaded" : "Drive not found"}</h2>
-          <p className="max-w-md text-sm text-slate-500">
-            {isError ? "Check your connection and try again." : "This drive may have been removed, or the link is incorrect."}
-          </p>
-          <div className="flex gap-2 pt-1">
-            {isError && (
-              <button type="button" onClick={() => void refetch()} className="h-10 rounded-xl bg-[#FF6500] px-4 text-sm font-semibold text-white hover:bg-[#E85C00]">
-                Try again
-              </button>
-            )}
-            <Link href="/placement/drives" className="inline-flex h-10 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-[#10264A] hover:bg-slate-50">
-              Back to Drives
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <DriveForm key={drive.id} initialData={drive} />
-      )}
-    </div>
-  );
+  return <div className="space-y-5 pb-8">
+    <Link href={`/placement/drives/${id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-orange-600"><ArrowLeft className="h-4 w-4" />Back to drive</Link>
+    <PlacementPageHeader section="Recruitment" context="Recruitment Management" title="Manage recruitment schedule" description={`${drive.companyName} · ${drive.roleTitle}. Recruiter-submitted company and eligibility details stay locked.`} icon={CalendarClock} action={<PlacementStatusBadge status={drive.status} />} />
+    <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      <h2 className="text-lg font-semibold text-[#142E52]">Operational details</h2>
+      <p className="mt-1 text-sm text-slate-500">Set application and recruitment dates before publishing the approved drive.</p>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
+        {[["applicationStart", "Application opens"], ["applicationDeadline", "Application deadline"], ["driveDate", "Recruitment date"], ["prePlacementTalkDate", "Pre placement talk"], ["resultDate", "Expected result date"]].map(([key, label]) => <label key={key} className="text-sm font-medium text-[#193354]">{label}<input type="date" className={inputClass} value={fields[key as keyof OperationalFields]} onChange={(event) => change(key, event.target.value)} /></label>)}
+        <label className="text-sm font-medium text-[#193354]">Interview mode<input className={inputClass} maxLength={80} value={fields.interviewMode} onChange={(event) => change("interviewMode", event.target.value)} placeholder="Online / On campus" /></label>
+        <label className="text-sm font-medium text-[#193354] sm:col-span-2">Instructions for students<textarea className={`${inputClass} h-28 py-3`} maxLength={2000} value={fields.publicationInstructions} onChange={(event) => change("publicationInstructions", event.target.value)} placeholder="Share operational information for applicants" /></label>
+      </div>
+      <div className="mt-7 flex justify-end gap-3 border-t border-slate-100 pt-5"><Link href={`/placement/drives/${id}`} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-[#193354]">Cancel</Link><button disabled={update.isPending} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#F15A24] px-4 text-sm font-semibold text-white disabled:opacity-60"><Save className="h-4 w-4" />{update.isPending ? "Saving..." : "Save schedule"}</button></div>
+    </form>
+  </div>;
 }

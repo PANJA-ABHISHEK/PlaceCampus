@@ -8,6 +8,7 @@ describe('RecruiterManagementService', () => {
   let profiles: any;
   let users: any;
   let sessions: any;
+  let companies: any;
   let notifications: any;
   let audit: any;
 
@@ -20,7 +21,8 @@ describe('RecruiterManagementService', () => {
     sessions = { updateMany: vi.fn(() => ({ exec: vi.fn().mockResolvedValue({ modifiedCount: 1 }) })) };
     notifications = { createFromEvent: vi.fn().mockResolvedValue({}), disconnectUser: vi.fn() };
     audit = { logAction: vi.fn().mockResolvedValue(undefined) };
-    service = new RecruiterManagementService(profiles as any, users as any, { updateOne: vi.fn(() => ({ exec: vi.fn() })) } as any, sessions as any, notifications, audit);
+    companies = { updateOne: vi.fn(() => ({ exec: vi.fn() })) };
+    service = new RecruiterManagementService(profiles as any, users as any, companies as any, sessions as any, notifications, audit);
     vi.spyOn(service, 'get').mockResolvedValue({ id: 'recruiter-1' } as any);
   });
 
@@ -30,6 +32,7 @@ describe('RecruiterManagementService', () => {
     expect(user.isActive).toBe(true);
     expect(user.accountStatus).toBe('APPROVED');
     expect(user.passwordHash).toBe('existing-hash');
+    expect(companies.updateOne).not.toHaveBeenCalled();
     expect(profile.approvalHistory[0].actorId).toBe('head-1');
     expect(notifications.createFromEvent).toHaveBeenCalledOnce();
     expect(audit.logAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'RECRUITER_APPROVED' }));

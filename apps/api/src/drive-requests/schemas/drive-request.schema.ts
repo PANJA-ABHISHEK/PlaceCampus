@@ -20,7 +20,7 @@ const DriveRequestFileSchema = SchemaFactory.createForClass(DriveRequestFile);
 export class DriveRequestMessage {
   @Prop({ required: true }) messageId: string;
   @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: 'User' }) authorId: string;
-  @Prop({ required: true, enum: ['RECRUITER', 'PLACEMENT_HEAD', 'ADMIN'] }) authorRole: string;
+  @Prop({ required: true, enum: ['RECRUITER', 'PLACEMENT_HEAD', 'PLACEMENT_OFFICER', 'ADMIN'] }) authorRole: string;
   @Prop({ required: true, maxlength: 2000 }) message: string;
   @Prop({ required: true, default: Date.now }) createdAt: Date;
 }
@@ -86,6 +86,8 @@ export class DriveRequest {
   @Prop({ trim: true, maxlength: 3000 }) requiredQualifications?: string;
   @Prop({ min: 0, max: 10 }) minimumCGPA?: number;
   @Prop({ min: 0, max: 100 }) minimumPercentage?: number;
+  @Prop({ min: 0, max: 100 }) minimumTenthPercentage?: number;
+  @Prop({ min: 0, max: 100 }) minimumTwelfthPercentage?: number;
   @Prop({ type: [String], default: [] }) eligibleDepartments: string[];
   @Prop({ type: [String], default: [] }) eligiblePrograms: string[];
   @Prop({ min: 2000, max: 2100 }) graduationYear?: number;
@@ -109,6 +111,8 @@ export class DriveRequest {
   @Prop({ type: Date }) reviewedAt?: Date;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' }) approvedBy?: string;
   @Prop({ type: Date }) approvedAt?: Date;
+  @Prop({ type: String, select: false }) approvalClaimId?: string;
+  @Prop({ type: Date, select: false, index: true }) approvalClaimExpiresAt?: Date;
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'PlacementDrive' }) placementDriveId?: string;
   @Prop({ type: [MongooseSchema.Types.ObjectId], ref: 'PlacementDrive', default: [] }) placementDriveIds: string[];
 }

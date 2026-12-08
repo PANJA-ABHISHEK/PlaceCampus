@@ -100,3 +100,20 @@ export class PlacementHeadDriveRequestsController {
   @Post(':id/reject')
   reject(@Param('id') id: string, @Body() dto: DriveRequestReviewDto, @CurrentUser() user: any) { return this.requests.reject(id, user.userId, dto.reason); }
 }
+
+@ApiTags('Placement Officer Drive Corrections')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('placement/officer/drive-requests')
+@Roles(UserRole.PLACEMENT_OFFICER)
+export class PlacementOfficerDriveRequestsController {
+  constructor(private readonly requests: DriveRequestsService) {}
+
+  @Get()
+  list() { return this.requests.listForPlacementOfficer(); }
+
+  @Post(':id/request-correction')
+  requestCorrection(@Param('id') id: string, @Body() dto: DriveRequestMessageDto, @CurrentUser() user: any) {
+    return this.requests.requestCorrectionFromOfficer(id, user.userId, dto.message);
+  }
+}

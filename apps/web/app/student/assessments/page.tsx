@@ -170,6 +170,7 @@ function AssessmentsView() {
   const startMutation = useStartAssessment();
 
   const [search, setSearch] = React.useState("");
+  const [course, setCourse] = React.useState("ALL");
   const [category, setCategory] = React.useState<SkillCategory | "ALL">("ALL");
   const [difficulty, setDifficulty] = React.useState<DifficultyLabel | "ALL">("ALL");
   const [status, setStatus] = React.useState<StudentAssessmentStatus | "ALL">("ALL");
@@ -180,6 +181,7 @@ function AssessmentsView() {
 
   const assessments = React.useMemo(() => assessmentsQuery.data ?? [], [assessmentsQuery.data]);
   const attempts = React.useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
+  const courses = React.useMemo(() => [...new Set(assessments.map((item) => item.courseTitle || item.subject).filter((value): value is string => Boolean(value)))].sort(), [assessments]);
 
   const skillNameById = React.useMemo(
     () => new Map((taxonomy ?? []).map((skill) => [skill.id, skill.name])),
@@ -205,11 +207,12 @@ function AssessmentsView() {
     return views.filter(
       (view) =>
         (!query || view.assessment.title.toLowerCase().includes(query)) &&
+        (course === "ALL" || (view.assessment.courseTitle || view.assessment.subject) === course) &&
         (category === "ALL" || view.category === category) &&
         (difficulty === "ALL" || getDifficulty(view.assessment.difficulty) === difficulty) &&
         (status === "ALL" || view.summary.status === status),
     );
-  }, [views, search, category, difficulty, status]);
+  }, [views, search, course, category, difficulty, status]);
 
   const results = React.useMemo(
     () =>
@@ -244,9 +247,10 @@ function AssessmentsView() {
   };
 
   const hasFilters =
-    !!search.trim() || category !== "ALL" || difficulty !== "ALL" || status !== "ALL";
+    !!search.trim() || course !== "ALL" || category !== "ALL" || difficulty !== "ALL" || status !== "ALL";
   const clearFilters = () => {
     setSearch("");
+    setCourse("ALL");
     setCategory("ALL");
     setDifficulty("ALL");
     setStatus("ALL");
@@ -420,6 +424,10 @@ function AssessmentsView() {
                         <option key={key} value={key}>{CATEGORY_META[key].label}</option>
                       ))}
                       <option value="OTHER">Other</option>
+                    </FilterSelect>
+                    <FilterSelect label="Filter by course" value={course} onChange={setCourse}>
+                      <option value="ALL">All Courses</option>
+                      {courses.map((value) => <option key={value} value={value}>{value}</option>)}
                     </FilterSelect>
                     <FilterSelect label="Filter by difficulty" value={difficulty} onChange={(v) => setDifficulty(v as DifficultyLabel | "ALL")}>
                       <option value="ALL">All Difficulties</option>

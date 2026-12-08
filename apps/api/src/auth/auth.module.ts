@@ -48,6 +48,6 @@ import { PlacementCompany, PlacementCompanySchema } from '../placement-operation
   ],
   controllers: [AuthController, RecruiterAuthController],
   providers: [AuthService, JwtStrategy, AuthEmailService],
-  exports: [AuthService],
+  exports: [AuthService, AuthEmailService],
 })
 export class AuthModule {}

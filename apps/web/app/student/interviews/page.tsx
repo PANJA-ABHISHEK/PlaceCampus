@@ -49,6 +49,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/features/interviews/hooks/use-now";
+import { useStudentPlacementInterviews } from "@/features/placement-operations/hooks";
+
+type StudentPlacementSchedule = {
+  id: string;
+  startsAt: string;
+  durationMinutes?: number;
+  round: string;
+  mode: "ONLINE" | "OFFLINE";
+  status: string;
+  meetingUrl?: string;
+  venue?: string;
+  building?: string;
+  roomNumber?: string;
+  interviewerName?: string;
+  interviewerEmail?: string;
+  instructions?: string;
+  cancellationReason?: string;
+  drive?: { companyName?: string; roleTitle?: string } | null;
+};
 
 function VideoCallIllustration() {
   return (
@@ -295,6 +314,7 @@ function HistoryRow({ interview, now }: { interview: MockInterview; now: number 
 
 export default function StudentInterviewsPage() {
   const { data, isLoading, isError, refetch } = useStudentInterviews();
+  const placementSchedules = useStudentPlacementInterviews();
   // Pick up "your interviewer has started" without a reload.
   React.useEffect(() => {
     const t = setInterval(() => void refetch(), 30_000);
@@ -382,6 +402,14 @@ export default function StudentInterviewsPage() {
         </div>
       ) : (
         <>
+          <section aria-labelledby="placement-interviews-heading" className="space-y-3">
+            <div>
+              <h2 id="placement-interviews-heading" className="text-xl font-bold text-[hsl(var(--foreground))]">Company interview schedule</h2>
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">Schedules shared by your Placement Officer for recruitment drives.</p>
+            </div>
+            {placementSchedules.isLoading ? <Skeleton className="h-28 rounded-2xl" /> : placementSchedules.isError ? <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Company interview schedules could not be loaded. Your mock interviews are still available below.</div> : placementSchedules.data?.length ? <div className="grid gap-3">{placementSchedules.data.map((schedule: StudentPlacementSchedule) => <article key={schedule.id} className="rounded-2xl border border-[hsl(var(--border)/0.8)] bg-white p-5 shadow-[var(--shadow-card)]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-lg font-bold text-[hsl(var(--foreground))]">{schedule.drive?.companyName || "Company"} · {schedule.drive?.roleTitle || "Placement interview"}</p><p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{schedule.round} · {new Date(schedule.startsAt).toLocaleString()} · {schedule.durationMinutes || 60} minutes</p></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{schedule.status}</span></div><div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600"><span>{schedule.mode === "ONLINE" ? "Online" : "On campus"}</span>{schedule.mode === "ONLINE" && schedule.meetingUrl && <a href={schedule.meetingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-700 underline">Open meeting link <ExternalLink className="h-3.5 w-3.5"/></a>}{schedule.mode === "OFFLINE" && <span>{[schedule.venue, schedule.building, schedule.roomNumber].filter(Boolean).join(", ")}</span>}{schedule.interviewerName && <span>Company contact: {schedule.interviewerName}{schedule.interviewerEmail ? ` · ${schedule.interviewerEmail}` : ""}</span>}</div>{schedule.instructions && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{schedule.instructions}</p>}{schedule.cancellationReason && <p className="mt-3 text-sm text-rose-700">Cancellation reason: {schedule.cancellationReason}</p>}</article>)}</div> : <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-sm text-slate-500">No company interview has been scheduled for you yet.</div>}
+          </section>
+
           <div className="grid gap-4 md:grid-cols-3">
             <StatCard label="Upcoming" value={String(upcoming.length)} icon={CalendarCheck} tile="bg-blue-50 text-blue-600" delay={40} />
             <StatCard label="Completed" value={String(completed.length)} icon={Video} tile="bg-emerald-50 text-emerald-600" delay={80} />

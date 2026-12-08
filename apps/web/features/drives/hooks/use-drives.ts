@@ -114,8 +114,15 @@ export function usePlacementEligibilitySummary(driveIds: string[]) {
         .map((student) => String(student.id)),
     ),
   );
+  const byDrive = Object.fromEntries(driveIds.map((driveId, index) => [
+    driveId,
+    new Set((queries[index]?.data?.students ?? [])
+      .filter((student) => student.eligibility?.eligible)
+      .map((student) => String(student.id))).size,
+  ]));
   return {
     count: eligibleIds.size,
+    byDrive,
     isLoading: queries.some((query) => query.isLoading),
     isError: queries.some((query) => query.isError),
   };
@@ -131,6 +138,14 @@ export function usePlacementDrive(id: string) {
       return res;
     },
     enabled: !!id,
+  });
+}
+
+export function usePlacementEligibilityPreview(id: string) {
+  return useQuery({
+    queryKey: ["placement", "eligible-students", id],
+    queryFn: () => apiClient.get<{ total: number; eligible: number; students: Array<{ id: string; name: string; registrationNumber?: string | null; eligibility: { eligible: boolean; checks: Array<{ result: string; reason?: string }> } }> }>(`/placement/drives/${id}/eligible-students`),
+    enabled: Boolean(id),
   });
 }
 
@@ -190,6 +205,26 @@ export function usePublishDrive() {
       queryClient.invalidateQueries({ queryKey: ["student", "drives"] });
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
+export function useDrivePublicationChecklist(id: string) {
+  return useQuery({
+    queryKey: ["placement", "drives", id, "publication-checklist"],
+    queryFn: () => apiClient.get<Array<{ key: string; label: string; complete: boolean }>>(`/placement/drives/${id}/publication-checklist`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useScheduleDrive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, scheduledPublishAt }: { id: string; scheduledPublishAt: string }) => apiClient.patch(`/placement/drives/${id}/schedule`, { scheduledPublishAt }),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ["placement", "drives"] });
+      queryClient.invalidateQueries({ queryKey: ["placement", "drives", id] });
+      queryClient.invalidateQueries({ queryKey: ["placement", "drives", id, "publication-checklist"] });
     },
   });
 }

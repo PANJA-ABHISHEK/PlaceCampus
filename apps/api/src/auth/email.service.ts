@@ -47,6 +47,21 @@ export class AuthEmailService {
       transporter.close();
     }
   }
+
+  async sendInterviewUpdate(to: string, name: string, subject: string, message: string) {
+    if (!this.isConfigured()) return;
+    const host = this.config.get<string>('EMAIL_HOST')!;
+    const port = Number(this.config.get<string>('EMAIL_PORT', '587'));
+    const user = this.config.get<string>('EMAIL_USER')!;
+    const transporter = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass: this.config.get<string>('EMAIL_PASSWORD')! } });
+    try {
+      await transporter.sendMail({ from: this.config.get<string>('EMAIL_FROM', user), to, subject, text: `Hello ${name},\n\n${message}\n\nView your interview schedule in PlaceCampus: /student/interviews`, html: `<p>Hello ${escapeHtml(name)},</p><p>${escapeHtml(message)}</p><p>View your interview schedule in PlaceCampus.</p>` });
+    } catch {
+      this.logger.error('Interview schedule email delivery failed.');
+    } finally {
+      transporter.close();
+    }
+  }
 }
 
 function escapeHtml(value: string) {

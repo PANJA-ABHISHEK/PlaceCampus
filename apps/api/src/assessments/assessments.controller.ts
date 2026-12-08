@@ -72,6 +72,12 @@ export class AssessmentsController {
     return this.assessmentsService.getFacultyAssessmentAnalytics(user.userId);
   }
 
+  @Get('faculty/assessment-submissions')
+  @Roles(UserRole.FACULTY)
+  getAllFacultySubmissions(@CurrentUser() user: any, @Query() query: { search?: string; assessmentId?: string; course?: string; department?: string; semester?: string; status?: string; sort?: string; page?: string; limit?: string }) {
+    return this.assessmentsService.listFacultySubmissions(user.userId, query);
+  }
+
   @Get('faculty/assessments')
   @Roles(UserRole.FACULTY)
   listFacultyAssessments(@CurrentUser() user: any) {

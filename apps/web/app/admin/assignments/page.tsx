@@ -3,7 +3,7 @@
 import * as React from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, GraduationCap, History, Loader2, Play, Search, SlidersHorizontal, UserCheck, UserRoundX, Users, Wand2, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Filter, GraduationCap, History, Loader2, Play, Search, SlidersHorizontal, UserCheck, UserRoundX, Users, Wand2, X } from "lucide-react";
 import {
   type AllocationResult,
   REASON_LABEL,
@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
-const field = "h-10 rounded-xl border border-[#DCE3EC] bg-white px-3 text-sm text-[#142B4D] outline-none transition focus:border-[#FF6B1A]/50 focus:ring-2 focus:ring-[#FF6B1A]/15";
+const field = "h-10 rounded-xl border border-[#DCE3EC] bg-white px-3 text-sm text-[#142F50] outline-none transition placeholder:text-slate-400 focus:border-[#F36B21] focus:ring-4 focus:ring-[#F36B21]/10";
 const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-50";
 const FACULTY_PAGE_SIZE = 10;
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong.");
@@ -41,10 +41,10 @@ export default function FacultyAssignmentsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6 pb-8">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FF6B1A]">Admin / Faculty Assignments</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#142B4D] sm:text-3xl">Faculty Assignments</h1>
-        <p className="mt-1 max-w-[52rem] text-sm leading-6 text-slate-600">Manage faculty mentors, monitor student assignments, and identify students who need a mentor.</p>
+      <header className="space-y-1">
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F36B21]">Admin <span className="px-1 text-slate-300">/</span> Faculty Assignments</p>
+        <h1 className="text-2xl font-bold tracking-tight text-[#142F50] sm:text-3xl">Faculty Assignments</h1>
+        <p className="max-w-[52rem] text-sm leading-6 text-slate-600">Manage faculty mentors, monitor student assignments, and identify students who need a mentor.</p>
       </header>
 
       <section aria-labelledby="assignment-overview-title">
@@ -61,12 +61,14 @@ export default function FacultyAssignmentsPage() {
               <MetricCard label="Students With Mentor" value={s.assignedStudents} detail="Students with an active mentor" icon={UserCheck} tone="green" />
               <MetricCard label="Students Without Mentor" value={s.unassignedStudents} detail="Students needing an assignment" icon={UserRoundX} tone={s.unassignedStudents ? "orange" : "green"} />
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-[#E5EAF0] bg-white/80 px-4 py-3 text-sm">
-              <span className="font-semibold text-[#142B4D]">Operational summary</span>
-              <SummaryMetric label="Pending reviews" value={s.pendingReviews} />
-              <SummaryMetric label="Overdue reviews" value={s.overdueReviews} alert={s.overdueReviews > 0} />
-              <SummaryMetric label="Coordinator queue" value={s.coordinatorQueue} />
-              <SummaryMetric label="Upcoming interviews" value={s.upcomingInterviews} />
+            <div className="mt-4 rounded-2xl border border-[#E5EAF0] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:px-5">
+              <div className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Operational summary</div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 sm:gap-5">
+                <SummaryMetric label="Pending reviews" value={s.pendingReviews} />
+                <SummaryMetric label="Overdue reviews" value={s.overdueReviews} alert={s.overdueReviews > 0} />
+                <SummaryMetric label="Coordinator queue" value={s.coordinatorQueue} />
+                <SummaryMetric label="Upcoming interviews" value={s.upcomingInterviews} />
+              </div>
             </div>
           </>
         )}
@@ -74,14 +76,14 @@ export default function FacultyAssignmentsPage() {
 
       <AllocationPanel departments={overview.data?.departments ?? []} target={overview.data?.target ?? 40} />
 
-      <section className={cn(adminCard, "overflow-hidden")}>
-        <div className="border-b border-[#E8EDF3] px-5 pt-5 sm:px-6">
-          <h2 className="text-lg font-bold text-[#142B4D]">Faculty Management</h2>
+      <section className={cn(adminCard, "overflow-hidden border-[#E2E8F0] shadow-[0_4px_18px_-16px_rgba(20,47,80,0.25)]")}>
+        <div className="border-b border-[#E8EDF3] px-5 py-5 sm:px-6">
+          <h2 className="text-lg font-bold text-[#142F50]">Faculty Management</h2>
           <p className="mt-0.5 text-sm text-slate-500">Review faculty workloads or resolve students without a mentor.</p>
         </div>
-        <div role="tablist" aria-label="Faculty management views" className="flex gap-2 border-b border-[#E8EDF3] px-4 pt-4 sm:px-6">
+        <div role="tablist" aria-label="Faculty management views" className="flex gap-2 border-b border-[#E8EDF3] px-4 pt-3 sm:px-6">
           {([["workload", "Faculty workload"], ["exceptions", "Exception queue"]] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition", tab === k ? "border-[#FF6B1A] text-[#C54C0B]" : "border-transparent text-slate-500 hover:text-[#142B4D]")}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors duration-150", tab === k ? "border-[#F36B21] text-[#B94B12]" : "border-transparent text-slate-500 hover:text-[#142F50]")}>
               {label}{k === "exceptions" && s && <span className={cn("rounded-full px-2 py-0.5 text-xs", s.unassignedStudents > 0 ? "bg-orange-50 text-[#C54C0B]" : "bg-slate-100 text-slate-500")}>{s.unassignedStudents}</span>}
             </button>
           ))}
@@ -102,19 +104,19 @@ export default function FacultyAssignmentsPage() {
 function MetricCard({ label, value, detail, icon: Icon, tone = "orange" }: { label: string; value: number; detail: string; icon: React.ElementType; tone?: "orange" | "green" }) {
   const green = tone === "green";
   return (
-    <div className={cn(adminCard, "flex min-h-[116px] items-center gap-4 p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md")}>
-      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", green ? "bg-emerald-50 text-emerald-700" : "bg-orange-50 text-[#FF6B1A]")}><Icon className="h-5 w-5" aria-hidden="true" /></span>
+    <div className={cn(adminCard, "group flex min-h-[132px] items-start justify-between gap-4 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md")}>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-600">{label}</p>
-        <p className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-[#142B4D]">{value.toLocaleString()}</p>
-        <p className="mt-1.5 text-xs text-slate-500">{detail}</p>
+        <p className="mt-3 text-3xl font-bold leading-none tabular-nums text-[#142F50]">{value.toLocaleString()}</p>
+        <p className="mt-2 text-xs text-slate-500">{detail}</p>
       </div>
+      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105", green ? "bg-emerald-50 text-emerald-700" : "bg-orange-50 text-[#F36B21]")}><Icon className="h-5 w-5" aria-hidden="true" /></span>
     </div>
   );
 }
 
 function SummaryMetric({ label, value, alert = false }: { label: string; value: number; alert?: boolean }) {
-  return <span className="inline-flex items-center gap-2 text-slate-600"><span>{label}</span><strong className={cn("tabular-nums text-[#142B4D]", alert && "text-red-700")}>{value.toLocaleString()}</strong></span>;
+  return <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-start sm:gap-3 sm:border-l-2 sm:border-slate-100 sm:pl-3 sm:first:border-0 sm:first:pl-0"><span className="text-xs font-medium text-slate-500 sm:text-sm">{label}</span><strong className={cn("text-lg tabular-nums text-[#142F50]", alert && "text-red-700")}>{value.toLocaleString()}</strong></div>;
 }
 
 function ErrorPanel({ title, onRetry }: { title: string; onRetry: () => void }) {
@@ -124,9 +126,14 @@ function ErrorPanel({ title, onRetry }: { title: string; onRetry: () => void }) 
 function AllocationPanel({ departments, target: defaultTarget }: { departments: string[]; target: number }) {
   const allocation = useAllocation();
   const [target, setTarget] = React.useState(defaultTarget);
+  const targetEdited = React.useRef(false);
   const [scope, setScope] = React.useState<string[]>([]);
   const [preview, setPreview] = React.useState<AllocationResult | null>(null);
   const [confirming, setConfirming] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!targetEdited.current) setTarget(defaultTarget);
+  }, [defaultTarget]);
 
   const run = (commit: boolean) =>
     allocation.mutate(
@@ -142,16 +149,16 @@ function AllocationPanel({ departments, target: defaultTarget }: { departments: 
     );
 
   return (
-    <section className={cn(adminCard, "p-5 sm:p-6")}>
+    <section className={cn(adminCard, "border-[#E2E8F0] p-5 shadow-[0_4px_18px_-16px_rgba(20,47,80,0.25)] sm:p-6")}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-[#142B4D]"><Wand2 className="h-5 w-5 text-[#FF6B1A]" aria-hidden="true" /> Automatic Mentor Allocation</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-[#142F50]"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50"><Wand2 className="h-[18px] w-[18px] text-[#F36B21]" aria-hidden="true" /></span> Automatic Mentor Allocation</h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Automatically assign eligible students to faculty members based on department and current student workload.</p>
           <p className="mt-2 text-xs text-slate-500">Faculty with fewer assigned students are prioritized. Existing and manual assignments are preserved.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <label className="text-xs font-semibold text-slate-600">Target per faculty<input type="number" min={1} max={500} value={target} onChange={(e) => setTarget(Number(e.target.value) || 40)} className={cn(field, "mt-1 block w-full sm:w-28")} /></label>
-          <button type="button" onClick={() => run(false)} disabled={allocation.isPending} className={cn(btn, "h-10 justify-center border border-[#FF6B1A] bg-white px-4 text-[#C54C0B] hover:bg-orange-50")}>
+          <label className="text-xs font-semibold text-slate-600">Target per faculty<input type="number" min={1} max={500} value={target} onChange={(e) => { targetEdited.current = true; setTarget(Number(e.target.value) || 40); }} className={cn(field, "mt-1 block w-full sm:w-28")} /></label>
+          <button type="button" onClick={() => run(false)} disabled={allocation.isPending} className={cn(btn, "h-10 justify-center bg-[#F36B21] px-4 text-white shadow-sm transition hover:bg-[#DF5D19] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F36B21]/20")}>
             {allocation.isPending && !confirming ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />} Preview allocation
           </button>
         </div>
@@ -168,7 +175,7 @@ function AllocationPanel({ departments, target: defaultTarget }: { departments: 
       )}
 
       {preview && (
-        <div className="space-y-4 rounded-xl border border-[#E5E7EB] bg-slate-50/50 p-4">
+        <div className="mt-5 space-y-4 rounded-xl border border-[#E5E7EB] bg-slate-50/50 p-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             <Stat label="Students in scope" value={preview.totals.students} />
             <Stat label="Eligible" value={preview.totals.eligible} />
@@ -241,27 +248,27 @@ function Workload({ filters, setFilters, departments, target, onHistory, hasFilt
 
   return (
     <div>
-      <div className="flex flex-col gap-2 border-b border-[#E8EDF3] p-4 sm:flex-row sm:flex-wrap sm:items-center">
-        <label className="relative min-w-0 flex-1 sm:max-w-[340px]"><span className="sr-only">Search faculty</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" value={filters.search} onChange={(e) => updateFilters({ ...filters, search: e.target.value })} placeholder="Search name, ID or designation" className={cn(field, "w-full pl-9")} /></label>
-        <label className="relative"><span className="sr-only">Filter by department</span><select value={filters.department} onChange={(e) => updateFilters({ ...filters, department: e.target.value })} className={cn(field, "w-full appearance-none pr-9 sm:w-48")} aria-label="Department"><option value="">All departments</option>{departments.map((d) => <option key={d}>{d}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
-        <label className="relative"><span className="sr-only">Sort faculty</span><select value={filters.sort} onChange={(e) => updateFilters({ ...filters, sort: e.target.value })} className={cn(field, "w-full appearance-none pr-9 sm:w-52")} aria-label="Sort"><option value="mentees">Most mentees</option><option value="menteesAsc">Fewest mentees</option><option value="reviews">Most pending reviews</option><option value="name">Name</option></select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
-        {hasFilters && <button type="button" onClick={() => updateFilters({ search: "", department: "", sort: "mentees" })} className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl px-2 text-sm font-semibold text-[#C54C0B] hover:bg-orange-50 sm:self-auto"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Clear filters</button>}
+      <div className="flex flex-col gap-2.5 border-b border-[#E8EDF3] bg-[#FBFCFD] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
+        <label className="relative min-w-0 flex-1 sm:max-w-[360px]"><span className="sr-only">Search faculty</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA6B5]" aria-hidden="true" /><input type="search" value={filters.search} onChange={(e) => updateFilters({ ...filters, search: e.target.value })} placeholder="Search name, ID or designation" className={cn(field, "w-full pl-9")} /></label>
+        <label className="relative"><span className="sr-only">Filter by department</span><Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA6B5]" aria-hidden="true" /><select value={filters.department} onChange={(e) => updateFilters({ ...filters, department: e.target.value })} className={cn(field, "w-full appearance-none pl-9 pr-9 sm:w-52")} aria-label="Department"><option value="">All departments</option>{departments.map((d) => <option key={d}>{d}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
+        <label className="relative"><span className="sr-only">Sort faculty</span><SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA6B5]" aria-hidden="true" /><select value={filters.sort} onChange={(e) => updateFilters({ ...filters, sort: e.target.value })} className={cn(field, "w-full appearance-none pl-9 pr-9 sm:w-52")} aria-label="Sort"><option value="mentees">Most mentees</option><option value="menteesAsc">Fewest mentees</option><option value="reviews">Most pending reviews</option><option value="name">Name</option></select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
+        {hasFilters && <button type="button" onClick={() => updateFilters({ search: "", department: "", sort: "mentees" })} className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl px-2.5 text-sm font-semibold text-[#B94B12] transition hover:bg-orange-50 sm:self-auto"><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Clear filters</button>}
       </div>
       {overview.isError && !overview.data && <ErrorPanel title="Couldn’t load faculty workload" onRetry={() => overview.refetch()} />}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[920px] text-left text-sm">
-          <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Faculty</th><th className="px-4 py-3">Department</th><th className="px-4 py-3 text-center">Mentees</th><th className="px-4 py-3 text-center">Pending reviews</th><th className="px-4 py-3 text-center">Overdue</th><th className="px-4 py-3 text-center">Interviews</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
+          <thead className="bg-[#F5F7FA] text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500"><tr><th className="px-5 py-3.5">Faculty</th><th className="px-4 py-3.5">Department</th><th className="px-4 py-3.5 text-center">Mentees</th><th className="px-4 py-3.5 text-center">Pending reviews</th><th className="px-4 py-3.5 text-center">Overdue</th><th className="px-4 py-3.5 text-center">Interviews</th><th className="px-5 py-3.5 text-right">Action</th></tr></thead>
           <tbody className="divide-y divide-[#E8EDF3]">
             {visibleRows.map((f) => (
               <React.Fragment key={f.facultyUserId}>
-                <tr className="transition hover:bg-slate-50/70">
-                  <td className="px-5 py-3"><p className="font-semibold text-[#142B4D]">{f.fullName}</p><p className="mt-0.5 text-xs text-slate-500">{[f.employeeId, f.designation].filter(Boolean).join(" · ") || "Faculty member"}{!f.available && <span className="ml-1.5 font-semibold text-red-700">· Unavailable</span>}{f.isDemoData && <span className="ml-2 align-middle"><DemoBadge /></span>}</p></td>
-                  <td className="px-4 py-3 text-[#142B4D]">{f.department ?? <span className="text-amber-700">Unmapped</span>}</td>
-                  <td className={cn("px-4 py-3 text-center font-bold tabular-nums", f.mentees > target ? "text-amber-700" : "text-[#142B4D]")}>{f.mentees}</td>
-                  <td className="px-4 py-3 text-center tabular-nums text-slate-700">{f.pendingReviews}</td>
-                  <td className={cn("px-4 py-3 text-center tabular-nums", f.overdueReviews && "font-bold text-red-700")}>{f.overdueReviews}</td>
-                  <td className="px-4 py-3 text-center tabular-nums text-slate-700">{f.upcomingInterviews}</td>
-                  <td className="px-5 py-3 text-right">{f.mentees > 0 && <button type="button" onClick={() => setOpen(open === f.facultyUserId ? null : f.facultyUserId)} aria-expanded={open === f.facultyUserId} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DCE3EC] px-2.5 text-xs font-semibold text-[#142B4D] transition hover:border-orange-200 hover:bg-orange-50/50"><Users className="h-3.5 w-3.5 text-[#FF6B1A]" aria-hidden="true" />View Students <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === f.facultyUserId && "rotate-180")} aria-hidden="true" /></button>}</td>
+                <tr className="transition-colors duration-150 hover:bg-[#FFF9F5]">
+                  <td className="px-5 py-4"><p className="font-bold text-[#142F50]">{f.fullName}</p><p className="mt-1 text-xs text-slate-500">{[f.employeeId, f.designation].filter(Boolean).join(" · ") || "Faculty member"}{!f.available && <span className="ml-1.5 font-semibold text-red-700">· Unavailable</span>}{f.isDemoData && <span className="ml-2 align-middle"><DemoBadge /></span>}</p></td>
+                  <td className="px-4 py-4 text-[#142F50]">{f.department ?? <span className="text-amber-700">Unmapped</span>}</td>
+                  <td className={cn("px-4 py-4 text-center text-base font-bold tabular-nums", f.mentees > target ? "text-amber-700" : "text-[#142F50]")}>{f.mentees}</td>
+                  <td className="px-4 py-4 text-center tabular-nums text-slate-700">{f.pendingReviews}</td>
+                  <td className={cn("px-4 py-4 text-center tabular-nums", f.overdueReviews > 0 ? "font-bold text-red-700" : "text-slate-700")}>{f.overdueReviews}</td>
+                  <td className="px-4 py-4 text-center tabular-nums text-slate-700">{f.upcomingInterviews}</td>
+                  <td className="px-5 py-4 text-right">{f.mentees > 0 && <button type="button" onClick={() => setOpen(open === f.facultyUserId ? null : f.facultyUserId)} aria-expanded={open === f.facultyUserId} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#142F50] transition hover:border-[#F5C7AE] hover:bg-[#FFF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/25"><Users className="h-3.5 w-3.5 text-[#F36B21]" aria-hidden="true" />View Students <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === f.facultyUserId && "rotate-180")} aria-hidden="true" /></button>}</td>
                 </tr>
                 {open === f.facultyUserId && <tr><td colSpan={7} className="bg-slate-50/60 px-5 py-4"><MenteeList facultyUserId={f.facultyUserId} onHistory={onHistory} /></td></tr>}
               </React.Fragment>
@@ -300,33 +307,33 @@ function Exceptions({ onAssign, onHistory }: { onAssign: (s: StudentRef) => void
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.limit)) : 1;
   return (
     <div>
-      <div className="flex flex-col gap-2 border-b border-[#E8EDF3] p-4 sm:flex-row sm:flex-wrap sm:items-center">
-        <label className="relative min-w-0 flex-1 sm:max-w-[340px]"><span className="sr-only">Search students</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input type="search" value={q.search} onChange={(e) => setQ({ ...q, search: e.target.value, page: 1 })} placeholder="Search name or student ID" className={cn(field, "w-full pl-9")} /></label>
-        <label className="relative"><span className="sr-only">Filter by exception reason</span><select value={q.reason} onChange={(e) => setQ({ ...q, reason: e.target.value, page: 1 })} className={cn(field, "w-full appearance-none pr-9 sm:w-60")} aria-label="Reason"><option value="">All reasons</option>{Object.entries(REASON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
+      <div className="flex flex-col gap-2.5 border-b border-[#E8EDF3] bg-[#FBFCFD] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
+        <label className="relative min-w-0 flex-1 sm:max-w-[360px]"><span className="sr-only">Search students</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA6B5]" aria-hidden="true" /><input type="search" value={q.search} onChange={(e) => setQ({ ...q, search: e.target.value, page: 1 })} placeholder="Search name or student ID" className={cn(field, "w-full pl-9")} /></label>
+        <label className="relative"><span className="sr-only">Filter by exception reason</span><Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA6B5]" aria-hidden="true" /><select value={q.reason} onChange={(e) => setQ({ ...q, reason: e.target.value, page: 1 })} className={cn(field, "w-full appearance-none pl-9 pr-9 sm:w-60")} aria-label="Reason"><option value="">All reasons</option>{Object.entries(REASON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" /></label>
         {list.data && <span className="text-sm text-slate-500">{list.data.total} student{list.data.total === 1 ? "" : "s"} in queue</span>}
       </div>
       {list.isError ? <ErrorPanel title="Couldn’t load the exception queue" onRetry={() => list.refetch()} /> : !list.data ? (
         <div className="space-y-2 p-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
       ) : !list.data.items.length ? (
-        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center"><CheckCircle2 className="h-8 w-8 text-emerald-600" aria-hidden="true" /><p className="font-semibold text-[#142B4D]">No students need attention</p><p className="text-sm text-slate-500">Every student matching these filters has a mentor or is awaiting an eligible assignment.</p></div>
+        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50"><CheckCircle2 className="h-6 w-6 text-emerald-600" aria-hidden="true" /></span><p className="font-semibold text-[#142F50]">No students need attention</p><p className="max-w-md text-sm text-slate-500">Every student matching these filters has a mentor or is awaiting an eligible assignment.</p></div>
       ) : (
         <>
           <ul className="divide-y divide-[#E8EDF3]">
             {list.data.items.map((u) => (
-              <li key={u.studentId} className="flex flex-col gap-3 px-5 py-4 text-sm transition hover:bg-slate-50/60 sm:flex-row sm:items-center">
-                <div className="min-w-0 flex-1"><p className="font-semibold text-[#142B4D]">{u.fullName} <span className="ml-1 font-normal text-slate-500">{u.registrationNumber}</span></p><p className="mt-0.5 text-xs text-slate-500">{u.school ?? "No school"}{u.department ? ` · ${u.department}` : ""}</p></div>
+              <li key={u.studentId} className="flex flex-col gap-3 px-5 py-4 text-sm transition-colors duration-150 hover:bg-[#FFF9F5] sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1"><p className="font-semibold text-[#142F50]">{u.fullName} <span className="ml-1 font-normal text-slate-500">{u.registrationNumber}</span></p><p className="mt-0.5 text-xs text-slate-500">{u.school ?? "No school"}{u.department ? ` · ${u.department}` : ""}</p></div>
                 <div className="flex flex-wrap items-center gap-2 sm:w-[360px]">
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">Unassigned</span>
                   <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">{REASON_LABEL[u.reason] ?? u.reason}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 sm:justify-end">
-                  <button type="button" onClick={() => onHistory(u)} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#142B4D]"><History className="h-3.5 w-3.5" aria-hidden="true" />History</button>
-                  <button type="button" disabled={u.reason === "DEPARTMENT_UNMAPPED"} title={u.reason === "DEPARTMENT_UNMAPPED" ? "Approve the department mapping first" : undefined} onClick={() => onAssign(u)} className={cn(btn, "h-9 border border-[#FF6B1A] text-[#C54C0B] hover:bg-[#FF6B1A] hover:text-white")}>Assign faculty</button>
+                  <button type="button" onClick={() => onHistory(u)} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-600 transition hover:bg-white hover:text-[#142F50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/25"><History className="h-3.5 w-3.5" aria-hidden="true" />History</button>
+                  <button type="button" disabled={u.reason === "DEPARTMENT_UNMAPPED"} title={u.reason === "DEPARTMENT_UNMAPPED" ? "Approve the department mapping first" : undefined} onClick={() => onAssign(u)} className={cn(btn, "h-9 border border-[#F36B21] text-[#B94B12] transition hover:bg-[#F36B21] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F36B21]/25")}>Assign faculty</button>
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between border-t border-[#E8EDF3] px-5 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8EDF3] px-5 py-3 text-sm">
             <span className="text-slate-500">Page {q.page} of {pages}</span>
             <div className="flex gap-2">
               <button type="button" disabled={q.page <= 1} onClick={() => setQ({ ...q, page: q.page - 1 })} className={cn(btn, "border border-[#DCE3EC] text-[#142B4D]")}>Previous</button>
