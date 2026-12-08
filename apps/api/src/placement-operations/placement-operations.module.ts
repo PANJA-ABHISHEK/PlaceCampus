@@ -17,22 +17,33 @@ import { PlacementOffersService } from './offers.service.js';
 import { EligibilityModule } from '../eligibility/eligibility.module.js';
 import { PlacementOverviewController } from './overview.controller.js';
 import { PlacementOverviewService } from './overview.service.js';
+import { DrivesModule } from '../drives/drives.module.js';
+import { StudentProfile, StudentProfileSchema } from '../students/schemas/student-profile.schema.js';
+import { StudentPlacementInterviewsController } from './interviews.controller.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { RecruiterProfile, RecruiterProfileSchema } from '../recruiter/schemas/recruiter-profile.schema.js';
+import { AuditLog, AuditLogSchema } from '../audit/schemas/audit-log.schema.js';
 
 @Module({
   imports: [
     AuditModule,
+    AuthModule,
     NotificationsModule,
     EligibilityModule,
+    DrivesModule,
     MongooseModule.forFeature([
       { name: PlacementCompany.name, schema: PlacementCompanySchema },
       { name: PlacementDrive.name, schema: PlacementDriveSchema },
       { name: User.name, schema: UserSchema },
+      { name: StudentProfile.name, schema: StudentProfileSchema },
       { name: PlacementApplication.name, schema: ApplicationSchema },
       { name: PlacementInterview.name, schema: PlacementInterviewSchema },
       { name: PlacementOffer.name, schema: PlacementOfferSchema },
+      { name: RecruiterProfile.name, schema: RecruiterProfileSchema },
+      { name: AuditLog.name, schema: AuditLogSchema },
     ]),
   ],
-  controllers: [PlacementCompaniesController, PlacementInterviewsController, PlacementOffersController, StudentOffersController, PlacementOverviewController],
+  controllers: [PlacementCompaniesController, PlacementInterviewsController, StudentPlacementInterviewsController, PlacementOffersController, StudentOffersController, PlacementOverviewController],
   providers: [PlacementCompaniesService, PlacementInterviewsService, PlacementOffersService, PlacementOverviewService],
   exports: [MongooseModule],
 })

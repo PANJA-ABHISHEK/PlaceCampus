@@ -41,6 +41,8 @@ export class CreateDriveRequestDto {
   @IsOptional() @IsString() @MaxLength(3000) requiredQualifications?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(10) minimumCGPA?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) minimumPercentage?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) minimumTenthPercentage?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) minimumTwelfthPercentage?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligibleDepartments?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) eligiblePrograms?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) graduationYear?: number;

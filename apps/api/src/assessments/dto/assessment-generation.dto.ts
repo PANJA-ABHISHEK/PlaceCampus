@@ -1,22 +1,25 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
+export const MAX_ASSESSMENT_GENERATION_QUESTIONS = Math.max(1, Math.min(1000, Number(process.env.ASSESSMENT_GENERATION_MAX_QUESTIONS) || 200));
+
 export const GenerationQuestionTypes = ['MCQ', 'MULTI_SELECT', 'TRUE_FALSE', 'SHORT_ANSWER', 'DESCRIPTIVE'] as const;
 export type GenerationQuestionType = (typeof GenerationQuestionTypes)[number];
 
 export class AssessmentGenerationCountsDto {
-  @Type(() => Number) @IsInt() @Min(0) @Max(40) easy: number;
-  @Type(() => Number) @IsInt() @Min(0) @Max(40) medium: number;
-  @Type(() => Number) @IsInt() @Min(0) @Max(40) hard: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_ASSESSMENT_GENERATION_QUESTIONS) easy: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_ASSESSMENT_GENERATION_QUESTIONS) medium: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_ASSESSMENT_GENERATION_QUESTIONS) hard: number;
 }
 
 export class AssessmentGenerationTypeCountDto {
   @IsEnum(GenerationQuestionTypes) type: GenerationQuestionType;
-  @Type(() => Number) @IsInt() @Min(0) @Max(40) count: number;
+  @Type(() => Number) @IsInt() @Min(0) @Max(MAX_ASSESSMENT_GENERATION_QUESTIONS) count: number;
 }
 
 export class AssessmentGenerationDto {
   @IsString() @MinLength(2) @MaxLength(160) title: string;
+  @IsOptional() @IsString() @MaxLength(160) courseTitle?: string;
   @IsString() @MinLength(2) @MaxLength(120) subject: string;
   @IsString() @MinLength(2) @MaxLength(160) topic: string;
   @IsOptional() @IsString() @MaxLength(3000) description?: string;
@@ -25,7 +28,7 @@ export class AssessmentGenerationDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2200) targetYear?: number;
   @IsOptional() @IsString() @MaxLength(80) semester?: string;
   @IsOptional() @IsString() @MaxLength(120) studentGroup?: string;
-  @Type(() => Number) @IsInt() @Min(1) @Max(40) questionCount: number;
+  @Type(() => Number) @IsInt() @Min(1) @Max(MAX_ASSESSMENT_GENERATION_QUESTIONS) questionCount: number;
   @Type(() => Number) @IsInt() @Min(1) @Max(100) marksPerQuestion: number;
   @Type(() => Number) @IsInt() @Min(1) @Max(600) durationMinutes: number;
   @IsOptional() @IsBoolean() negativeMarking?: boolean;

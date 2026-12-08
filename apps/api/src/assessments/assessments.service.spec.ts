@@ -219,4 +219,35 @@ describe('AssessmentsService faculty assessment attempt scoring', () => {
     expect(result.answers).toEqual({ multi: 'B|A', written: 'Written response' });
     expect(eventEmitter.emit).not.toHaveBeenCalled();
   });
+
+  it('stores partial per-question written evaluation and marks the submission partially evaluated', async () => {
+    const assessment: any = {
+      _id: 'assessment-1', createdBy: 'faculty-1', totalMarks: 6, passingMarks: 3, questions: [
+        { id: 'objective', type: 'MCQ', questionText: 'Pick one', options: ['A', 'B'], correctAnswer: 'A', marks: 2 },
+        { id: 'written-1', type: 'SUBJECTIVE', questionText: 'Explain one', marks: 2 },
+        { id: 'written-2', type: 'SUBJECTIVE', questionText: 'Explain two', marks: 2 },
+      ],
+    };
+    const attempt: any = {
+      _id: 'attempt-1', assessmentId: 'assessment-1', studentId: 'student-1', status: AssessmentAttemptStatus.SUBMITTED,
+      evaluationStatus: 'PENDING_REVIEW', score: 2, answers: { objective: 'A', 'written-1': 'One', 'written-2': 'Two' },
+      questionResults: [
+        { questionId: 'objective', correct: true, marksAwarded: 2, evaluationStatus: 'AUTO_EVALUATED' },
+        { questionId: 'written-1', evaluationStatus: 'PENDING_REVIEW' },
+        { questionId: 'written-2', evaluationStatus: 'PENDING_REVIEW' },
+      ],
+      save: vi.fn(async function (this: any) { return this; }),
+      toObject() { return { ...this }; },
+    };
+    const attemptModel: any = { findById: () => ({ exec: async () => attempt }) };
+    const assessmentModel: any = { findOne: () => ({ exec: async () => assessment }) };
+    const service = new AssessmentsService(assessmentModel, attemptModel, {} as any, {} as any);
+
+    await service.evaluateFacultyAttempt('faculty-1', 'attempt-1', { subjectiveMarks: [{ questionId: 'written-1', marks: 1.5 }], questionFeedback: { 'written-1': 'Good start' } });
+
+    expect(attempt.evaluationStatus).toBe('PARTIALLY_EVALUATED');
+    expect(attempt.status).toBe(AssessmentAttemptStatus.SUBMITTED);
+    expect(attempt.score).toBe(3.5);
+    expect(attempt.questionResults.find((result: any) => result.questionId === 'written-1')).toMatchObject({ marksAwarded: 1.5, feedback: 'Good start', evaluationStatus: 'REVIEWED' });
+  });
 });

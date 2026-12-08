@@ -58,6 +58,32 @@ export class StudentProfile implements Omit<
   @Prop({ type: Number, min: 0 })
   backlogs?: number;
 
+  /** Latest academic snapshot supplied by an institutional source or official import. */
+  @Prop(raw({
+    tenthPercentage: Number,
+    twelfthPercentage: Number,
+    aggregatePercentage: Number,
+    semesterResults: [{ semester: Number, sgpa: Number, cgpa: Number, activeBacklogs: Number, historicalBacklogs: Number }],
+    historicalBacklogs: Number,
+    source: { type: String, enum: ['UNIVERSITY_CSV', 'ERP'] },
+    sourceLabel: String,
+    lastSyncedAt: Date,
+    status: { type: String, enum: ['SYNCED', 'IMPORTED', 'NEEDS_ATTENTION'] },
+    mismatchWarnings: [String],
+  }))
+  academicRecords?: {
+    tenthPercentage?: number;
+    twelfthPercentage?: number;
+    aggregatePercentage?: number;
+    semesterResults?: { semester: number; sgpa?: number; cgpa?: number; activeBacklogs?: number; historicalBacklogs?: number }[];
+    historicalBacklogs?: number;
+    source?: 'UNIVERSITY_CSV' | 'ERP';
+    sourceLabel?: string;
+    lastSyncedAt?: Date;
+    status?: 'SYNCED' | 'IMPORTED' | 'NEEDS_ATTENTION';
+    mismatchWarnings?: string[];
+  };
+
   @Prop({ type: String })
   linkedinUrl?: string;
 

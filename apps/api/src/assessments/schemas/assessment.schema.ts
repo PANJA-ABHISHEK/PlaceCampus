@@ -87,6 +87,9 @@ export class Assessment implements Omit<IAssessment, 'id'> {
   subject?: string;
 
   @Prop({ type: String, trim: true, maxlength: 160 })
+  courseTitle?: string;
+
+  @Prop({ type: String, trim: true, maxlength: 160 })
   topic?: string;
 
   @Prop({ type: String, trim: true, maxlength: 120 })
@@ -187,6 +190,8 @@ export class Assessment implements Omit<IAssessment, 'id'> {
 }
 
 export const AssessmentSchema = SchemaFactory.createForClass(Assessment);
+
+AssessmentSchema.index({ assignedStudentIds: 1, active: 1, status: 1, publicationDate: 1 });
 
 AssessmentSchema.set('toJSON', {
   virtuals: true,

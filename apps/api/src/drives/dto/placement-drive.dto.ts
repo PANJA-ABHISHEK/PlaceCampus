@@ -12,9 +12,12 @@ import {
   ArrayMaxSize,
   IsInt,
   MaxLength,
+  IsIn,
+  IsDateString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DriveStatus } from '@placecampus/shared-types';
+import { TAXONOMY_ROLES } from '../../skills/skill-normalization.js';
 
 export class DriveSkillRequirementDto {
   @IsString()
@@ -51,6 +54,18 @@ export class DriveRequirementDto {
   @IsNumber()
   @IsOptional()
   @Min(0)
+  @Max(100)
+  minimumTenthPercentage?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  @Max(100)
+  minimumTwelfthPercentage?: number;
+
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
   maximumBacklogs?: number;
 
   @IsNumber()
@@ -72,6 +87,10 @@ export class DriveRequirementDto {
   @Type(() => DriveSkillRequirementDto)
   @IsOptional()
   skills?: DriveSkillRequirementDto[];
+
+  @IsIn(TAXONOMY_ROLES)
+  @IsOptional()
+  skillRoleTemplate?: string;
 }
 
 export class CreatePlacementDriveDto {
@@ -157,3 +176,8 @@ export class CreatePlacementDriveDto {
 }
 
 export class UpdatePlacementDriveDto extends CreatePlacementDriveDto {}
+
+export class SchedulePlacementDriveDto {
+  @IsDateString()
+  scheduledPublishAt: string;
+}

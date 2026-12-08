@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { Model, Types } from 'mongoose';
@@ -12,6 +12,7 @@ import { User, UserDocument } from '../users/schemas/user.schema.js';
 import { CreateDriveRequestDto } from './dto/drive-request.dto.js';
 import { DriveRequest, DriveRequestDocument } from './schemas/drive-request.schema.js';
 import { RecruiterProfile, RecruiterProfileDocument } from '../recruiter/schemas/recruiter-profile.schema.js';
+import { PlacementCompany, PlacementCompanyDocument } from '../placement-operations/schemas/company.schema.js';
 
 @Injectable()
 export class DriveRequestsService {
@@ -24,6 +25,7 @@ export class DriveRequestsService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    @Optional() @InjectModel(PlacementCompany.name) private readonly companyModel?: Model<PlacementCompanyDocument>,
   ) {}
 
   async create(dto: CreateDriveRequestDto, recruiterId: string) {
@@ -92,6 +94,11 @@ export class DriveRequestsService {
   async listForHead(status?: DriveRequestStatus) {
     const filter = status ? { status } : {};
     const rows = await this.requestModel.find(filter).sort({ createdAt: -1 }).populate('recruiterId', 'fullName email companyName').lean().exec();
+    return rows.map((row: any) => this.toPublic(row, false));
+  }
+
+  async listForPlacementOfficer() {
+    const rows = await this.requestModel.find({ status: { $in: [DriveRequestStatus.REJECTED, DriveRequestStatus.UNDER_CLARIFICATION] } }).sort({ reviewedAt: -1, updatedAt: -1 }).populate('recruiterId', 'fullName email companyName').lean().exec();
     return rows.map((row: any) => this.toPublic(row, false));
   }
 
@@ -175,7 +182,7 @@ export class DriveRequestsService {
         jobLocation: request.jobLocation, workMode: request.workMode, vacancies: request.vacancies,
         package: request.package, stipend: request.stipend, requiredSkills: request.requiredSkills,
         requiredQualifications: request.requiredQualifications, minimumCGPA: request.minimumCGPA,
-        minimumPercentage: request.minimumPercentage, eligibleDepartments: request.eligibleDepartments,
+        minimumPercentage: request.minimumPercentage, minimumTenthPercentage: request.minimumTenthPercentage, minimumTwelfthPercentage: request.minimumTwelfthPercentage, eligibleDepartments: request.eligibleDepartments,
         eligiblePrograms: request.eligiblePrograms, graduationYear: request.graduationYear,
         maximumBacklogs: request.maximumBacklogs, roles: request.roles,
       },
@@ -198,6 +205,8 @@ export class DriveRequestsService {
     request.requiredQualifications = dto.requiredQualifications;
     request.minimumCGPA = primary?.minimumCGPA ?? dto.minimumCGPA;
     request.minimumPercentage = dto.minimumPercentage;
+    request.minimumTenthPercentage = dto.minimumTenthPercentage;
+    request.minimumTwelfthPercentage = dto.minimumTwelfthPercentage;
     request.eligibleDepartments = primary?.eligibleDepartments ?? this.cleanList(dto.eligibleDepartments);
     request.eligiblePrograms = primary?.eligiblePrograms ?? this.cleanList(dto.eligiblePrograms);
     request.graduationYear = primary?.graduationYear ?? dto.graduationYear;
@@ -215,6 +224,8 @@ export class DriveRequestsService {
     request.reviewReason = undefined;
     request.reviewedBy = undefined;
     request.reviewedAt = undefined;
+    request.approvedBy = undefined;
+    request.approvedAt = undefined;
     await request.save();
     const reviewers = await this.userModel.find({ isActive: true, $or: [{ role: UserRole.PLACEMENT_HEAD }, { roles: UserRole.PLACEMENT_HEAD }] }).distinct('_id').exec();
     await this.notifications.createForRecipients(reviewers.map(String), {
@@ -235,6 +246,24 @@ export class DriveRequestsService {
     return this.toPublic(request.toObject(), false);
   }
 
+  async requestCorrectionFromOfficer(id: string, actorId: string, message: string) {
+    const request = await this.find(id);
+    if (request.status !== DriveRequestStatus.APPROVED) throw new BadRequestException('Only an approved drive can be returned for correction.');
+    const text = message.trim();
+    if (!text) throw new BadRequestException('A correction request message is required.');
+    request.status = DriveRequestStatus.UNDER_CLARIFICATION;
+    request.reviewReason = text;
+    request.reviewedBy = actorId;
+    request.reviewedAt = new Date();
+    request.messages.push({ messageId: randomUUID(), authorId: actorId, authorRole: UserRole.PLACEMENT_OFFICER, message: text, createdAt: new Date() } as any);
+    await request.save();
+    const driveIds = [...(request.placementDriveIds ?? []), ...(request.placementDriveId ? [request.placementDriveId] : [])];
+    if (driveIds.length) await this.driveModel.updateMany({ _id: { $in: driveIds } }, { $set: { status: DriveStatus.DRAFT }, $unset: { publishedAt: 1, publishedBy: 1, scheduledPublishAt: 1 } }).exec();
+    await this.notify(request.recruiterId, NotificationType.DRIVE_REQUEST_UPDATED, 'Drive correction requested', `Please update ${request.requestCode}: ${text}`, `/recruiter/drive-requests/${request.id}`, request.id, `officer-correction:${request.id}:${request.reviewedAt.getTime()}`);
+    await this.audit.logAction({ actorId, actorRole: UserRole.PLACEMENT_OFFICER, action: 'DRIVE_CORRECTION_REQUESTED', resourceType: 'DriveRequest', resourceId: id, reason: text, metadata: { driveIds: driveIds.map(String) } });
+    return this.toPublic(request.toObject(), false);
+  }
+
   async reject(id: string, actorId: string, reason: string) {
     const request = await this.find(id);
     if (request.status !== DriveRequestStatus.PENDING_REVIEW && request.status !== DriveRequestStatus.UNDER_CLARIFICATION) throw new BadRequestException('Only requests under review can be rejected');
@@ -252,7 +281,14 @@ export class DriveRequestsService {
     const request = await this.find(id);
     if (String(request.recruiterId) === actorId) throw new ForbiddenException('A recruiter cannot approve their own request');
     if (request.status !== DriveRequestStatus.PENDING_REVIEW) throw new BadRequestException('Only requests pending review can be approved');
-    if (request.placementDriveId || request.placementDriveIds?.length) throw new BadRequestException('This request already has placement drives');
+    const claimId = randomUUID();
+    const claimed = await this.requestModel.findOneAndUpdate(
+      { _id: request._id, status: DriveRequestStatus.PENDING_REVIEW, $or: [{ approvalClaimExpiresAt: { $exists: false } }, { approvalClaimExpiresAt: { $lt: new Date() } }] },
+      { $set: { approvalClaimId: claimId, approvalClaimExpiresAt: new Date(Date.now() + 5 * 60_000) } },
+      { new: true },
+    ).exec();
+    if (!claimed) throw new ConflictException('Another reviewer is currently processing this request. Refresh and try again.');
+    const existingDriveIds = [...(request.placementDriveIds ?? []), ...(request.placementDriveId ? [request.placementDriveId] : [])].map(String);
     const roles = request.roles?.length ? request.roles : [{
       jobTitle: request.jobTitle, jobDescription: request.jobDescription, vacancies: request.vacancies,
       requiredSkills: request.requiredSkills, minimumCGPA: request.minimumCGPA, maximumBacklogs: request.maximumBacklogs,
@@ -261,10 +297,11 @@ export class DriveRequestsService {
       experienceRequirements: request.experienceRequirements, package: request.package, stipend: request.stipend,
       selectionRounds: request.selectionRounds,
     }];
+    const company = this.companyModel ? await this.companyModel.findById(request.companyId).select('logoUrl status').lean().exec() : null;
     const drives = [];
-    for (const role of roles) {
-      const drive = await this.drives.create({
-        companyId: String(request.companyId), companyName: request.companyName, roleTitle: role.jobTitle, description: role.jobDescription,
+    for (const [index, role] of roles.entries()) {
+      const payload: any = {
+        companyId: String(request.companyId), companyName: request.companyName, companyLogo: (company as any)?.logoUrl, roleTitle: role.jobTitle, description: role.jobDescription,
         location: request.jobLocation || request.companyLocation, workMode: request.workMode,
         package: role.package || role.stipend || request.package || request.stipend || (request.minimumPackage != null ? `${request.minimumPackage} - ${request.maximumPackage ?? request.minimumPackage} LPA` : undefined),
         vacancies: role.vacancies, minimumPackage: request.minimumPackage, maximumPackage: request.maximumPackage, stipend: role.stipend || request.stipend,
@@ -275,12 +312,23 @@ export class DriveRequestsService {
         assessmentType: request.assessmentType, interviewMode: request.interviewMode,
         requirements: {
           minimumCGPA: role.minimumCGPA ?? request.minimumCGPA, minimumPercentage: request.minimumPercentage,
+          minimumTenthPercentage: request.minimumTenthPercentage, minimumTwelfthPercentage: request.minimumTwelfthPercentage,
           maximumBacklogs: role.maximumBacklogs ?? request.maximumBacklogs, graduationYear: role.graduationYear ?? request.graduationYear,
           allowedDepartments: role.eligibleDepartments?.length ? role.eligibleDepartments : request.eligibleDepartments,
           allowedPrograms: role.eligiblePrograms?.length ? role.eligiblePrograms : request.eligiblePrograms,
           skills: (role.requiredSkills?.length ? role.requiredSkills : request.requiredSkills).map((name, index) => ({ skillId: `request-skill-${index}`, skillName: name, minimumLevel: 1, isOptional: false })),
         },
-      } as any, actorId);
+      };
+      const existingId = existingDriveIds[index];
+      let drive: any;
+      if (existingId) {
+        const existing = await this.driveModel.findById(existingId).exec();
+        if (!existing) throw new BadRequestException('A previously approved drive record is missing.');
+        Object.assign(existing, payload, { status: DriveStatus.DRAFT, publishedBy: undefined, publishedAt: undefined, scheduledPublishAt: undefined });
+        drive = await existing.save();
+      } else {
+        drive = await this.drives.create(payload, actorId);
+      }
       drives.push(drive);
     }
     request.status = DriveRequestStatus.APPROVED;
@@ -288,10 +336,14 @@ export class DriveRequestsService {
     request.reviewedAt = new Date();
     request.approvedBy = actorId;
     request.approvedAt = new Date();
+    const retainedDriveIds = drives.map((drive: any) => String(drive._id));
+    const removedDriveIds = existingDriveIds.filter((driveId) => !retainedDriveIds.includes(driveId));
+    if (removedDriveIds.length) await this.driveModel.updateMany({ _id: { $in: removedDriveIds } }, { $set: { status: DriveStatus.CANCELLED } }).exec();
     request.placementDriveId = String(drives[0]._id);
     request.placementDriveIds = drives.map((drive) => String(drive._id)) as any;
     await request.save();
-    await this.driveModel.updateMany({ _id: { $in: drives.map((drive) => drive._id) } }, { $set: { driveRequestId: String(request._id), companyId: request.companyId, companyIndustry: request.industry, companyDescription: request.companyProfile } }).exec();
+    await this.requestModel.updateOne({ _id: request._id, approvalClaimId: claimId }, { $unset: { approvalClaimId: 1, approvalClaimExpiresAt: 1 } }).exec();
+    await this.driveModel.updateMany({ _id: { $in: drives.map((drive) => drive._id) } }, { $set: { driveRequestId: String(request._id), companyId: request.companyId, companyIndustry: request.industry, companyDescription: request.companyProfile, approvedBy: actorId, approvedAt: request.approvedAt } }).exec();
     await this.notify(request.recruiterId, NotificationType.DRIVE_REQUEST_UPDATED, 'Drive request approved', `The request ${request.requestCode} was approved. The drive is ready for institutional scheduling.`, `/recruiter/drive-requests/${request.id}`, request.id, `approved:${request.id}`);
     const placementOfficers = await this.userModel.find({ isActive: true, $or: [
       { role: UserRole.PLACEMENT_OFFICER },

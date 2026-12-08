@@ -32,6 +32,9 @@ export class AssessmentAttempt implements Omit<IAssessmentAttempt, 'id'> {
   @Prop({ type: Object, default: {} })
   answers: Record<string, string>; // questionId -> selected answer
 
+  @Prop({ type: [Object], default: [] })
+  questionResults: { questionId: string; marksAwarded?: number; feedback?: string; correct?: boolean; evaluationStatus: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'REVIEWED' }[];
+
   @Prop()
   score?: number;
 
@@ -50,8 +53,8 @@ export class AssessmentAttempt implements Omit<IAssessmentAttempt, 'id'> {
   @Prop({ type: String, trim: true, maxlength: 4000 })
   facultyFeedback?: string;
 
-  @Prop({ type: String, enum: ['AUTO_EVALUATED', 'PENDING_REVIEW', 'REVIEWED'] })
-  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'REVIEWED';
+  @Prop({ type: String, enum: ['AUTO_EVALUATED', 'PENDING_REVIEW', 'PARTIALLY_EVALUATED', 'REVIEWED'] })
+  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'PARTIALLY_EVALUATED' | 'REVIEWED';
 
   @Prop({ default: false, index: true })
   isDemoData: boolean;
@@ -75,3 +78,7 @@ AssessmentAttemptSchema.set('toJSON', {
     delete (ret as any)._id;
   },
 });
+
+AssessmentAttemptSchema.index({ assessmentId: 1, studentId: 1, attemptNumber: 1 });
+AssessmentAttemptSchema.index({ assessmentId: 1, studentId: 1, status: 1 });
+AssessmentAttemptSchema.index({ assessmentId: 1, submittedAt: -1 });

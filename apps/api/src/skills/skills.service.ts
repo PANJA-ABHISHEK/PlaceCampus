@@ -23,6 +23,8 @@ import {
 import { OnEvent } from '@nestjs/event-emitter';
 import { EvidenceStatus, StudentSkillEntry } from '@placecampus/shared-types';
 import { AuditService } from '../audit/audit.service.js';
+import { SkillRoleMapping, SkillRoleMappingDocument } from './schemas/skill-role-mapping.schema.js';
+import { normalizeSkillKey, TAXONOMY_ROLES, TaxonomyRole } from './skill-normalization.js';
 
 /** A student's skills as returned to callers: stored profile plus pending claims. */
 export interface StudentSkillProfileView {
@@ -53,6 +55,8 @@ export class SkillsService {
     @InjectModel(Evidence.name) private evidenceModel: Model<EvidenceDocument>,
     @InjectModel(VerificationRecord.name)
     private recordModel: Model<VerificationRecordDocument>,
+    @InjectModel(SkillRoleMapping.name)
+    private roleMappingModel: Model<SkillRoleMappingDocument>,
   ) {}
 
   async getAdminTaxonomy() {
@@ -67,9 +71,10 @@ export class SkillsService {
 
   async createTaxonomySkill(dto: { name: string; description?: string; clusterId?: string; synonyms?: string[] }, actor: { userId: string; role: string }) {
     const name = dto.name.trim();
-    const normalizedName = this.normalizeCanonicalSkill(name);
+    const normalizedName = normalizeSkillKey(name);
     if (!name || !normalizedName) throw new BadRequestException('Enter a valid skill name.');
     if (dto.clusterId && !(await this.skillClusterModel.exists({ _id: dto.clusterId }).exec())) throw new BadRequestException('Choose an existing skill cluster.');
+    await this.assertUniqueSkillKeys(name, dto.synonyms);
     try {
       const skill = await this.skillModel.create({ name, normalizedName, description: dto.description?.trim() || undefined, clusterId: dto.clusterId, synonyms: this.cleanSynonyms(dto.synonyms), active: true });
       await this.audit.logAction({ actorId: actor.userId, actorRole: actor.role, action: 'SKILL_TAXONOMY_CREATED', resourceType: 'SKILL', resourceId: String(skill._id), metadata: { name } });
@@ -86,7 +91,7 @@ export class SkillsService {
     const changes: Record<string, unknown> = {};
     if (dto.name !== undefined) {
       const name = dto.name.trim();
-      const normalizedName = this.normalizeCanonicalSkill(name);
+      const normalizedName = normalizeSkillKey(name);
       if (!name || !normalizedName) throw new BadRequestException('Enter a valid skill name.');
       skill.name = name;
       skill.normalizedName = normalizedName;
@@ -100,6 +105,7 @@ export class SkillsService {
     }
     if (dto.synonyms !== undefined) { skill.synonyms = this.cleanSynonyms(dto.synonyms); changes.synonyms = skill.synonyms; }
     if (dto.active !== undefined) { skill.active = dto.active; changes.active = dto.active; }
+    await this.assertUniqueSkillKeys(skill.name, skill.synonyms, id);
     try {
       await skill.save();
     } catch (error: any) {
@@ -110,8 +116,92 @@ export class SkillsService {
     return { id, name: skill.name, normalizedName: skill.normalizedName, description: skill.description, clusterId: skill.clusterId, active: skill.active, synonyms: skill.synonyms };
   }
 
-  private normalizeCanonicalSkill(value: string) { return value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); }
-  private cleanSynonyms(values?: string[]) { return [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))]; }
+  private cleanSynonyms(values?: string[]) {
+    const aliases = [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))];
+    const keys = aliases.map(normalizeSkillKey);
+    if (keys.some((key) => !key) || new Set(keys).size !== keys.length) {
+      throw new BadRequestException('Aliases must be non-empty and unique after normalization.');
+    }
+    return aliases;
+  }
+
+  private async assertUniqueSkillKeys(name: string, synonyms?: string[], excludeId?: string) {
+    const proposed = [name, ...this.cleanSynonyms(synonyms)];
+    const keys = proposed.map(normalizeSkillKey);
+    if (new Set(keys).size !== keys.length) throw new BadRequestException('A skill alias cannot normalize to its canonical name.');
+    const existing = await this.skillModel.find(excludeId ? { _id: { $ne: excludeId } } : {}).select('_id name normalizedName synonyms').lean().exec();
+    const collisions = new Map<string, string>();
+    for (const skill of existing as any[]) {
+      for (const value of [skill.name, ...(skill.synonyms ?? [])]) {
+        const key = normalizeSkillKey(value);
+        if (key) collisions.set(key, skill.name);
+      }
+    }
+    const collision = keys.find((key) => collisions.has(key));
+    if (collision) throw new ConflictException(`That name or alias conflicts with the existing skill "${collisions.get(collision)}".`);
+  }
+
+  async getRoleTaxonomies() {
+    const mappings = await this.roleMappingModel.find({ active: true }).populate('skillId').lean().exec() as any[];
+    const byRole = new Map<string, any[]>();
+    for (const mapping of mappings) {
+      const skill = mapping.skillId;
+      if (!skill || skill.active === false) continue;
+      const rows = byRole.get(mapping.roleName) ?? [];
+      rows.push({ id: String(mapping._id), roleName: mapping.roleName, skillId: String(skill._id), skillName: skill.name, recommendedLevel: mapping.recommendedLevel, importance: mapping.importance, active: mapping.active });
+      byRole.set(mapping.roleName, rows);
+    }
+    return TAXONOMY_ROLES.map((roleName) => ({ roleName, mappings: (byRole.get(roleName) ?? []).sort((a, b) => a.skillName.localeCompare(b.skillName)) }));
+  }
+
+  async getRoleTemplate(roleName: string) {
+    if (!TAXONOMY_ROLES.includes(roleName as TaxonomyRole)) throw new BadRequestException('Choose a supported target role.');
+    const mappings = await this.roleMappingModel.find({ roleName, active: true }).populate('skillId').lean().exec() as any[];
+    return mappings.filter((mapping) => mapping.skillId?.active !== false).map((mapping) => ({ skillId: String(mapping.skillId?._id ?? mapping.skillId), skillName: mapping.skillId?.name, minimumLevel: mapping.recommendedLevel, isOptional: false, importance: mapping.importance }));
+  }
+
+  async replaceRoleMappings(roleName: string, mappings: { skillId: string; recommendedLevel: number; importance: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' }[], actor: { userId: string; role: string }) {
+    if (!TAXONOMY_ROLES.includes(roleName as TaxonomyRole)) throw new BadRequestException('Choose a supported target role.');
+    const ids = mappings.map((mapping) => mapping.skillId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('A skill can only be mapped once to a role.');
+    const skills = await this.skillModel.find({ _id: { $in: ids }, active: true }).select('_id').lean().exec();
+    if (skills.length !== ids.length) throw new BadRequestException('All mapped skills must exist and be active.');
+    if (mappings.length) {
+      await this.roleMappingModel.bulkWrite(mappings.map((mapping) => ({
+        updateOne: { filter: { roleName, skillId: mapping.skillId }, update: { $set: { recommendedLevel: mapping.recommendedLevel, importance: mapping.importance, active: true }, $setOnInsert: { roleName, skillId: mapping.skillId } }, upsert: true },
+      })));
+    }
+    await this.roleMappingModel.deleteMany({ roleName, ...(ids.length ? { skillId: { $nin: ids } } : {}) }).exec();
+    await this.audit.logAction({ actorId: actor.userId, actorRole: actor.role, action: 'SKILL_ROLE_TAXONOMY_UPDATED', resourceType: 'SKILL_ROLE', resourceId: roleName, metadata: { mappingCount: ids.length } });
+    return this.getRoleTaxonomies();
+  }
+
+  async createCluster(dto: { name: string; description?: string }, actor: { userId: string; role: string }) {
+    const name = dto.name.trim();
+    if (!name) throw new BadRequestException('Cluster name is required.');
+    if (await this.skillClusterModel.exists({ name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }).exec()) throw new ConflictException('A cluster with that name already exists.');
+    const cluster = await this.skillClusterModel.create({ name, description: dto.description?.trim() || undefined });
+    await this.audit.logAction({ actorId: actor.userId, actorRole: actor.role, action: 'SKILL_CLUSTER_CREATED', resourceType: 'SKILL_CLUSTER', resourceId: String(cluster._id), metadata: { name } });
+    return { id: String(cluster._id), name: cluster.name, description: cluster.description };
+  }
+
+  async updateCluster(id: string, dto: { name?: string; description?: string }, actor: { userId: string; role: string }) {
+    const cluster = await this.skillClusterModel.findById(id).exec();
+    if (!cluster) throw new NotFoundException('Skill cluster not found.');
+    const changes: Record<string, unknown> = {};
+    if (dto.name !== undefined) {
+      const name = dto.name.trim();
+      if (!name) throw new BadRequestException('Cluster name is required.');
+      const duplicate = await this.skillClusterModel.findOne({ _id: { $ne: id }, name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }).exec();
+      if (duplicate) throw new ConflictException('A cluster with that name already exists.');
+      cluster.name = name; changes.name = name;
+    }
+    if (dto.description !== undefined) { cluster.description = dto.description.trim() || undefined; changes.description = cluster.description; }
+    await cluster.save();
+    await this.audit.logAction({ actorId: actor.userId, actorRole: actor.role, action: 'SKILL_CLUSTER_UPDATED', resourceType: 'SKILL_CLUSTER', resourceId: id, metadata: changes });
+    return { id, name: cluster.name, description: cluster.description };
+  }
+
 
   /**
    * Processes a verified evidence item and its associated verification record.

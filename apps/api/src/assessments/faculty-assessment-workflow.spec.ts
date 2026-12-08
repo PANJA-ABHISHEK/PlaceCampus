@@ -102,4 +102,30 @@ describe('faculty assessment publication workflow', () => {
     expect(assessment.status).toBe('PUBLISHED');
     expect(notifications.createForRecipients).toHaveBeenCalledOnce();
   });
+
+  it('shows a saved student submission to its assigned faculty with answer keys and per-question marks', async () => {
+    const assessment: any = makeDraft();
+    assessment.status = 'PUBLISHED'; assessment.active = true; assessment.assignedStudentIds = ['student-1'];
+    const attempt: any = {
+      _id: 'attempt-1', assessmentId: 'assessment-1', studentId: 'student-1', attemptNumber: 1,
+      status: 'SUBMITTED', evaluationStatus: 'PENDING_REVIEW', submittedAt: new Date().toISOString(), score: 0,
+      answers: { 'question-1': 'function' }, questionResults: [{ questionId: 'question-1', marksAwarded: 0, correct: false, evaluationStatus: 'AUTO_EVALUATED' }],
+    };
+    const model: any = {
+      findOne: () => ({ lean: () => ({ exec: vi.fn().mockResolvedValue(assessment) }) }),
+      find: () => query([assessment]),
+    };
+    const attemptModel: any = { find: () => query([attempt]) };
+    const profileModel: any = { find: () => query([{ userId: 'student-1', registrationNumber: 'PC-01', department: 'CSE', program: 'B.Tech', batch: '2027', graduationYear: 2027, currentSemester: 6 }]) };
+    const userModel: any = { find: () => query([{ _id: 'student-1', fullName: 'Asha Student', email: 'asha@example.edu' }]) };
+    const assignmentModel: any = { find: () => query([{ studentId: 'student-1' }]) };
+    const service = new AssessmentsService(model, attemptModel, profileModel, userModel, assignmentModel);
+
+    const result = await service.getFacultySubmissions('faculty-1', 'assessment-1');
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].student).toMatchObject({ name: 'Asha Student', registrationNumber: 'PC-01', semester: 6 });
+    expect(result.items[0].attempt.questions[0]).toMatchObject({ questionText: 'Which keyword declares a class?', answer: 'function', correctAnswer: 'class', marksAwarded: 0, correct: false });
+    expect(result.summary.pendingReview).toBe(1);
+  });
 });

@@ -17,6 +17,10 @@ export function usePlacementHeadDriveRequests(status?: DriveRequestStatus) {
   return useQuery({ queryKey: [...headKey, status ?? "ALL"], queryFn: () => apiClient.get<DriveRequest[]>("/placement-head/requests", { params: status ? { status } : undefined }) });
 }
 
+export function usePlacementOfficerCorrectionRequests() {
+  return useQuery({ queryKey: ["placement", "drive-correction-requests"], queryFn: () => apiClient.get<DriveRequest[]>("/placement/officer/drive-requests") });
+}
+
 export function useRecruiterDriveRequest(id: string) {
   return useQuery({ queryKey: [...recruiterKey, id], queryFn: () => apiClient.get<DriveRequest>(`/recruiter/drive-requests/${id}`), enabled: Boolean(id) });
 }
@@ -62,6 +66,10 @@ export function useHeadDriveRequestAction(action: "approve" | "reject" | "clarif
     const body = action === "reject" ? { reason: message } : action === "comment" ? { comment: message } : action === "clarify" ? { message } : undefined;
     return apiClient.post(`/placement-head/requests/${id}/${endpoint}`, body);
   });
+}
+
+export function usePlacementOfficerDriveCorrection() {
+  return useRequestAction(({ id, message }: { id: string; message: string }) => apiClient.post(`/placement/officer/drive-requests/${id}/request-correction`, { message }));
 }
 
 export async function downloadDriveRequestDocument(id: string, fileId: string, filename: string, audience: "recruiter" | "placement-head") {

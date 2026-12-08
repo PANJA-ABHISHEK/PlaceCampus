@@ -84,6 +84,18 @@ export interface StudentProfile {
   academicPercentageVerifiedAt?: Date;
   academicPercentageVerifiedBy?: string;
   backlogs?: number;
+  academicRecords?: {
+    tenthPercentage?: number;
+    twelfthPercentage?: number;
+    aggregatePercentage?: number;
+    semesterResults?: { semester: number; sgpa?: number; cgpa?: number; activeBacklogs?: number; historicalBacklogs?: number }[];
+    historicalBacklogs?: number;
+    source?: 'UNIVERSITY_CSV' | 'ERP';
+    sourceLabel?: string;
+    lastSyncedAt?: string | Date;
+    status?: 'SYNCED' | 'IMPORTED' | 'NEEDS_ATTENTION';
+    mismatchWarnings?: string[];
+  };
   linkedinUrl?: string;
   githubUrl?: string;
   portfolioUrl?: string;
@@ -428,6 +440,7 @@ export interface Assessment {
   creatorName?: string;
   instructions?: string;
   subject?: string;
+  courseTitle?: string;
   topic?: string;
   category?: string;
   difficultyLabel?: 'EASY' | 'MEDIUM' | 'HARD';
@@ -467,7 +480,7 @@ export interface AssessmentAttempt {
   durationSeconds?: number;
   attemptNumber?: number;
   facultyFeedback?: string;
-  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'REVIEWED';
+  evaluationStatus?: 'AUTO_EVALUATED' | 'PENDING_REVIEW' | 'PARTIALLY_EVALUATED' | 'REVIEWED';
   /** Populated summary, included in attempt history responses. */
   assessment?: {
     id: string;
@@ -796,6 +809,7 @@ export interface ReadinessSnapshot {
  */
 export const DriveStatus = {
   DRAFT: 'DRAFT',
+  SCHEDULED: 'SCHEDULED',
   PUBLISHED: 'PUBLISHED',
   CLOSED: 'CLOSED',
   CANCELLED: 'CANCELLED',
@@ -859,6 +873,8 @@ export interface DriveRequest {
   requiredQualifications?: string;
   minimumCGPA?: number;
   minimumPercentage?: number;
+  minimumTenthPercentage?: number;
+  minimumTwelfthPercentage?: number;
   eligibleDepartments: string[];
   eligiblePrograms?: string[];
   graduationYear?: number;
@@ -908,10 +924,13 @@ export interface DriveSkillRequirement {
 export interface DriveRequirement {
   minimumCGPA?: number;
   minimumPercentage?: number;
+  minimumTenthPercentage?: number;
+  minimumTwelfthPercentage?: number;
   maximumBacklogs?: number;
   graduationYear?: number;
   allowedDepartments?: string[];
   allowedPrograms?: string[];
+  skillRoleTemplate?: 'Software Development' | 'Data' | 'Software Testing';
   skills: DriveSkillRequirement[];
 }
 
@@ -935,6 +954,12 @@ export interface PlacementDrive {
   employmentType?: string;
   demoLifecycleStatus?: 'ACTIVE' | 'UPCOMING' | 'COMPLETED' | 'EXPIRED';
   driveRequestId?: string;
+  companyId?: string;
+  approvedAt?: string;
+  approvedBy?: string | { id: string; fullName: string };
+  scheduledPublishAt?: string;
+  publishedAt?: string;
+  publishedBy?: string;
   applicationStart?: string;
   applicationDeadline?: string;
   driveDate?: string;
@@ -943,6 +968,7 @@ export interface PlacementDrive {
   selectionRounds?: string[];
   assessmentType?: string;
   interviewMode?: string;
+  publicationInstructions?: string;
   status: DriveStatus;
   requirements: DriveRequirement;
   createdBy: string;
@@ -972,6 +998,7 @@ export interface CreatePlacementDriveDto {
   selectionRounds?: string[];
   assessmentType?: string;
   interviewMode?: string;
+  publicationInstructions?: string;
   requirements: DriveRequirement;
 }
 
@@ -1019,7 +1046,7 @@ export type EligibilityCheckStatus =
   (typeof EligibilityCheckStatus)[keyof typeof EligibilityCheckStatus];
 
 export interface EligibilityCheckResult {
-  type: 'CGPA' | 'PERCENTAGE' | 'BACKLOGS' | 'GRADUATION_YEAR' | 'DEPARTMENT' | 'PROGRAM' | 'SKILL';
+  type: 'CGPA' | 'PERCENTAGE' | 'TENTH_PERCENTAGE' | 'TWELFTH_PERCENTAGE' | 'BACKLOGS' | 'GRADUATION_YEAR' | 'DEPARTMENT' | 'PROGRAM' | 'SKILL';
   requirement?: string | number | string[];
   actual?: string | number;
   result: EligibilityCheckStatus;

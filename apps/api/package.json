@@ -15,6 +15,7 @@
     "seed:demo": "nest build && node dist/database/seed/demo-accounts.seed.js",
     "seed:recruiter-demo": "nest build && node dist/database/seed/recruiter-demo.seed.js",
     "seed:student-drives": "node src/database/seed/student-placement-drives.seed.mjs",
+    "seed:skills": "tsx src/database/seed/skills.seed.ts",
     "reset:recruiter-demo": "nest build && node dist/database/seed/recruiter-demo.seed.js --reset",
     "seed:showcase": "nest build && node dist/database/seed/showcase-student.seed.js",
     "lint": "oxlint src/ test/",

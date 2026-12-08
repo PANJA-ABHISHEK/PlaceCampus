@@ -10,6 +10,7 @@ import { DriveRequest, DriveRequestSchema } from '../drive-requests/schemas/driv
 import { StudentProfile, StudentProfileSchema } from '../students/schemas/student-profile.schema.js';
 import { StudentSkillProfile, StudentSkillProfileSchema } from '../skills/schemas/student-skill-profile.schema.js';
 import { AuditModule } from '../audit/audit.module.js';
+import { PlacementCompany, PlacementCompanySchema } from '../placement-operations/schemas/company.schema.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { AuditModule } from '../audit/audit.module.js';
       { name: DriveRequest.name, schema: DriveRequestSchema },
       { name: StudentProfile.name, schema: StudentProfileSchema },
       { name: StudentSkillProfile.name, schema: StudentSkillProfileSchema },
+      { name: PlacementCompany.name, schema: PlacementCompanySchema },
     ]),
   ],
   controllers: [DrivesController],

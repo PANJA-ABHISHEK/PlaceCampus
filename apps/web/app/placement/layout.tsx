@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3,
-  Bell,
   BriefcaseBusiness,
   Building2,
   CalendarClock,
@@ -16,7 +15,6 @@ import {
   ChevronsRight,
   ChartNoAxesCombined,
   Home,
-  ClipboardList,
   FileCheck2,
   LayoutDashboard,
   ListChecks,
@@ -33,7 +31,6 @@ import { useAuth } from '@/features/auth/components/auth-provider';
 import { SwitchRoleLink } from '@/features/auth/components/switch-role-link';
 import { UserRole } from '@placecampus/shared-types';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
-import { useUnreadNotificationCount } from '@/features/notifications/hooks/use-notifications';
 import { usePlacementDrives } from '@/features/drives/hooks/use-drives';
 import { usePlacementApplicationsSummary } from '@/features/applications/hooks/use-applications';
 import {
@@ -65,8 +62,6 @@ const navigation = [
   { id: 'insights', label: 'Insights & Communication', icon: BarChart3, items: [
     { label: 'Learning Resources', href: '/placement/resources', icon: BookOpen },
     { label: 'Placement Reports', href: '/placement/reports', icon: ChartNoAxesCombined },
-    { label: 'Notifications', href: '/placement/notifications', icon: Bell },
-    { label: 'Activity Logs', href: '/placement/activity-logs', icon: ClipboardList },
   ] },
   { id: 'settings', label: 'Settings', icon: Settings, items: [
     { label: 'Settings', href: '/placement/settings', icon: Settings },
@@ -80,7 +75,6 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({ overview: true, recruitment: true, hiring: true, insights: true, settings: true });
-  const unread = useUnreadNotificationCount();
   const drivesQuery = usePlacementDrives();
   const applicationsQuery = usePlacementApplicationsSummary((drivesQuery.data ?? []).map((drive) => drive.id));
   const pendingApplications = applicationsQuery.applications.filter((application) => application.status === 'APPLIED' || application.status === 'UNDER_REVIEW').length;
@@ -94,7 +88,6 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const sidebarInitials = 'PO';
   const current = navigation.flatMap((group) => group.items).find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
@@ -106,9 +99,9 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
   // Third breadcrumb level for the drive sub-pages.
   const driveCrumb =
     pathname === '/placement/drives/new'
-      ? 'Create Drive'
+      ? 'Placement Drives'
       : /^\/placement\/drives\/[^/]+\/edit$/.test(pathname)
-        ? 'Edit Drive'
+        ? 'Manage Schedule'
         : /^\/placement\/drives\/[^/]+$/.test(pathname)
           ? 'Drive Details'
           : null;
@@ -214,7 +207,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
                   <div className="mt-1 space-y-0.5">
                     {group.items.map(({ label, href, icon: Icon }) => {
                       const active = pathname === href || pathname.startsWith(`${href}/`);
-                      const badgeCount = href === '/placement/notifications' ? unread.data?.count ?? 0 : href === '/placement/applications' ? pendingApplications : 0;
+                      const badgeCount = href === '/placement/applications' ? pendingApplications : 0;
                       return (
                         <Link
                           key={label}
@@ -245,19 +238,6 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
           <div className={cn('mb-2', collapsed && 'md:hidden')}>
             <SwitchRoleLink />
           </div>
-          <div
-            className={cn(
-              'mb-2 flex items-center gap-3 rounded-xl px-3 py-2',
-              collapsed && 'md:justify-center md:px-0',
-            )}
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#fff0e9] text-sm font-bold text-[#f15a24]">
-              {sidebarInitials}
-            </div>
-            <div className={cn('min-w-0', collapsed && 'md:hidden')}>
-              <p className="truncate text-sm font-semibold text-[#172b4d]">Placement Officer</p>
-            </div>
-          </div>
           <button
             onClick={() => void clearAuth()}
             className={cn(
@@ -273,7 +253,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#e5e7eb] bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center justify-between border-b border-[#E5E8ED] bg-white/95 px-4 shadow-[0_2px_8px_rgba(20,45,78,0.025)] backdrop-blur transition-shadow sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               aria-label="Open navigation"
@@ -283,7 +263,7 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
+            <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2.5 text-sm sm:flex">
               <Home className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <Link className="text-slate-500 transition-colors hover:text-[#f15a24]" href="/placement/dashboard">
                 Workspace
@@ -299,18 +279,18 @@ export default function PlacementLayout({ children }: { children: React.ReactNod
                 </>
               ) : (
                 <>
-                  <span className="truncate text-slate-500">{currentGroup?.label ?? 'Placement'}</span>
+                  <span className="truncate font-medium text-slate-600">{currentGroup?.label ?? 'Placement'}</span>
                   <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   <span aria-current="page" className="truncate font-semibold text-[#10264A]">{current?.label || 'Placement'}</span>
                 </>
               )}
-            </div>
+            </nav>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <NotificationBell inboxHref="/placement/notifications" />
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl p-1.5 pr-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5a1f]/30">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fff0e9] text-xs font-bold text-[#f15a24]">
+              <DropdownMenuTrigger aria-label={`Account menu for ${user?.fullName || 'Placement Officer'}`} className="flex items-center gap-2 rounded-xl p-1.5 pr-2 transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5a1f]/30 data-[state=open]:bg-slate-50">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fff0e9] text-xs font-bold text-[#f15a24] ring-1 ring-[#F47721]/10">
                   {initials}
                 </span>
                 <span className="hidden max-w-36 truncate text-sm font-medium sm:block">

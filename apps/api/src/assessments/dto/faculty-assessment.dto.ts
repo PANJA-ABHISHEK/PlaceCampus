@@ -52,6 +52,7 @@ export class FacultyAssessmentDraftDto {
   @IsOptional() @IsString() @MaxLength(3000) description?: string;
   @IsOptional() @IsString() @MaxLength(10000) instructions?: string;
   @IsOptional() @IsString() @MaxLength(120) subject?: string;
+  @IsOptional() @IsString() @MaxLength(160) courseTitle?: string;
   @IsOptional() @IsString() @MaxLength(160) topic?: string;
   @IsString() @MinLength(1) @MaxLength(120) category: string;
   @IsEnum(['EASY', 'MEDIUM', 'HARD']) difficultyLabel: 'EASY' | 'MEDIUM' | 'HARD';
@@ -80,6 +81,7 @@ export class SubjectiveMarkDto {
 
 export class EvaluateFacultyAttemptDto {
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => SubjectiveMarkDto) subjectiveMarks?: SubjectiveMarkDto[];
+  @IsOptional() @IsObject() questionFeedback?: Record<string, string>;
   @IsOptional() @IsString() @MaxLength(4000) feedback?: string;
 }
 
