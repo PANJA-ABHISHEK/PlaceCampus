@@ -2,7 +2,6 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import { createReadStream } from 'fs';
@@ -29,7 +28,8 @@ export class StorageService {
   private readonly uploadDir = path.join(process.cwd(), '..', '..', 'uploads');
   // Cloudinary files are briefly downloaded here for OCR/PDF tooling that expects a path.
   private readonly cloudinaryTempDir = path.join(tmpdir(), 'placecampus-cloudinary');
-  private readonly cloudinaryEnabled = Boolean(process.env.CLOUDINARY_URL);
+  private readonly cloudinaryEnabled =
+    Boolean(process.env.CLOUDINARY_URL) && process.env.DISABLE_CLOUDINARY !== 'true';
 
   constructor() {
     if (this.cloudinaryEnabled) {
@@ -62,10 +62,6 @@ export class StorageService {
     const ext = path.extname(file.originalname).toLowerCase();
     const safeNamespace = namespace.replace(/\\/g, '/').replace(/^\/+|\.\.(?:\/|$)/g, '');
     const publicId = `${safeNamespace}/${fileId}${ext}`;
-
-    if (file.mimetype?.startsWith('image/') && !this.cloudinaryEnabled) {
-      throw new ServiceUnavailableException('Image uploads require Cloudinary. Configure CLOUDINARY_URL.');
-    }
 
     if (this.cloudinaryEnabled) {
       try {
