@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -13,13 +14,33 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { UpdatePreparationItemStatusDto } from './dto/update-preparation-item-status.dto.js';
+import { LearningResourceQueryDto, UpdateLearningProgressDto } from './dto/learning-resource.dto.js';
+import { LearningResourcesService } from './learning-resources.service.js';
 import { PreparationService } from './preparation.service.js';
 
 @Controller('preparation')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.STUDENT)
 export class PreparationController {
-  constructor(private readonly preparationService: PreparationService) {}
+  constructor(
+    private readonly preparationService: PreparationService,
+    private readonly learningResources: LearningResourcesService,
+  ) {}
+
+  @Get('resources')
+  getLearningResources(@Req() req: any, @Query() query: LearningResourceQueryDto) {
+    return this.learningResources.list(req.user.id, query);
+  }
+
+  @Get('resources/progress')
+  getLearningProgress(@Req() req: any) {
+    return this.learningResources.getProgress(req.user.id);
+  }
+
+  @Patch('resources/:slug/progress')
+  updateLearningProgress(@Param('slug') slug: string, @Body() dto: UpdateLearningProgressDto, @Req() req: any) {
+    return this.learningResources.updateProgress(req.user.id, slug, dto.status, dto.driveId);
+  }
 
   @Post('plans/drive/:driveId')
   createForDrive(@Param('driveId') driveId: string, @Req() req: any) {

@@ -16,6 +16,7 @@ import {
   ClipboardCheck,
   GraduationCap,
   BadgeCheck,
+  BookOpen,
 
   ChevronDown,
   Settings,
@@ -43,6 +44,12 @@ const navigation = [
   },
   {
     group: "Recruiter Management",
+    name: "Recruiter Accounts",
+    href: "/placement-head/recruiters",
+    icon: Building,
+  },
+  {
+    group: "Recruiter Management",
     name: "Recruiter Requests",
     href: "/placement-head/requests",
     icon: ClipboardCheck,
@@ -61,6 +68,12 @@ const navigation = [
   },
   {
     group: "Selection & Offers",
+    name: "Recruiter Decision Reviews",
+    href: "/placement-head/selections",
+    icon: ClipboardCheck,
+  },
+  {
+    group: "Selection & Offers",
     name: "Offer Acceptance & Joining",
     href: "/placement-head/offers",
     icon: BadgeCheck,
@@ -76,6 +89,12 @@ const navigation = [
     name: "Institution Readiness",
     href: "/placement-head/readiness",
     icon: BarChart,
+  },
+  {
+    group: "Insights & Reports",
+    name: "Learning Resources",
+    href: "/placement-head/resources",
+    icon: BookOpen,
   },
   {
     group: "Insights & Reports",

@@ -14,12 +14,11 @@ import {
   Video,
   X,
   ChevronDown,
-  BookOpenCheck,
-  CalendarCheck,
   Target,
   Megaphone,
   MessageSquare,
   ChartNoAxesCombined,
+  ClipboardList,
 } from 'lucide-react';
 import { UserRole } from '@placecampus/shared-types';
 import { useAuth } from '@/features/auth/components/auth-provider';
@@ -38,7 +37,6 @@ const navigationGroups = [
     items: [
       { name: 'My Students', href: '/faculty/students', icon: Users },
       { name: 'Student Progress', href: '/faculty/progress', icon: ChartNoAxesCombined },
-      { name: 'Attendance & Engagement', href: '/faculty/attendance', icon: CalendarCheck },
       { name: 'Placement Readiness', href: '/faculty/readiness', icon: Target },
     ],
   },
@@ -50,9 +48,15 @@ const navigationGroups = [
     ],
   },
   {
+    name: 'Assessment Management',
+    items: [
+      { name: 'Create Assessment', href: '/faculty/assessments/new', icon: ClipboardList },
+      { name: 'Student Submissions', href: '/faculty/assessments?view=submissions', icon: ClipboardList },
+    ],
+  },
+  {
     name: 'Student Support',
     items: [
-      { name: 'Resources & Tasks', href: '/faculty/resources', icon: BookOpenCheck },
       { name: 'Announcements', href: '/faculty/announcements', icon: Megaphone },
       { name: 'Messages', href: '/faculty/messages', icon: MessageSquare },
     ],
@@ -66,11 +70,11 @@ const navigationGroups = [
 
 const PAGE_TITLES: [string, string][] = [
   ['/faculty/dashboard', 'Faculty Dashboard'],
+  ['/faculty/assessments', 'Assessment Management'],
   ['/faculty/reviews', 'Evidence Review'],
   ['/faculty/interviews', 'Interviews'],
   ['/faculty/students', 'My Students'],
   ['/faculty/progress', 'Student Progress'],
-  ['/faculty/attendance', 'Attendance & Engagement'],
   ['/faculty/readiness', 'Placement Readiness'],
   ['/faculty/resources', 'Resources & Tasks'],
   ['/faculty/announcements', 'Announcements'],
@@ -85,6 +89,7 @@ export default function FacultyLayout({ children }: { children: React.ReactNode 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({
     Overview: true,
+    'Assessment Management': true,
     'Student Management': true,
     'Placement Activities': true,
     'Student Support': true,
@@ -92,7 +97,15 @@ export default function FacultyLayout({ children }: { children: React.ReactNode 
     Settings: true,
   });
   const pathname = usePathname();
+  const [currentSearch, setCurrentSearch] = React.useState('');
   const router = useRouter();
+
+  React.useEffect(() => {
+    const syncSearch = () => setCurrentSearch(window.location.search);
+    syncSearch();
+    window.addEventListener('popstate', syncSearch);
+    return () => window.removeEventListener('popstate', syncSearch);
+  }, [pathname]);
 
   // Route protection
   React.useEffect(() => {
@@ -191,13 +204,17 @@ export default function FacultyLayout({ children }: { children: React.ReactNode 
                   {isOpen && (
                     <div className="mt-1 space-y-0.5">
                       {group.items.map((item) => {
-                        const active =
-                          pathname === item.href || pathname.startsWith(`${item.href}/`);
+                        const [itemPath, itemQuery] = item.href.split('?');
+                        const expectedQuery = new URLSearchParams(itemQuery ?? '');
+                        const actualQuery = new URLSearchParams(currentSearch);
+                        const queryMatches = [...expectedQuery].every(([key, value]) => actualQuery.get(key) === value);
+                        const isAssessmentIndex = itemPath === '/faculty/assessments';
+                        const active = pathname === itemPath && queryMatches && (Boolean(itemQuery) || !isAssessmentIndex || actualQuery.size === 0);
                         return (
                           <Link
                             key={item.name}
                             href={item.href}
-                            onClick={closeMenu}
+                            onClick={() => { closeMenu(); setCurrentSearch(itemQuery ? `?${itemQuery}` : ''); }}
                             aria-current={active ? 'page' : undefined}
                             className={cn(
                               'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300',

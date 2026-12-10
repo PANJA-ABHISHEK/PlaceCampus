@@ -15,11 +15,14 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '@placecampus/shared-types';
 import { ReviewApplicationDto } from './dto/review-application.dto.js';
 import { BulkShortlistApplicationsDto } from './dto/bulk-shortlist.dto.js';
+import { ForwardApplicationsDto } from './dto/forward-applications.dto.js';
+import { CandidateForwardingService } from './candidate-forwarding.service.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class ApplicationsController {
-  constructor(private readonly applicationsService: ApplicationsService) {}
+  constructor(private readonly applicationsService: ApplicationsService, private readonly forwarding: CandidateForwardingService) {}
 
   // --- Student Endpoints ---
 
@@ -53,6 +56,12 @@ export class ApplicationsController {
   @Roles(UserRole.PLACEMENT_OFFICER)
   bulkShortlist(@Body() dto: BulkShortlistApplicationsDto, @Request() req: any) {
     return this.applicationsService.bulkShortlist(dto.applicationIds, dto.reviewerComment, req.user.id);
+  }
+
+  @Post('placement/drives/:driveId/applications/forward')
+  @Roles(UserRole.PLACEMENT_OFFICER)
+  forwardShortlisted(@Param('driveId') driveId: string, @Body() dto: ForwardApplicationsDto, @CurrentUser() user: any) {
+    return this.forwarding.forward(driveId, dto.applicationIds, user.userId, dto.note);
   }
 
   @Get('placement/drives/:driveId/applications')

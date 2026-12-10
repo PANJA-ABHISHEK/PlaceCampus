@@ -32,6 +32,10 @@ import {
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 
+// Browser API calls go through the Next.js /api/backend rewrite. The cookie
+// path must match that public URL or the browser will omit it on refresh.
+const REFRESH_COOKIE_PATH = '/api/backend/auth';
+
 function setRefreshCookie(res: Response, refreshToken: string) {
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
@@ -39,7 +43,7 @@ function setRefreshCookie(res: Response, refreshToken: string) {
     // Vercel and Render use different sites, so the refresh cookie must be
     // allowed on credentialed cross-site requests in production.
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    path: '/api/v1/auth/refresh',
+    path: REFRESH_COOKIE_PATH,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 }
@@ -162,7 +166,7 @@ export class AuthController {
     const refreshToken = req.cookies?.refreshToken;
     await this.authService.logout(refreshToken);
 
-    res.clearCookie('refreshToken', { path: '/api/v1/auth/refresh' });
+    res.clearCookie('refreshToken', { path: REFRESH_COOKIE_PATH });
 
     return { message: 'Logged out successfully' };
   }

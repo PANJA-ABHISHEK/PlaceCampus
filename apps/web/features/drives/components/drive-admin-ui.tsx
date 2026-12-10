@@ -21,6 +21,12 @@ export const STATUS_META: Record<
     icon: FilePenLine,
     panel: "bg-amber-50 text-amber-800 ring-amber-200",
   },
+  [DriveStatus.SCHEDULED]: {
+    label: "Scheduled",
+    badge: "border-blue-200 bg-blue-50 text-blue-700",
+    icon: FilePenLine,
+    panel: "bg-blue-50 text-blue-700 ring-blue-200",
+  },
   [DriveStatus.PUBLISHED]: {
     label: "Open",
     badge: "border-emerald-200 bg-emerald-50 text-emerald-700",

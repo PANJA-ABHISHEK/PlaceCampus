@@ -6,10 +6,11 @@ import { RecruiterAccessGrant, RecruiterAccessGrantSchema } from './schemas/acce
 import { AuditModule } from '../audit/audit.module.js';
 import { DrivesModule } from '../drives/drives.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { RecruiterProfile, RecruiterProfileSchema } from '../recruiter/schemas/recruiter-profile.schema.js';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: RecruiterAccessGrant.name, schema: RecruiterAccessGrantSchema }]),
+    MongooseModule.forFeature([{ name: RecruiterAccessGrant.name, schema: RecruiterAccessGrantSchema }, { name: RecruiterProfile.name, schema: RecruiterProfileSchema }]),
     AuditModule,
     DrivesModule,
     UsersModule,

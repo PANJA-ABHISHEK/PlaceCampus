@@ -180,7 +180,7 @@ The web app calls the API at `NEXT_PUBLIC_API_URL`. Locally it defaults to `http
 
 ## Demo accounts
 
-All presentation accounts share the value configured in `DEMO_ACCOUNT_PASSWORD`. The login page role shortcuts fill only the account email; type the password from your local environment. The password is not embedded in the web bundle or source code. **Change it in any shared or deployed environment.**
+All presentation accounts share the value configured in `DEMO_ACCOUNT_PASSWORD`. On localhost during development, the login page role shortcuts fill the email and password from the workspace `.env`; the password is served at runtime and is not embedded in the web bundle or source code. This helper is disabled outside development. **Change the password in any shared or deployed environment.**
 
 | Role              | Email                                                      | Sign in at         |
 | ----------------- | ---------------------------------------------------------- | ------------------ |

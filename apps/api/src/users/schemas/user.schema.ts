@@ -44,8 +44,8 @@ export class User {
    * Account lifecycle (Master Plan §8.4). Imported people start INVITED and
    * cannot sign in (isActive false) until they activate. Absent = legacy ACTIVE.
    */
-  @Prop({ type: String, enum: ['INVITED', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'] })
-  accountStatus?: 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+  @Prop({ type: String, enum: ['INVITED', 'ACTIVE', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SUSPENDED', 'DEACTIVATED'] })
+  accountStatus?: 'INVITED' | 'ACTIVE' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DEACTIVATED';
 
   /** UNVERIFIED for assumed institutional emails; PLACEHOLDER when none was supplied. */
   @Prop({ type: String, enum: ['UNVERIFIED', 'VERIFIED', 'PLACEHOLDER'] })

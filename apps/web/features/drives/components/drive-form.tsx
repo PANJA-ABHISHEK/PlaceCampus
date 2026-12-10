@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -46,6 +47,7 @@ import {
   X,
 } from "lucide-react";
 import { useTaxonomy } from "@/features/skills/hooks/use-skills";
+import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 const skillReqSchema = z.object({
@@ -66,6 +68,8 @@ const formSchema = z.object({
   applicationDeadline: z.string().optional(),
   driveDate: z.string().optional(),
   minimumCGPA: z.coerce.number().min(0).max(10).optional().or(z.literal("")),
+  minimumTenthPercentage: z.coerce.number().min(0).max(100).optional().or(z.literal("")),
+  minimumTwelfthPercentage: z.coerce.number().min(0).max(100).optional().or(z.literal("")),
   maximumBacklogs: z.coerce.number().min(0).optional().or(z.literal("")),
   graduationYear: z.coerce
     .number()
@@ -97,7 +101,7 @@ type StepIndex = 0 | 1 | 2;
 /** Fields validated before leaving each step. */
 const STEP_FIELDS: Record<StepIndex, (keyof FormValues)[]> = {
   0: ["companyName", "roleTitle", "location", "workMode", "package", "applicationStart", "applicationDeadline", "driveDate", "description"],
-  1: ["minimumCGPA", "maximumBacklogs", "graduationYear", "allowedDepartments"],
+  1: ["minimumCGPA", "minimumTenthPercentage", "minimumTwelfthPercentage", "maximumBacklogs", "graduationYear", "allowedDepartments"],
   2: ["skills"],
 };
 
@@ -109,6 +113,7 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
   const updateMutation = useUpdateDrive();
   const { data: taxonomy, isLoading: taxonomyLoading, isError: taxonomyError } = useTaxonomy();
   const [skillSearch, setSkillSearch] = useState("");
+  const [targetRole, setTargetRole] = useState(initialData?.requirements?.skillRoleTemplate ?? "");
   const [submitGuard, setSubmitGuard] = useState(false);
   const isEdit = Boolean(initialData);
   // The API only accepts edits to draft drives; anything else is shown read-only.
@@ -135,6 +140,8 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
         initialData?.applicationDeadline?.substring(0, 10) || "",
       driveDate: initialData?.driveDate?.substring(0, 10) || "",
       minimumCGPA: initialData?.requirements?.minimumCGPA ?? "",
+      minimumTenthPercentage: initialData?.requirements?.minimumTenthPercentage ?? "",
+      minimumTwelfthPercentage: initialData?.requirements?.minimumTwelfthPercentage ?? "",
       maximumBacklogs:
         initialData?.requirements?.maximumBacklogs !== undefined
           ? initialData.requirements.maximumBacklogs
@@ -156,17 +163,26 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
   });
 
   const minimumCGPA = useWatch({ control: form.control, name: "minimumCGPA" });
+  const minimumTenthPercentage = useWatch({ control: form.control, name: "minimumTenthPercentage" });
+  const minimumTwelfthPercentage = useWatch({ control: form.control, name: "minimumTwelfthPercentage" });
   const maximumBacklogs = useWatch({ control: form.control, name: "maximumBacklogs" });
   const graduationYear = useWatch({ control: form.control, name: "graduationYear" });
   const allowedDepartments = useWatch({ control: form.control, name: "allowedDepartments" });
   const eligibilityCount = [
     minimumCGPA !== "" && minimumCGPA !== undefined,
+    minimumTenthPercentage !== "" && minimumTenthPercentage !== undefined,
+    minimumTwelfthPercentage !== "" && minimumTwelfthPercentage !== undefined,
     maximumBacklogs !== "" && maximumBacklogs !== undefined,
     graduationYear !== "" && graduationYear !== undefined,
     Boolean(allowedDepartments?.trim()),
   ].filter(Boolean).length;
   const isSaving =
     createMutation.isPending || updateMutation.isPending || form.formState.isSubmitting || submitGuard;
+  const roleTemplate = useQuery({
+    queryKey: ["skills", "role-template", targetRole],
+    queryFn: () => apiClient.get<{ skillId: string; skillName: string; minimumLevel: number; isOptional: boolean }[]>(`/skills/role-template?role=${encodeURIComponent(targetRole)}`),
+    enabled: Boolean(targetRole),
+  });
 
   const onSubmit = async (data: FormValues) => {
     if (submitGuard || locked) return;
@@ -189,8 +205,13 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
         ? new Date(data.driveDate).toISOString()
         : undefined,
       requirements: {
+        skillRoleTemplate: targetRole ? targetRole as "Software Development" | "Data" | "Software Testing" : undefined,
         minimumCGPA:
           data.minimumCGPA !== "" ? Number(data.minimumCGPA) : undefined,
+        minimumTenthPercentage:
+          data.minimumTenthPercentage !== "" ? Number(data.minimumTenthPercentage) : undefined,
+        minimumTwelfthPercentage:
+          data.minimumTwelfthPercentage !== "" ? Number(data.minimumTwelfthPercentage) : undefined,
         maximumBacklogs:
           data.maximumBacklogs !== ""
             ? Number(data.maximumBacklogs)
@@ -251,6 +272,16 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
       isOptional: false,
     });
     setSkillSearch("");
+  };
+
+  const applyRoleTemplate = () => {
+    if (!roleTemplate.data) return;
+    const existing = new Set(form.getValues("skills").map((skill) => skill.skillId));
+    const additions = roleTemplate.data.filter((skill) => !existing.has(skill.skillId));
+    additions.forEach((skill) => appendSkill({ skillId: skill.skillId, skillName: skill.skillName, minimumLevel: skill.minimumLevel, isOptional: false }));
+    toast.success(additions.length ? `Added ${additions.length} ${targetRole} skills` : "All template skills are already included", {
+      description: "Your existing drive requirements were preserved. Review levels and optional settings before saving.",
+    });
   };
 
   const cancel = () => {
@@ -401,11 +432,17 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
           icon={Users}
           title="Eligibility Requirements"
           description="Define which students are eligible to apply. Leave a field empty for no restriction."
-          trailing={<span className="shrink-0 rounded-full bg-[#FFF1E8] px-2.5 py-1 text-xs font-semibold text-[#C24E00]">{eligibilityCount} of 4 set</span>}
+          trailing={<span className="shrink-0 rounded-full bg-[#FFF1E8] px-2.5 py-1 text-xs font-semibold text-[#C24E00]">{eligibilityCount} of 6 set</span>}
         />
         <fieldset disabled={locked} className="min-w-0 grid grid-cols-1 gap-x-6 gap-y-5 p-5 sm:grid-cols-2 sm:p-7 xl:grid-cols-4">
           <Field label="Minimum CGPA" icon={Star} error={form.formState.errors.minimumCGPA?.message}>
             <Input type="number" min="0" max="10" step="0.1" {...form.register("minimumCGPA")} placeholder="e.g. 7.5" className={inputClassName} />
+          </Field>
+          <Field label="Minimum 10th percentage" icon={GraduationCap} error={form.formState.errors.minimumTenthPercentage?.message}>
+            <Input type="number" min="0" max="100" step="0.01" {...form.register("minimumTenthPercentage")} placeholder="e.g. 60" className={inputClassName} />
+          </Field>
+          <Field label="Minimum 12th percentage" icon={GraduationCap} error={form.formState.errors.minimumTwelfthPercentage?.message}>
+            <Input type="number" min="0" max="100" step="0.01" {...form.register("minimumTwelfthPercentage")} placeholder="e.g. 60" className={inputClassName} />
           </Field>
           <Field label="Maximum Backlogs" icon={Hash} error={form.formState.errors.maximumBacklogs?.message}>
             <Input type="number" min="0" step="1" {...form.register("maximumBacklogs")} placeholder="e.g. 0" className={inputClassName} />
@@ -437,6 +474,21 @@ export function DriveForm({ initialData }: { initialData?: PlacementDrive }) {
           trailing={<span className="shrink-0 rounded-full bg-[#FFF1E8] px-2.5 py-1 text-xs font-semibold text-[#C24E00]">{skillFields.length} selected</span>}
         />
         <fieldset disabled={locked} className="min-w-0 space-y-4 p-5 sm:p-7">
+          <div className="rounded-2xl border border-[#FFE0CC] bg-[#FFF9F5] p-4">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <label className="space-y-1.5 text-sm font-semibold text-[#10264A]">Start from a target-role skill template
+                <select value={targetRole} onChange={(event) => setTargetRole(event.target.value)} className="h-11 w-full rounded-xl border border-[#DCE2EA] bg-white px-3 text-sm font-normal outline-none focus:border-[#FF9A5C] focus:ring-4 focus:ring-[#FF6500]/10">
+                  <option value="">Choose a target role</option>
+                  <option>Software Development</option><option>Data</option><option>Software Testing</option>
+                </select>
+              </label>
+              <Button type="button" variant="outline" disabled={!targetRole || roleTemplate.isLoading || roleTemplate.isError || locked} onClick={applyRoleTemplate} className="h-11 rounded-xl border-[#FFB98A] bg-white font-semibold text-[#10264A] hover:bg-[#FFF1E8]">
+                {roleTemplate.isLoading ? "Loading template…" : <><Sparkles className="h-4 w-4" />Add template skills</>}
+              </Button>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-600">Role templates add their mapped canonical skills. Existing drive criteria are kept, and every added minimum level remains editable below.</p>
+            {roleTemplate.isError && <p role="alert" className="mt-2 text-xs text-rose-700">Could not load this target-role template. You can still add skills manually.</p>}
+          </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input

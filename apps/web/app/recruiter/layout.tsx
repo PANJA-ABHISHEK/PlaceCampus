@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   CalendarClock,
   ClipboardList,
+  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -36,8 +37,10 @@ const navigation = [
   { name: "Dashboard", href: "/recruiter/dashboard", icon: LayoutDashboard },
   { name: "Assigned Drives", href: "/recruiter/drives", icon: BriefcaseBusiness },
   { name: "Drive Requests", href: "/recruiter/drive-requests", icon: ClipboardList },
+  { name: "Company Profile", href: "/recruiter/company", icon: Building2 },
   { name: "Candidates", href: "/recruiter/candidates", icon: UsersRound },
   { name: "Shortlists", href: "/recruiter/shortlists", icon: Star },
+  { name: "Round Decisions", href: "/recruiter/selections", icon: ClipboardList },
   { name: "Interviews", href: "/recruiter/interviews", icon: CalendarClock },
   { name: "Analytics & Reports", href: "/recruiter/analytics", icon: BarChart3 },
   { name: "Settings", href: "/recruiter/settings", icon: Settings },
