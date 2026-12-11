@@ -16,9 +16,22 @@ PlaceCampus connects students, faculty, placement teams and recruiters in one sy
 
 ![PlaceCampus sign-in page](docs/screenshots/placecampus-login.png)
 
-### Admin dashboard
+### Dashboards
 
-![PlaceCampus admin dashboard](docs/screenshots/placecampus-admin-dashboard.png)
+<table>
+  <tr>
+    <td align="center"><strong>Student</strong><br><img src="docs/screenshots/placecampus-student-dashboard.png" alt="PlaceCampus student dashboard" width="520"></td>
+    <td align="center"><strong>Faculty</strong><br><img src="docs/screenshots/placecampus-faculty-dashboard.png" alt="PlaceCampus faculty dashboard" width="520"></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Placement Officer</strong><br><img src="docs/screenshots/placecampus-placement-officer-dashboard.png" alt="PlaceCampus placement officer dashboard" width="520"></td>
+    <td align="center"><strong>Placement Head</strong><br><img src="docs/screenshots/placecampus-placement-head-dashboard.png" alt="PlaceCampus placement head dashboard" width="520"></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Recruiter</strong><br><img src="docs/screenshots/placecampus-recruiter-dashboard.png" alt="PlaceCampus recruiter dashboard" width="520"></td>
+    <td align="center"><strong>Administrator</strong><br><img src="docs/screenshots/placecampus-admin-dashboard.png" alt="PlaceCampus administrator dashboard" width="520"></td>
+  </tr>
+</table>
 
 ---
 
