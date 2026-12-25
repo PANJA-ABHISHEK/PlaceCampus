@@ -255,14 +255,21 @@ export class AnalyticsService {
       this.preparationModel.aggregate([{ $match: match }, { $unwind: '$items' }, { $group: { _id: { skillId: '$items.skillId', skillName: '$items.skillName' }, count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 10 }]).exec(),
       this.preparationModel.find(match).select('studentId createdAt updatedAt status completionPercentage').lean().exec(),
     ]);
+    const departmentRows = plans.length ? await this.preparationModel.aggregate([
+      { $match: match },
+      { $lookup: { from: 'student_profiles', let: { student: { $toString: '$studentId' } }, pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$userId' }, '$$student'] } } }, { $project: { department: 1 } }], as: 'profile' } },
+      { $unwind: { path: '$profile', preserveNullAndEmptyArrays: true } },
+      { $group: { _id: { $ifNull: ['$profile.department', 'Unknown'] }, plans: { $sum: 1 }, average: { $avg: '$completionPercentage' } } },
+      { $sort: { _id: 1 } },
+    ]).exec() : [];
     return {
       filters: query,
       byStatus: byStatus.map((row: any) => ({ status: row._id, count: row.count })),
       averageCompletionPercentage: completion[0]?.average == null ? null : this.round(completion[0].average),
-      completionByDepartment: [],
+      completionByDepartment: departmentRows.map((row: any) => ({ department: row._id, plans: row.plans, averageCompletionPercentage: this.round(row.average ?? 0) })),
       commonGaps: commonGaps.map((row: any) => ({ skillId: String(row._id.skillId), skillName: row._id.skillName, count: row.count })),
       observedReadinessChange: { available: false, sampleSize: 0, averageChange: null, explanation: 'Observed before/after readiness requires a completed plan and comparable persisted snapshots; this endpoint does not infer causation.' },
-      limitations: plans.length ? ['Department completion is unavailable when preparation plans do not persist department ownership.'] : ['No preparation plans are available for the selected scope.'],
+      limitations: plans.length ? [] : ['No preparation plans are available for the selected scope.'],
     };
   }
 
