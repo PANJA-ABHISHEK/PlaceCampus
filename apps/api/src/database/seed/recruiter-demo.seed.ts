@@ -473,6 +473,22 @@ async function seed() {
 
   const studentRecords: { userId: string; data: (typeof students)[number] }[] = [];
   for (const student of students) {
+    const studentIndex = studentRecords.length;
+    const semesterCount = student.graduationYear === 2026 ? 8 : student.graduationYear === 2027 ? 7 : 5;
+    const tenthPercentage = Number((68 + ((studentIndex * 791) % 2800) / 100).toFixed(2));
+    const twelfthPercentage = Number((63 + ((studentIndex * 1117) % 3300) / 100).toFixed(2));
+    const semesterResults = Array.from({ length: semesterCount }, (_, semesterIndex) => {
+      const semester = semesterIndex + 1;
+      const variation = (((studentIndex * 5 + semester * 3) % 9) - 4) / 10;
+      const sgpa = Number(Math.max(5.5, Math.min(9.9, student.cgpa + variation)).toFixed(2));
+      return {
+        semester,
+        sgpa,
+        cgpa: semester === semesterCount ? student.cgpa : Number(Math.max(5.5, Math.min(9.9, student.cgpa + variation / 2)).toFixed(2)),
+        activeBacklogs: 0,
+        historicalBacklogs: studentIndex % 9 === 0 ? 1 : 0,
+      };
+    });
     const user = await upsertDemoUser(models, student.email, { fullName: student.fullName, passwordHash, role: UserRole.STUDENT }, student.registeredAt);
     const userId = String(user._id);
     await models.profiles.findOneAndUpdate(
@@ -481,6 +497,18 @@ async function seed() {
         userId, registrationNumber: student.registrationNumber, phone: student.phone,
         university: 'Demonstration Institute of Technology (fictional)', department: student.branch, program: `B.Tech ${student.branch}`,
         batch: `${student.graduationYear - 4}-${student.graduationYear}`, graduationYear: student.graduationYear, cgpa: student.cgpa, backlogs: 0,
+        academicRecords: {
+          tenthPercentage,
+          twelfthPercentage,
+          aggregatePercentage: Number(Math.min(97, Math.max(60, student.cgpa * 9.5)).toFixed(2)),
+          semesterResults,
+          historicalBacklogs: studentIndex % 9 === 0 ? 1 : 0,
+          source: 'UNIVERSITY_CSV',
+          sourceLabel: 'Fictional demo academic dataset',
+          lastSyncedAt: new Date(now - (studentIndex % 20) * DAY),
+          status: 'IMPORTED',
+          mismatchWarnings: [],
+        },
         currentSemester: student.graduationYear === 2027 ? 7 : student.graduationYear === 2028 ? 5 : undefined,
         skills: student.skills, projects: student.projects, internshipExperience: student.internshipExperience,
         bio: `Fictional demonstration profile — ${student.branch} student.`,
@@ -1373,17 +1401,24 @@ async function seed() {
   }
   await models.placementInterviews.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptPlacementInterviewIds } });
 
-  const linkedDrive = drives.find((drive) => drive.def.lifecycle === 'ACTIVE') ?? drives[0];
   const requestDefinitions = [
     { key: 'request-pending', status: DriveRequestStatus.PENDING_REVIEW, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Graduate Software Engineer', jobType: 'FULL_TIME', vacancies: 6, package: '₹10–13 LPA', minimumPackage: 10, maximumPackage: 13, skills: ['Java', 'Spring Boot', 'SQL'], departments: [CSE, IT], daysAgo: 1 },
     { key: 'request-clarification', status: DriveRequestStatus.UNDER_CLARIFICATION, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Cloud Platform Associate', jobType: 'FULL_TIME', vacancies: 4, package: '₹8–11 LPA', minimumPackage: 8, maximumPackage: 11, skills: ['AWS', 'Docker', 'Linux'], departments: [CSE, IT, ECE], daysAgo: 4 },
-    { key: 'request-approved', status: DriveRequestStatus.APPROVED, companyName: linkedDrive.def.company, industry: linkedDrive.def.industry, jobTitle: linkedDrive.def.role, jobType: 'FULL_TIME', vacancies: 5, package: linkedDrive.def.packageLabel, minimumPackage: Number(String(linkedDrive.def.packageLabel).match(/[\d.]+/)?.[0] ?? 8), maximumPackage: undefined, skills: linkedDrive.def.skills.slice(0, 3), departments: linkedDrive.def.branches, daysAgo: 10 },
+    { key: 'request-approved', status: DriveRequestStatus.APPROVED, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Software Development Engineer', jobType: 'FULL_TIME', vacancies: 5, package: '₹14–18 LPA', minimumPackage: 14, maximumPackage: 18, skills: ['Data Structures', 'Java', 'SQL'], departments: [CSE, IT, ECE], daysAgo: 10 },
     { key: 'request-rejected', status: DriveRequestStatus.REJECTED, companyName: 'Northstar Digital Labs', industry: 'Software Products', jobTitle: 'Junior Web Developer', jobType: 'FULL_TIME', vacancies: 3, package: '₹5–7 LPA', minimumPackage: 5, maximumPackage: 7, skills: ['React', 'Node.js'], departments: [CSE, IT], daysAgo: 18 },
+    { key: 'request-approved-bluejay', status: DriveRequestStatus.APPROVED, companyName: 'Bluejay Robotics', industry: 'Robotics & Automation', jobTitle: 'Robotics Software Engineer', jobType: 'FULL_TIME', vacancies: 8, package: '₹10–14 LPA', minimumPackage: 10, maximumPackage: 14, skills: ['Python', 'C++', 'Linux'], departments: ALL_BRANCHES, daysAgo: 8 },
+    { key: 'request-approved-evermint', status: DriveRequestStatus.APPROVED, companyName: 'Evermint Financial', industry: 'Financial Technology', jobTitle: 'Graduate Technology Analyst', jobType: 'FULL_TIME', vacancies: 12, package: '₹8–11 LPA', minimumPackage: 8, maximumPackage: 11, skills: ['Java', 'SQL', 'Data Structures'], departments: ALL_BRANCHES, daysAgo: 7 },
+    { key: 'request-approved-kairova', status: DriveRequestStatus.APPROVED, companyName: 'Kairova Cloud', industry: 'Cloud Infrastructure', jobTitle: 'Cloud Support Engineer', jobType: 'FULL_TIME', vacancies: 10, package: '₹7–10 LPA', minimumPackage: 7, maximumPackage: 10, skills: ['Linux', 'AWS', 'Docker'], departments: ALL_BRANCHES, daysAgo: 6 },
+    { key: 'request-approved-pixelforge', status: DriveRequestStatus.APPROVED, companyName: 'PixelForge Studio', industry: 'Digital Products', jobTitle: 'Frontend Developer', jobType: 'FULL_TIME', vacancies: 6, package: '₹9–13 LPA', minimumPackage: 9, maximumPackage: 13, skills: ['JavaScript', 'React', 'HTML/CSS'], departments: ALL_BRANCHES, daysAgo: 5 },
   ] as const;
   const keptDriveRequestIds: any[] = [];
   const demoRequestRecords: any[] = [];
   for (let i = 0; i < requestDefinitions.length; i += 1) {
     const def = requestDefinitions[i];
+    const linkedDrive = drives.find((drive) => drive.def.company === def.companyName);
+    const requestCompany: any = await models.companies.findOne({ name: def.companyName, demoDatasetId: DATASET }).lean().exec();
+    if (!requestCompany) throw new Error(`Demo company ${def.companyName} was not created.`);
+    if (def.status === DriveRequestStatus.APPROVED && !linkedDrive) throw new Error(`No demo placement drive found for approved request from ${def.companyName}.`);
     const createdAt = new Date(now - def.daysAgo * DAY);
     const requestCode = `DR-DEMO-${String(i + 1).padStart(3, '0')}`;
     const messages = def.status === DriveRequestStatus.UNDER_CLARIFICATION ? [
@@ -1393,7 +1428,7 @@ async function seed() {
     const row = await models.driveRequests.findOneAndUpdate(
       { demoDatasetId: DATASET, requestCode },
       { $set: {
-        requestCode, recruiterId: recruiter._id, companyId: recruiterCompany._id, status: def.status,
+        requestCode, recruiterId: recruiter._id, companyId: requestCompany._id, status: def.status,
         companyName: def.companyName, companyProfile: `${def.companyName} is a fictional employer profile for the PlaceCampus demonstration dataset.`,
         industry: def.industry, website: `https://www.${def.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.example`,
         contactName: 'Riya Kapoor', contactEmail: 'riya.kapoor@company.example', contactPhone: '+91 90000 12001', companyLocation: 'Bengaluru, Karnataka',
@@ -1410,15 +1445,19 @@ async function seed() {
         documents: [], messages,
         internalComments: def.status === DriveRequestStatus.PENDING_REVIEW ? [{ authorId: placementHead._id, comment: 'Company profile and role details are ready for initial review.', createdAt: new Date(now - HOUR) }] : [],
         reviewReason: def.status === DriveRequestStatus.REJECTED ? 'Please provide a verified company contact and a more detailed role description before resubmitting.' : undefined,
-        placementDriveId: def.status === DriveRequestStatus.APPROVED ? linkedDrive.doc._id : undefined,
+        placementDriveId: def.status === DriveRequestStatus.APPROVED ? linkedDrive!.doc._id : undefined,
+        approvedBy: def.status === DriveRequestStatus.APPROVED ? placementHead._id : undefined,
+        reviewedBy: def.status === DriveRequestStatus.APPROVED ? placementHead._id : undefined,
+        approvedAt: def.status === DriveRequestStatus.APPROVED ? new Date(createdAt.getTime() + DAY) : undefined,
+        reviewedAt: def.status === DriveRequestStatus.APPROVED ? new Date(createdAt.getTime() + DAY) : undefined,
         isDemoData: true, demoDatasetId: DATASET, createdAt, updatedAt: new Date(now - Math.max(0, def.daysAgo - 1) * DAY),
       } },
       write,
     );
     keptDriveRequestIds.push(row._id);
     demoRequestRecords.push(row);
-    if (def.status === DriveRequestStatus.APPROVED) {
-      await models.drives.updateOne({ _id: linkedDrive.doc._id }, { $set: { driveRequestId: row._id } });
+    if (def.status === DriveRequestStatus.APPROVED && linkedDrive) {
+      await models.drives.updateOne({ _id: linkedDrive.doc._id }, { $set: { driveRequestId: row._id, approvedBy: placementHead._id, approvedAt: new Date(createdAt.getTime() + DAY) } });
     }
   }
   await models.driveRequests.deleteMany({ demoDatasetId: DATASET, _id: { $nin: keptDriveRequestIds } });

@@ -29,7 +29,11 @@ type CorrectionCase = { _id: string; studentId: string; registrationNumber: stri
 function unwrapApiResponse(value: unknown): unknown {
   let current = value;
   // Some API deployments wrap successful JSON responses in a `{ data }` envelope.
-  for (let depth = 0; depth < 2 && current && typeof current === "object" && !Array.isArray(current) && "data" in current; depth += 1) {
+  for (let depth = 0; depth < 2 && current && typeof current === "object" && !Array.isArray(current); depth += 1) {
+    // Academic profiles also have a domain `data` field. Preserve that object
+    // instead of mistaking it for a transport envelope and unwrapping it.
+    if ("student" in current && "academic" in current) break;
+    if (!("data" in current)) break;
     current = (current as { data?: unknown }).data;
   }
   return current;
@@ -274,7 +278,7 @@ function AcademicProfileDialog({ profile, isLoading, isError, retry, correctionM
   onRequestCorrection: () => void; correctionPending: boolean; selected: boolean; onClose: () => void;
 }) {
   if (!selected) return null;
-  const missing = profile?.data.missingFields ?? [];
+  const missing = profile?.data?.missingFields ?? [];
   const labels: Record<string, string> = { tenthPercentage: "10th percentage", twelfthPercentage: "12th percentage", cgpa: "CGPA", backlogs: "active backlog count" };
   return <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#142F50]/35 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section role="dialog" aria-modal="true" aria-labelledby="academic-profile-title" className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#E2E8F0] bg-white shadow-2xl sm:rounded-2xl">

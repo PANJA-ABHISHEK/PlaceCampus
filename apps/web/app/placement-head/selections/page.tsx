@@ -1,5 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { PlacementHeadSelectionInbox } from "@/features/selection/components/selection-workflows";
-
-export default function PlacementHeadSelectionsPage() { return <PlacementHeadSelectionInbox />; }
+export default function PlacementHeadSelectionsPage() {
+  redirect("/placement-head/dashboard");
+}

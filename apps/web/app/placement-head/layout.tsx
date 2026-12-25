@@ -68,12 +68,6 @@ const navigation = [
   },
   {
     group: "Selection & Offers",
-    name: "Recruiter Decision Reviews",
-    href: "/placement-head/selections",
-    icon: ClipboardCheck,
-  },
-  {
-    group: "Selection & Offers",
     name: "Offer Acceptance & Joining",
     href: "/placement-head/offers",
     icon: BadgeCheck,

@@ -52,7 +52,6 @@ const navigation = [
     { label: 'Eligible Students', href: '/placement/eligible-students', icon: Users },
     { label: 'Applications', href: '/placement/applications', icon: Send },
     { label: 'Shortlisting', href: '/placement/shortlisting', icon: ListChecks },
-    { label: 'Approved Results', href: '/placement/selections', icon: Trophy },
   ] },
   { id: 'hiring', label: 'Hiring Management', icon: CalendarClock, items: [
     { label: 'Interview Management', href: '/placement/interviews', icon: CalendarClock },
