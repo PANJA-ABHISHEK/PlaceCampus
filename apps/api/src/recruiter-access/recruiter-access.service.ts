@@ -189,16 +189,18 @@ export class RecruiterAccessService {
 
   async getActiveGrant(driveId: string, recruiterId: string): Promise<RecruiterAccessGrantDocument | null> {
     const recruiter = await this.usersService.findById(recruiterId);
-    if (!recruiter?.isDemoData) {
-      const profile = await this.recruiterProfiles.findOne({ recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
-      if (!profile) return null;
-      const drive = await this.drivesService.findOne(driveId).catch(() => null);
-      if (!drive?.companyId || String(profile.companyId) !== String(drive.companyId)) return null;
-    }
+    const profile = await this.recruiterProfiles.findOne({ recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
+    const drive = profile ? await this.drivesService.findOne(driveId).catch(() => null) : null;
+    const ownCompanyDrive = Boolean(profile && drive?.companyId && String(profile.companyId) === String(drive.companyId));
+    if (!recruiter?.isDemoData && !ownCompanyDrive) return null;
+    // Demo recruiters keep their seeded demo grants, and may also use real grants on drives of their own approved company.
+    const scope = recruiter?.isDemoData
+      ? (ownCompanyDrive ? {} : { isDemoData: true })
+      : { isDemoData: { $ne: true } };
     return this.grantModel.findOne({
       driveId,
       recruiterId,
-      ...(recruiter?.isDemoData ? { isDemoData: true } : { isDemoData: { $ne: true } }),
+      ...scope,
       status: GrantStatus.ACTIVE,
       expiresAt: { $gt: new Date() },
     });
@@ -208,13 +210,13 @@ export class RecruiterAccessService {
     const recruiter = await this.usersService.findById(recruiterId);
     const rows = await this.grantModel.find({
       recruiterId,
-      ...(recruiter?.isDemoData ? { isDemoData: true } : { isDemoData: { $ne: true } }),
+      ...(recruiter?.isDemoData ? {} : { isDemoData: { $ne: true } }),
       status: GrantStatus.ACTIVE,
       expiresAt: { $gt: new Date() },
     }).populate('driveId', 'companyId companyName roleTitle description status applicationStart applicationDeadline driveDate createdAt location workMode package requirements companyLogo companyIndustry companyDescription employmentType demoLifecycleStatus').exec();
-    if (recruiter?.isDemoData) return rows;
     const profile = await this.recruiterProfiles.findOne({ recruiterId, status: 'APPROVED' }).select('companyId').lean().exec();
-    if (!profile) return [];
-    return rows.filter((grant: any) => grant.driveId?.companyId && String(grant.driveId.companyId) === String(profile.companyId));
+    const ownCompany = (grant: any) => Boolean(profile && grant.driveId?.companyId && String(grant.driveId.companyId) === String(profile.companyId));
+    if (recruiter?.isDemoData) return rows.filter((grant: any) => grant.isDemoData || ownCompany(grant));
+    return rows.filter(ownCompany);
   }
 }
