@@ -9,6 +9,7 @@ import { PlacementHeadDriveRequestsController, PlacementOfficerDriveRequestsCont
 import { DriveRequest, DriveRequestSchema } from './schemas/drive-request.schema.js';
 import { RecruiterProfile, RecruiterProfileSchema } from '../recruiter/schemas/recruiter-profile.schema.js';
 import { PlacementCompany, PlacementCompanySchema } from '../placement-operations/schemas/company.schema.js';
+import { Skill, SkillSchema } from '../skills/schemas/skill.schema.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { PlacementCompany, PlacementCompanySchema } from '../placement-operation
       { name: User.name, schema: UserSchema },
       { name: RecruiterProfile.name, schema: RecruiterProfileSchema },
       { name: PlacementCompany.name, schema: PlacementCompanySchema },
+      { name: Skill.name, schema: SkillSchema },
     ]),
     DrivesModule,
     NotificationsModule,

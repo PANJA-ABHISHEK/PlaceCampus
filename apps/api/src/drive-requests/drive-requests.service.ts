@@ -13,6 +13,8 @@ import { CreateDriveRequestDto } from './dto/drive-request.dto.js';
 import { DriveRequest, DriveRequestDocument } from './schemas/drive-request.schema.js';
 import { RecruiterProfile, RecruiterProfileDocument } from '../recruiter/schemas/recruiter-profile.schema.js';
 import { PlacementCompany, PlacementCompanyDocument } from '../placement-operations/schemas/company.schema.js';
+import { Skill, SkillDocument } from '../skills/schemas/skill.schema.js';
+import { normalizeSkillKey } from '../skills/skill-normalization.js';
 
 @Injectable()
 export class DriveRequestsService {
@@ -26,7 +28,21 @@ export class DriveRequestsService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     @Optional() @InjectModel(PlacementCompany.name) private readonly companyModel?: Model<PlacementCompanyDocument>,
+    @Optional() @InjectModel(Skill.name) private readonly skillModel?: Model<SkillDocument>,
   ) {}
+
+  /** Maps taxonomy skill names and synonyms to the canonical skill, so approved drives carry real skill ids that matching can compare. */
+  private async skillLookup(): Promise<Map<string, { id: string; name: string }>> {
+    const lookup = new Map<string, { id: string; name: string }>();
+    if (!this.skillModel) return lookup;
+    const skills = (await this.skillModel.find({ active: true }).select('_id name synonyms').lean().exec()) as any[];
+    for (const skill of skills) {
+      const entry = { id: String(skill._id), name: skill.name };
+      for (const alias of skill.synonyms ?? []) { const key = normalizeSkillKey(alias); if (key && !lookup.has(key)) lookup.set(key, entry); }
+    }
+    for (const skill of skills) { const key = normalizeSkillKey(skill.name); if (key) lookup.set(key, { id: String(skill._id), name: skill.name }); }
+    return lookup;
+  }
 
   async create(dto: CreateDriveRequestDto, recruiterId: string) {
     if (dto.minimumPackage != null && dto.maximumPackage != null && dto.minimumPackage > dto.maximumPackage) {
@@ -298,6 +314,7 @@ export class DriveRequestsService {
       selectionRounds: request.selectionRounds,
     }];
     const company = this.companyModel ? await this.companyModel.findById(request.companyId).select('logoUrl status').lean().exec() : null;
+    const skillLookup = await this.skillLookup();
     const drives = [];
     for (const [index, role] of roles.entries()) {
       const payload: any = {
@@ -316,7 +333,10 @@ export class DriveRequestsService {
           maximumBacklogs: role.maximumBacklogs ?? request.maximumBacklogs, graduationYear: role.graduationYear ?? request.graduationYear,
           allowedDepartments: role.eligibleDepartments?.length ? role.eligibleDepartments : request.eligibleDepartments,
           allowedPrograms: role.eligiblePrograms?.length ? role.eligiblePrograms : request.eligiblePrograms,
-          skills: (role.requiredSkills?.length ? role.requiredSkills : request.requiredSkills).map((name, index) => ({ skillId: `request-skill-${index}`, skillName: name, minimumLevel: 1, isOptional: false })),
+          skills: (role.requiredSkills?.length ? role.requiredSkills : request.requiredSkills).map((name, index) => {
+            const known = skillLookup.get(normalizeSkillKey(name));
+            return { skillId: known?.id ?? `request-skill-${index}`, skillName: known?.name ?? name, minimumLevel: 1, isOptional: false };
+          }),
         },
       };
       const existingId = existingDriveIds[index];

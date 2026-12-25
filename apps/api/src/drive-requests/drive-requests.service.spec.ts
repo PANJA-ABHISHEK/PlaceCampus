@@ -59,6 +59,25 @@ describe('DriveRequestsService approval workflow', () => {
     expect(audit.logAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'DRIVE_REQUEST_APPROVED', metadata: { driveIds: ['drive-1'] } }));
   });
 
+  it('links required skills to taxonomy ids by name or synonym and keeps unknown skills as placeholders', async () => {
+    request.requiredSkills = ['typescript', 'ReactJS', 'Quantum Basket Weaving'];
+    const skillModel = {
+      find: vi.fn(() => ({ select: () => ({ lean: () => ({ exec: vi.fn().mockResolvedValue([
+        { _id: 'skill-ts', name: 'TypeScript', synonyms: ['TS'] },
+        { _id: 'skill-react', name: 'React', synonyms: ['ReactJS', 'React.js'] },
+      ]) }) }) })),
+    };
+    service = new DriveRequestsService(requestModel as any, userModel as any, driveModel as any, {} as any, drives, notifications, audit, {} as any, undefined, skillModel as any);
+
+    await service.approve('507f1f77bcf86cd799439011', 'head-1');
+
+    expect(drives.create.mock.calls[0][0].requirements.skills).toEqual([
+      { skillId: 'skill-ts', skillName: 'TypeScript', minimumLevel: 1, isOptional: false },
+      { skillId: 'skill-react', skillName: 'React', minimumLevel: 1, isOptional: false },
+      { skillId: 'request-skill-2', skillName: 'Quantum Basket Weaving', minimumLevel: 1, isOptional: false },
+    ]);
+  });
+
   it('prevents a recruiter from approving their own request', async () => {
     await expect(service.approve('507f1f77bcf86cd799439011', 'recruiter-1')).rejects.toMatchObject({ status: 403 });
     expect(drives.create).not.toHaveBeenCalled();
