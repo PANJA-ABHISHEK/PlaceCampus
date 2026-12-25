@@ -86,7 +86,15 @@ export class AssessmentGenerationService {
           jsonSchema, validator: responseSchema, temperature: 0.25,
         });
         if (!result.ok) {
-          lastError = `The AI provider returned ${result.errorClass.toLowerCase().replaceAll('_', ' ')}.`;
+          if (this.config.get<string>('NODE_ENV', 'development') !== 'production') {
+            const fallback = this.buildLocalFallback(batch, Object.fromEntries(batch.questionTypes.map(({ type, count }) => [type, count])) as Record<GenerationQuestionType, number>);
+            this.validateGenerated(fallback, batch, Object.fromEntries(batch.questionTypes.map(({ type, count }) => [type, count])) as Record<GenerationQuestionType, number>, questions);
+            questions.push(...fallback);
+            model = 'template';
+            accepted = true;
+          } else {
+            lastError = `The AI provider returned ${result.errorClass.toLowerCase().replaceAll('_', ' ')}.`;
+          }
           continue;
         }
         try {
@@ -110,8 +118,70 @@ export class AssessmentGenerationService {
         negativeMarks: configuration.negativeMarking ? Number(configuration.negativeMarksPerQuestion ?? 0) : 0,
       })),
       reviewRequired: true,
-      generation: { provider: provider.provider, model, generatedAt: new Date().toISOString(), status: 'NEEDS_REVIEW' as const },
+      generation: { provider: model === 'template' ? 'local-fallback' : provider.provider, model, generatedAt: new Date().toISOString(), status: 'NEEDS_REVIEW' as const },
     };
+  }
+
+  private buildLocalFallback(
+    configuration: AssessmentGenerationDto,
+    requestedTypes: Record<GenerationQuestionType, number>,
+  ) {
+    const difficulties: Array<(typeof difficultyValues)[number]> = [
+      ...Array(configuration.difficulty.easy).fill('EASY' as const),
+      ...Array(configuration.difficulty.medium).fill('MEDIUM' as const),
+      ...Array(configuration.difficulty.hard).fill('HARD' as const),
+    ];
+    const types = Object.entries(requestedTypes).flatMap(([type, count]) =>
+      Array(count).fill(type as GenerationQuestionType),
+    );
+    const topic = configuration.topic.trim();
+    const marks = configuration.marksPerQuestion;
+
+    return responseSchema.parse({
+      questions: types.map((type, index) => {
+        const difficulty = difficulties[index];
+        const questionText = `(${topic}) Practice question ${index + 1}: Which approach best supports understanding this topic?`;
+        const base = {
+          questionText,
+          type,
+          options: [] as string[],
+          correctAnswer: '',
+          correctAnswers: [] as string[],
+          explanation: 'Review this template question and edit it before publishing the assessment.',
+          expectedAnswer: '',
+          rubric: [] as string[],
+          difficulty,
+          marks,
+          topic,
+          tags: [topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')],
+        };
+
+        if (type === 'MCQ') {
+          base.options = [
+            'Apply the concept through examples and practice',
+            'Memorize unrelated facts only',
+            'Skip all worked examples',
+            'Avoid checking the result',
+          ];
+          base.correctAnswer = base.options[0];
+        } else if (type === 'MULTI_SELECT') {
+          base.options = [
+            'Define the key terms',
+            'Practice with representative examples',
+            'Ignore feedback',
+            'Check the result against requirements',
+          ];
+          base.correctAnswers = [base.options[0], base.options[1], base.options[3]];
+        } else if (type === 'TRUE_FALSE') {
+          base.options = ['True', 'False'];
+          base.correctAnswer = 'True';
+        } else {
+          base.expectedAnswer = 'A clear explanation of the main concept, a relevant example, and how the result can be checked.';
+          base.rubric = ['Defines the main concept', 'Provides a relevant example', 'Explains how to verify the result'];
+        }
+        return base;
+      }),
+    }).questions;
   }
 
   async regenerate(input: RegenerateAssessmentQuestionDto, facultyId?: string) {
