@@ -7,7 +7,7 @@ export type SelectionSubmissionDocument = SelectionSubmission & Document;
 @Schema({ _id: false })
 export class SelectionSubmissionDecision {
   @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: 'PlacementApplication' }) applicationId: string;
-  @Prop({ required: true, enum: Object.values(RecruiterDecision) }) decision: RecruiterDecision;
+  @Prop({ type: String, required: true, enum: Object.values(RecruiterDecision) }) decision: RecruiterDecision;
   @Prop({ min: 0, max: 100 }) score?: number;
   @Prop({ trim: true, maxlength: 2000 }) note?: string;
 }

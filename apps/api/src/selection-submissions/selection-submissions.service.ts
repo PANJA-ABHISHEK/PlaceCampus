@@ -118,7 +118,7 @@ export class SelectionSubmissionsService {
     const applicationIds = decisions.map((item) => String(item.applicationId));
     const applications = await this.applications.find({ _id: { $in: applicationIds }, driveId: String(submission.driveId), status: ApplicationStatus.APPROVED_BY_HEAD, forwardedToCompanyId: String(submission.companyId) }).exec();
     if (applications.length !== applicationIds.length) throw new ConflictException('One or more candidate applications are no longer awaiting result release');
-    const decisionByApplication = new Map(decisions.map((item) => [item.applicationId, item]));
+    const decisionByApplication = new Map(decisions.map((item) => [String(item.applicationId), item]));
     const studentRecipients = new Set<string>();
     for (const application of applications) {
       const decision = decisionByApplication.get(String(application._id))!;
@@ -135,7 +135,7 @@ export class SelectionSubmissionsService {
     await submission.save();
     const appById = new Map(applications.map((application) => [String(application._id), application]));
     for (const decision of decisions) {
-      const application = appById.get(decision.applicationId)!;
+      const application = appById.get(String(decision.applicationId))!;
       const title = decision.decision === 'ADVANCE' ? 'Selected for the next recruitment round' : decision.decision === 'WAITLIST' ? 'Placement application waitlisted' : decision.decision === 'FINAL_SELECTED' ? 'Final placement selection' : 'Placement application update';
       const message = decision.decision === 'ADVANCE' ? `You advanced from ${submission.roundName} for this placement drive.` : decision.decision === 'WAITLIST' ? `You have been placed on the waitlist after ${submission.roundName}.` : decision.decision === 'FINAL_SELECTED' ? `You were selected by the recruiter. The Placement Officer has released the approved result.` : `The recruiter did not advance your application after ${submission.roundName}. You can continue applying to other placement opportunities.`;
       await this.notifications.createFromEvent({ recipientId: String(application.studentId), type: NotificationType.APPLICATION_STATUS_CHANGED, title, message, actionUrl: `/student/applications/${application._id}`, entityType: 'application', entityId: String(application._id), idempotencyKey: `selection-result:${id}:${application._id}` });
