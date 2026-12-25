@@ -221,7 +221,7 @@ These are the variables the API reads. Everything else in `.env.example` is rese
 | `RESUME_ANALYZER_HOURLY_LIMIT` |                   | Analyses each student may run per hour, per API instance (default `10`)                                                                                                                      |
 | `DEMO_ACCOUNT_PASSWORD`        |                   | Password given to seeded demo accounts                                                                                                                                                       |
 | `ENABLE_DEMO_SEED`             |                   | Must be `true` to allow seeding when `NODE_ENV=production`                                                                                                                                   |
-| `NEXT_PUBLIC_API_URL`          | âœ“ in production | (web) Public API base URL, including `/api/v1`; set in Vercel and redeploy after changing it                                                                                                 |
+| `NEXT_PUBLIC_API_URL`          | ✓ in production   | (web) Public API base URL, including `/api/v1`; set in Vercel and redeploy after changing it                                                                                                 |
 
 Never commit `.env`; it is already listed in `.gitignore`.
 
