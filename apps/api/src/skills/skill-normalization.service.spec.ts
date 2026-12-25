@@ -8,8 +8,13 @@ import { Types } from 'mongoose';
 describe('SkillNormalizationService', () => {
   let service: SkillNormalizationService;
 
-  const mockSkillModel = { findOne: vi.fn(), findById: vi.fn() };
+  const mockSkillModel = { findOne: vi.fn(), findById: vi.fn(), find: vi.fn() };
   const mockEquivalenceModel = { findOne: vi.fn() };
+  const exec = (value: unknown) => ({ exec: vi.fn().mockResolvedValue(value) });
+  const candidates = (rows: unknown[]) => {
+    const q: any = { select: () => q, lean: () => q, exec: vi.fn().mockResolvedValue(rows) };
+    return q;
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -32,40 +37,37 @@ describe('SkillNormalizationService', () => {
 
   it('should resolve direct canonical match', async () => {
     const skill = { _id: new Types.ObjectId(), normalizedName: 'react' };
-    mockSkillModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(skill),
-    });
-    mockEquivalenceModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(null),
-    });
+    mockSkillModel.findOne.mockReturnValueOnce(exec(skill));
+    mockEquivalenceModel.findOne.mockReturnValueOnce(exec(null));
 
     const result = await service.normalizeSkill(' React ');
 
     expect(result).toBe(skill);
     expect(mockSkillModel.findOne).toHaveBeenCalledWith({
       normalizedName: 'react',
+      active: true,
     });
+    expect(mockSkillModel.find).not.toHaveBeenCalled();
   });
 
   it('should resolve synonym match and ignore false substring matches', async () => {
-    mockSkillModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(null),
-    });
-    const skill = { _id: new Types.ObjectId(), normalizedName: 'react' };
-    mockSkillModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(skill),
-    });
-    mockEquivalenceModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(null),
-    });
+    const reactId = new Types.ObjectId();
+    const skill = { _id: reactId, normalizedName: 'react' };
+    mockSkillModel.findOne.mockReturnValueOnce(exec(null));
+    mockSkillModel.find.mockReturnValueOnce(
+      candidates([
+        { _id: new Types.ObjectId(), synonyms: ['ReactJS Native'] },
+        { _id: reactId, synonyms: ['React.js', 'ReactJS'] },
+      ]),
+    );
+    mockSkillModel.findById.mockReturnValueOnce(exec(skill));
+    mockEquivalenceModel.findOne.mockReturnValueOnce(exec(null));
 
     const result = await service.normalizeSkill('ReactJS');
 
     expect(result).toBe(skill);
-    // Ensure regex checks for exact string matching ^...$
-    expect(mockSkillModel.findOne).toHaveBeenCalledWith({
-      synonyms: { $regex: new RegExp(`^reactjs$`, 'i') },
-    });
+    expect(mockSkillModel.find).toHaveBeenCalledWith({ active: true });
+    expect(mockSkillModel.findById).toHaveBeenCalledWith(reactId);
   });
 
   it('should resolve explicit equivalence', async () => {
@@ -75,39 +77,32 @@ describe('SkillNormalizationService', () => {
       normalizedName: 'react',
       active: true,
     };
-
-    // First lookup for normalizedName fails
-    mockSkillModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(aliasSkill),
-    });
-
-    // Lookup for equivalence
-    mockEquivalenceModel.findOne.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue({
+    mockSkillModel.findOne.mockReturnValueOnce(exec(aliasSkill));
+    mockEquivalenceModel.findOne.mockReturnValueOnce(
+      exec({
         skillId1: aliasSkill._id,
         skillId2: canonicalSkill._id,
         relationshipType: 'EXACT_ALIAS',
         active: true,
       }),
-    });
-
-    // Fetch the equivalent canonical skill
-    mockSkillModel.findById.mockReturnValueOnce({
-      exec: vi.fn().mockResolvedValue(canonicalSkill),
-    });
+    );
+    mockSkillModel.findById.mockReturnValueOnce(exec(canonicalSkill));
 
     const result = await service.normalizeSkill('reactjs');
 
     expect(result).toBe(canonicalSkill);
+    expect(mockSkillModel.findById).toHaveBeenCalledWith(canonicalSkill._id);
   });
 
   it('should return null for unknown skill', async () => {
-    mockSkillModel.findOne.mockReturnValue({
-      exec: vi.fn().mockResolvedValue(null),
-    });
+    mockSkillModel.findOne.mockReturnValueOnce(exec(null));
+    mockSkillModel.find.mockReturnValueOnce(
+      candidates([{ _id: new Types.ObjectId(), synonyms: ['ReactJS'] }]),
+    );
 
     const result = await service.normalizeSkill('SomeUnknownSkill');
 
     expect(result).toBeNull();
+    expect(mockSkillModel.findById).not.toHaveBeenCalled();
   });
 });

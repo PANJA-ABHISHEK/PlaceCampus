@@ -10,6 +10,7 @@ import { Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service.js';
 import { Evidence } from '../evidence/schemas/evidence.schema.js';
 import { VerificationRecord } from '../verification/schemas/verification-record.schema.js';
+import { SkillRoleMapping } from './schemas/skill-role-mapping.schema.js';
 
 describe('SkillsService', () => {
   let service: SkillsService;
@@ -50,6 +51,7 @@ describe('SkillsService', () => {
         { provide: AuditService, useValue: { logAction: vi.fn() } },
         { provide: getModelToken(Evidence.name), useValue: mockEvidenceModel },
         { provide: getModelToken(VerificationRecord.name), useValue: mockRecordModel },
+        { provide: getModelToken(SkillRoleMapping.name), useValue: { find: vi.fn() } },
       ],
     }).compile();
 
