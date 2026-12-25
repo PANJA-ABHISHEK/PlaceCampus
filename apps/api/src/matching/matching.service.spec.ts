@@ -13,7 +13,7 @@ const drive = (id: string, company: string, skills: any[]) => ({
 });
 
 function build(profileSkills: any[], drives: any[]) {
-  const drivesService = { findAllForStudent: vi.fn().mockResolvedValue(drives) };
+  const drivesService = { findPublishedApproved: vi.fn().mockResolvedValue(drives) };
   const skillsService = {
     getStudentProfile: vi.fn().mockResolvedValue({ studentId: 's1', skills: profileSkills }),
     getAllSkills: vi.fn().mockResolvedValue([

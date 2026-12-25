@@ -93,22 +93,27 @@ export class DrivesService implements OnModuleInit, OnModuleDestroy {
     return drive.save();
   }
 
-  async findAllForStudent(userId?: string): Promise<PlacementDriveDocument[]> {
+  /** Every published, Placement Head approved drive of an active company, before any per-student eligibility filter. */
+  async findPublishedApproved(): Promise<PlacementDriveDocument[]> {
     const approvedDriveIds = await this.findApprovedDriveIds();
     if (!approvedDriveIds.length) return [];
-    const studentDriveFilter = { _id: { $in: approvedDriveIds }, status: DriveStatus.PUBLISHED };
-    if (!userId || !this.studentProfileModel) return [];
-    const profile = await this.studentProfileModel.findOne({ userId }).lean().exec();
-    if (!profile) return [];
-    const skillProfile = this.studentSkillsModel ? await this.studentSkillsModel.findOne({ studentId: { $in: [userId, String(profile._id)] } }).lean().exec() : null;
     const drives = await this.placementDriveModel
-      .find(studentDriveFilter)
+      .find({ _id: { $in: approvedDriveIds }, status: DriveStatus.PUBLISHED })
       .sort({ createdAt: -1 })
       .exec();
     const activeCompanyIds = this.companyModel
       ? new Set((await this.companyModel.find({ _id: { $in: drives.map((drive) => drive.companyId).filter(Boolean) }, status: 'ACTIVE' }).select('_id').lean().exec()).map((row: any) => String(row._id)))
       : null;
-    return drives.filter((drive) => (!activeCompanyIds || activeCompanyIds.has(String(drive.companyId))) && this.meetsAcademicCriteria(profile as any, drive.requirements as any, skillProfile as any));
+    return drives.filter((drive) => !activeCompanyIds || activeCompanyIds.has(String(drive.companyId)));
+  }
+
+  async findAllForStudent(userId?: string): Promise<PlacementDriveDocument[]> {
+    if (!userId || !this.studentProfileModel) return [];
+    const profile = await this.studentProfileModel.findOne({ userId }).lean().exec();
+    if (!profile) return [];
+    const skillProfile = this.studentSkillsModel ? await this.studentSkillsModel.findOne({ studentId: { $in: [userId, String(profile._id)] } }).lean().exec() : null;
+    const drives = await this.findPublishedApproved();
+    return drives.filter((drive) => this.meetsAcademicCriteria(profile as any, drive.requirements as any, skillProfile as any));
   }
 
   async findAllForPlacementOfficer(): Promise<PlacementDriveDocument[]> {

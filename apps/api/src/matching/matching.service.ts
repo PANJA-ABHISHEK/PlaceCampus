@@ -89,7 +89,7 @@ export class MatchingService {
    */
   async getSkillGapAnalysis(userId: string): Promise<SkillGapAnalysis> {
     const [drives, skillProfile, taxonomy] = await Promise.all([
-      this.drivesService.findAllForStudent(),
+      this.drivesService.findPublishedApproved(),
       this.skillsService.getStudentProfile(userId).catch(() => null),
       this.skillsService.getAllSkills(),
     ]);
